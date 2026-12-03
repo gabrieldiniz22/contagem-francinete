@@ -4,146 +4,204 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#A8542E">
-<title>Contagem Casa Francinete</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contagem">
+<title>Contagem · Casa Francinete</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/favicon-64.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
-  <section id="v-login" class="login" hidden>
-    <div class="cartao">
-      <h1>Contagem</h1>
-      <p class="sub">Casa Francinete Diniz</p>
-      <label for="l-nome">Quem está usando</label>
-      <select id="l-nome"><option value="">Carregando…</option></select>
-      <label for="l-pin">PIN</label>
-      <input id="l-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••">
-      <button class="btn pri cheio" id="l-entrar">Entrar</button>
-      <p class="msg erro" id="l-msg"></p>
-    </div>
-  </section>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-transf" viewBox="0 0 24 24"><path d="M3 8h13l-3-3M21 16H8l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-contar" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-pistola" viewBox="0 0 24 24"><path d="M3 6h14l3 3v2H11l-1 7H6l1-7H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M20 7h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-teclado" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-balanca" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-caixa" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+</svg>
 
-  <div id="v-app" hidden>
-    <header>
-      <div class="topo">
-        <div><h1>Contagem</h1><p class="sub" id="quem"></p></div>
-        <div class="sync" id="sync" title="Situação do envio">Tudo enviado</div>
-        <button class="sair" id="sair">Sair</button>
-      </div>
-      <nav id="nav"></nav>
-    </header>
-
-    <main>
-      <!-- leitura: transferência e contagem usam a mesma tela -->
-      <section class="tab" id="t-leitura" hidden>
-        <div class="card">
-          <div class="seg" id="seg-inv" hidden>
-            <button data-tipo="inv_loja">Loja</button>
-            <button data-tipo="inv_estoque">Estoque Padrão</button>
-          </div>
-          <p class="sessao" id="sessao-info">Abrindo contagem…</p>
-
-          <div class="camera" id="camera" hidden>
-            <div id="reader"></div>
-            <p class="dica">Aponte para o código de barras. Para contar o mesmo produto de novo, afaste a câmera por um instante.</p>
-          </div>
-          <div class="acoes">
-            <button class="btn pri" id="cam-btn">Abrir câmera</button>
-            <button class="btn" id="desfazer">Desfazer última</button>
-          </div>
-
-          <div class="ultimo" id="ultimo"><div class="nome">Pronto para ler</div><div class="cod">Cada leitura soma 1 ao produto, mesmo que ele apareça de novo mais adiante.</div><div class="qt">0</div></div>
-
-          <div class="scan">
-            <div><label for="codigo">Leitor de código de barras</label><input id="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" placeholder="Bipe com o leitor"></div>
-            <div><label for="mult">Qtd. por leitura</label><input id="mult" type="number" min="1" value="1" inputmode="numeric"></div>
-          </div>
-          <label class="chk"><input type="checkbox" id="teclado"> Abrir o teclado para digitar um código</label>
-
-          <details><summary>Etiqueta ilegível? Buscar pelo nome</summary>
-            <input id="q" placeholder="Ex.: namoradeira esau" autocomplete="off">
-            <ul class="res" id="qres"></ul>
-          </details>
-        </div>
-
-        <div class="card" id="nr-card" hidden>
-          <h2>Códigos não cadastrados</h2>
-          <p class="msg">Não entraram na contagem. Separe o produto e avise o administrador.</p>
-          <ul class="simples" id="nr"></ul>
-        </div>
-
-        <div class="card">
-          <div class="linha-tit"><h2>Minhas leituras</h2><span class="resumo" id="resumo"></span></div>
-          <input id="filtro" placeholder="Filtrar a lista" autocomplete="off">
-          <table class="lista"><thead><tr><th>Produto</th><th class="n">Qtd.</th><th class="n">Ajuste</th></tr></thead><tbody id="lista"></tbody></table>
-        </div>
-      </section>
-
-      <!-- administrador -->
-      <section class="tab" id="t-conferencia" hidden>
-        <div class="card">
-          <h2>Conferência de inventário</h2>
-          <p class="msg">Soma o que foi contado na Loja e no Estoque e compara com o estoque total do Cloudfy. Falta num centro compensada por sobra no outro já aparece como acerto.</p>
-          <div class="grade2">
-            <div><label for="c-loja">Contagem da Loja</label><select id="c-loja"></select></div>
-            <div><label for="c-est">Contagem do Estoque</label><select id="c-est"></select></div>
-            <div><label for="c-grupo">Grupo</label><select id="c-grupo"></select></div>
-            <div><label for="c-ver">Mostrar</label><select id="c-ver"><option value="div">Só divergências</option><option value="todos">Todos</option></select></div>
-          </div>
-          <label class="chk"><input type="checkbox" id="c-zero" checked> Tratar produtos não lidos do grupo como zero (grupo contado por inteiro)</label>
-          <div class="acoes"><button class="btn pri" id="c-ir">Conferir</button></div>
-          <p class="msg" id="c-pos"></p>
-        </div>
-        <div class="card">
-          <div class="kpis" id="c-kpis"></div>
-          <table class="stack"><thead><tr><th>Produto</th><th class="n">Loja</th><th class="n">Estoque</th><th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th></tr></thead><tbody id="c-tab"><tr><td colspan="6" class="vazio">Escolha as contagens e toque em Conferir.</td></tr></tbody></table>
-        </div>
-      </section>
-
-      <section class="tab" id="t-exportar" hidden>
-        <div class="card">
-          <h2>Gerar txt para o Cloudfy</h2>
-          <label for="e-ses">Contagem</label>
-          <select id="e-ses"></select>
-          <div id="e-info" class="msg"></div>
-          <div id="e-zeros" hidden>
-            <label class="chk"><input type="checkbox" id="e-zero"> Incluir com quantidade 0 os produtos não lidos do grupo</label>
-            <label for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
-          </div>
-          <div class="acoes"><button class="btn pri" id="e-gerar">Gerar arquivo</button></div>
-          <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
-          <div class="acoes">
-            <button class="btn" id="e-baixar" disabled>Baixar .txt</button>
-            <button class="btn" id="e-copiar" disabled>Copiar texto</button>
-          </div>
-          <div class="aviso" id="e-aviso"></div>
-        </div>
-        <div class="card">
-          <h2>Fechar a contagem</h2>
-          <p class="msg">Depois de importar no Cloudfy, finalize. A equipe passa a abrir uma contagem nova automaticamente.</p>
-          <div class="acoes"><button class="btn pri" id="e-final">Finalizar contagem</button><button class="btn perigo" id="e-cancel">Cancelar contagem</button></div>
-          <p class="msg" id="e-msg"></p>
-        </div>
-      </section>
-
-      <section class="tab" id="t-produtos" hidden>
-        <div class="card">
-          <h2>Lista de produtos</h2>
-          <p class="msg" id="p-info"></p>
-          <p class="msg">Exporte a Manutenção de produtos do Cloudfy e carregue aqui sempre que cadastrar produtos novos e antes de cada conferência de inventário, para usar o saldo mais recente.</p>
-          <div class="acoes"><label class="btn pri arquivo">Carregar exportação do Cloudfy<input type="file" accept=".csv,.txt,text/csv,text/plain" id="p-arq"></label></div>
-          <p class="msg" id="p-msg"></p>
-        </div>
-        <div class="card">
-          <h2>Produtos com mais de um código de barras</h2>
-          <p class="msg">Todos os códigos somam no mesmo produto.</p>
-          <table class="stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
-        </div>
-      </section>
-    </main>
+<!-- entrada -->
+<section id="v-login" class="login" hidden>
+  <div class="login-cartao">
+    <img src="icones/icone-192.png" alt="" class="login-icone" width="72" height="72">
+    <h1>Contagem</h1>
+    <p class="login-sub">Casa Francinete Diniz</p>
+    <label for="l-nome">Quem está usando</label>
+    <select id="l-nome"><option value="">Carregando…</option></select>
+    <label for="l-pin">PIN</label>
+    <input id="l-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6">
+    <button class="btn pri cheio" id="l-entrar">Entrar</button>
+    <p class="aviso-txt erro" id="l-msg" role="alert"></p>
   </div>
-</div>
+</section>
+
+<!-- início -->
+<section id="v-inicio" class="tela" hidden>
+  <header class="barra">
+    <img src="icones/icone-192.png" alt="" width="36" height="36" class="barra-icone">
+    <div class="barra-tit"><strong>Casa Francinete</strong><span id="quem"></span></div>
+    <span class="sync" id="sync-1"></span>
+    <button class="link-claro" id="sair">Sair</button>
+  </header>
+  <main class="conteudo">
+    <h2 class="sec">Começar</h2>
+    <div class="acoes-grandes">
+      <button class="acao" data-novo="transferencia"><svg><use href="#i-transf"/></svg><strong>Transferência</strong><span>Entre Estoque e Loja</span></button>
+      <button class="acao" data-novo="contagem"><svg><use href="#i-contar"/></svg><strong>Contagem</strong><span>Inventário da Loja ou do Estoque</span></button>
+    </div>
+    <div id="andamento-bloco" hidden>
+      <h2 class="sec">Em andamento</h2>
+      <ul class="lista-linhas" id="andamento"></ul>
+    </div>
+    <div id="gestao" hidden>
+      <h2 class="sec">Gestão</h2>
+      <ul class="lista-linhas">
+        <li><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+        <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span><strong>Gerar txt</strong><small>Arquivo de importação e fechamento</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+        <li><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+      </ul>
+    </div>
+  </main>
+</section>
+
+<!-- preparar contagem -->
+<section id="v-novo" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong id="n-tit">Nova transferência</strong><span id="n-sub">Estoque para Loja</span></div></header>
+  <main class="conteudo estreito">
+    <label class="rot" for="n-data">Data</label>
+    <input type="date" id="n-data" required>
+    <p class="ajuda">Informe a data a que este lançamento se refere.</p>
+
+    <fieldset id="n-dir-bloco"><legend class="rot">Origem e destino</legend>
+      <div class="opcoes">
+        <label class="opcao"><input type="radio" name="dir" value="transferencia"><svg><use href="#i-transf"/></svg><span><strong>Estoque Padrão → Loja</strong><small>Reposição da loja</small></span></label>
+        <label class="opcao"><input type="radio" name="dir" value="transf_retorno"><svg style="transform:scaleX(-1)"><use href="#i-transf"/></svg><span><strong>Loja → Estoque Padrão</strong><small>Retorno de produtos ao estoque</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset id="n-local-bloco"><legend class="rot">Local</legend>
+      <div class="opcoes dois">
+        <label class="opcao"><input type="radio" name="local" value="inv_loja"><span><strong>Loja</strong></span></label>
+        <label class="opcao"><input type="radio" name="local" value="inv_estoque"><span><strong>Estoque Padrão</strong></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset><legend class="rot">Como vai ler os produtos</legend>
+      <div class="opcoes">
+        <label class="opcao"><input type="radio" name="modo" value="pistola"><svg><use href="#i-pistola"/></svg><span><strong>Pistola</strong><small>Leitor de código de barras</small></span></label>
+        <label class="opcao"><input type="radio" name="modo" value="camera"><svg><use href="#i-camera"/></svg><span><strong>Celular</strong><small>Câmera lê o código</small></span></label>
+        <label class="opcao"><input type="radio" name="modo" value="digitar"><svg><use href="#i-teclado"/></svg><span><strong>Digitar</strong><small>Código ou nome do produto</small></span></label>
+      </div>
+    </fieldset>
+    <p class="aviso-txt erro" id="n-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio" id="n-ir">Começar</button></footer>
+</section>
+
+<!-- leitura -->
+<section id="v-leitura" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar ao início"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
+  <main class="conteudo leitura">
+    <div class="modos" role="tablist" aria-label="Forma de leitura">
+      <button data-modo="pistola" role="tab"><svg><use href="#i-pistola"/></svg>Pistola</button>
+      <button data-modo="camera" role="tab"><svg><use href="#i-camera"/></svg>Celular</button>
+      <button data-modo="digitar" role="tab"><svg><use href="#i-teclado"/></svg>Digitar</button>
+    </div>
+
+    <div class="painel" id="p-pistola">
+      <label class="pistola" id="pistola-caixa" for="codigo">
+        <span class="luz"></span>
+        <span class="pistola-txt" id="pistola-txt">Pronto para bipar</span>
+        <input id="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="Leitura da pistola">
+      </label>
+    </div>
+
+    <div class="painel" id="p-camera">
+      <div class="visor" id="visor"><div id="reader"></div><p class="visor-dica" id="visor-dica">Toque em Ler código e aponte para a etiqueta</p></div>
+      <label class="chave"><input type="checkbox" id="continuo"> Leitura contínua <small>lê sem precisar tocar, ideal para prateleiras organizadas</small></label>
+    </div>
+
+    <div class="painel" id="p-digitar">
+      <div class="linha-campo"><input id="dig" inputmode="numeric" autocomplete="off" placeholder="Código do produto ou de barras" aria-label="Código"><button class="btn pri" id="dig-ok">Adicionar</button></div>
+      <input id="q" placeholder="Ou busque pelo nome, ex.: namoradeira esau" autocomplete="off" aria-label="Buscar pelo nome">
+      <ul class="res" id="qres"></ul>
+    </div>
+
+    <div class="qtd"><span>Quantidade por leitura</span><div class="passo"><button id="q-menos" aria-label="Diminuir">−</button><input id="mult" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantidade por leitura"><button id="q-mais" aria-label="Aumentar">+</button></div></div>
+
+    <div class="ultimo" id="ultimo" aria-live="polite"><div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div></div>
+
+    <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. Separe o produto e avise o administrador.</small></div>
+
+    <div class="lidos-cab"><h2 class="sec">Lidos por você</h2><span id="resumo"></span></div>
+    <ul class="lidos" id="lista"></ul>
+  </main>
+  <footer class="rodape" id="rodape-cam" hidden><button class="btn pri cheio grande" id="ler">Ler código</button></footer>
+</section>
+
+<!-- conferência -->
+<section id="v-conferencia" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Conferência</strong><span>Contado contra o saldo do Cloudfy</span></div></header>
+  <main class="conteudo">
+    <div class="grade2">
+      <div><label class="rot" for="c-loja">Contagem da Loja</label><select id="c-loja"></select></div>
+      <div><label class="rot" for="c-est">Contagem do Estoque</label><select id="c-est"></select></div>
+      <div><label class="rot" for="c-grupo">Grupo</label><select id="c-grupo"></select></div>
+      <div><label class="rot" for="c-ver">Mostrar</label><select id="c-ver"><option value="div">Só divergências</option><option value="todos">Todos</option></select></div>
+    </div>
+    <label class="chave"><input type="checkbox" id="c-zero" checked> Produtos não lidos do grupo contam como zero <small>use quando o grupo foi contado por inteiro</small></label>
+    <button class="btn pri" id="c-ir">Conferir</button>
+    <p class="ajuda" id="c-pos"></p>
+    <div class="kpis" id="c-kpis"></div>
+    <table class="tab stack"><thead><tr><th>Produto</th><th class="n">Loja</th><th class="n">Estoque</th><th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th></tr></thead><tbody id="c-tab"></tbody></table>
+  </main>
+</section>
+
+<!-- exportar -->
+<section id="v-exportar" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Gerar txt</strong><span>Importação no Cloudfy</span></div></header>
+  <main class="conteudo estreito">
+    <label class="rot" for="e-ses">Contagem</label>
+    <select id="e-ses"></select>
+    <p class="ajuda" id="e-info"></p>
+    <div id="e-zeros" hidden>
+      <label class="chave"><input type="checkbox" id="e-zero"> Incluir com zero os produtos não lidos de um grupo</label>
+      <label class="rot" for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
+    </div>
+    <button class="btn pri" id="e-gerar">Gerar arquivo</button>
+    <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
+    <div class="botoes"><button class="btn" id="e-baixar" disabled>Baixar .txt</button><button class="btn" id="e-copiar" disabled>Copiar</button></div>
+    <p class="ajuda" id="e-aviso"></p>
+    <h2 class="sec">Fechar a contagem</h2>
+    <p class="ajuda">Depois de importar no Cloudfy, finalize. Uma nova leitura na mesma data abre outra contagem.</p>
+    <div class="botoes"><button class="btn pri" id="e-final">Finalizar</button><button class="btn perigo" id="e-cancel">Cancelar contagem</button></div>
+    <p class="aviso-txt" id="e-msg" role="status"></p>
+  </main>
+</section>
+
+<!-- produtos -->
+<section id="v-produtos" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Produtos</strong><span>Lista do Cloudfy</span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" id="p-info"></p>
+    <p class="ajuda">Carregue a exportação de Manutenção de produtos sempre que cadastrar produtos novos e logo antes de cada conferência.</p>
+    <label class="btn pri arquivo">Carregar exportação do Cloudfy<input type="file" accept=".csv,.txt,text/csv,text/plain" id="p-arq"></label>
+    <p class="aviso-txt" id="p-msg" role="status"></p>
+    <h2 class="sec">Mais de um código de barras</h2>
+    <p class="ajuda">Todos os códigos somam no mesmo produto.</p>
+    <table class="tab stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
+  </main>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

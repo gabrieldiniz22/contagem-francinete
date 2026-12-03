@@ -9,9 +9,12 @@ const LS = {
   del(k) { try { localStorage.removeItem('cf_' + k); } catch (e) {} }
 };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-const TIPOS = { transferencia: 'Transferência Estoque para Loja', inv_loja: 'Inventário Loja', inv_estoque: 'Inventário Estoque Padrão' };
+const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_retorno: ['Transferência', 'Loja para Estoque'], inv_loja: ['Contagem', 'Loja'], inv_estoque: ['Contagem', 'Estoque Padrão'] };
+const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
+const dataBR = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 const grupo = g => { const u = String(g).toUpperCase(); for (const [k, v] of [['BARRO', 'Barro'], ['MADEIRA', 'Madeira'], ['CACHACA', 'Cachaças'], ['DOCES', 'Doces'], ['BALAS', 'Balas'], ['PIMENTA', 'Pimentas'], ['MINIATURA', 'Miniaturas'], ['PANOS', 'Panos'], ['PANELA', 'Panelas'], ['FRIOS', 'Frios'], [' MEL', 'Mel']]) if (u.includes(k)) return v; return g && /^[A-ZÀ-ú][a-zà-ú]/.test(g) ? g : 'Outros'; };
-const fmtData = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+let toastT = null;
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
 
 /* ---------- servidor ---------- */
 let AUTH = LS.get('auth', null);
@@ -36,18 +39,32 @@ function indexar(lista) {
 }
 const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
-async function carregarCatalogo() {
-  try { const j = await api('catalogo'); LS.set('cat', j.produtos); indexar(j.produtos); }
-  catch (e) { indexar(LS.get('cat', [])); if (!CAT.length) throw e; }
-}
 
-/* ---------- login ---------- */
+/* ---------- telas ---------- */
+const TELAS = ['login', 'inicio', 'novo', 'leitura', 'conferencia', 'exportar', 'produtos'];
+function mostrarTela(t) { for (const x of TELAS) $('v-' + x).hidden = x !== t; window.scrollTo(0, 0); }
+function rota() {
+  if (!AUTH) { telaLogin(); return; }
+  const h = (location.hash || '#inicio').slice(1);
+  const adm = AUTH.papel === 'admin';
+  if (h !== 'leitura') pararCamera();
+  if (h === 'novo-transferencia' || h === 'novo-contagem') { prepNovo(h.slice(5)); mostrarTela('novo'); return; }
+  if (h === 'leitura' && ATUAL) { mostrarTela('leitura'); entrarLeitura(); return; }
+  if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
+  if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
+  if (adm && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
+  if (location.hash && location.hash !== '#inicio') { history.replaceState(null, '', '#inicio'); }
+  mostrarTela('inicio'); desenharInicio();
+}
+window.addEventListener('hashchange', rota);
+
+/* ---------- entrada ---------- */
 async function telaLogin(msg) {
-  $('v-app').hidden = true; $('v-login').hidden = false; $('l-msg').textContent = msg || '';
+  mostrarTela('login'); $('l-msg').textContent = msg || '';
   try {
-    const j = await api('nomes');
+    const j = await api('nomes'); const atual = $('l-nome').value;
     $('l-nome').innerHTML = '<option value="">Escolha seu nome</option>' + j.nomes.map(n => `<option>${esc(n)}</option>`).join('');
-    const ult = LS.get('ultimoNome', ''); if (ult && j.nomes.includes(ult)) $('l-nome').value = ult;
+    const ult = atual || LS.get('ultimoNome', ''); if (ult && j.nomes.includes(ult)) $('l-nome').value = ult;
   } catch (e) { $('l-nome').innerHTML = '<option value="">Sem conexão</option>'; $('l-msg').textContent = e.message; }
 }
 $('l-entrar').onclick = async () => {
@@ -57,186 +74,243 @@ $('l-entrar').onclick = async () => {
   try {
     const j = await api('login', { nome, pin });
     AUTH = { token: j.token, nome: j.nome, papel: j.papel }; LS.set('auth', AUTH); LS.set('ultimoNome', j.nome);
-    $('l-pin').value = ''; await iniciar();
+    $('l-pin').value = ''; $('l-msg').textContent = ''; history.replaceState(null, '', '#inicio'); iniciar();
   } catch (e) { $('l-msg').textContent = e.message; }
   $('l-entrar').disabled = false;
 };
 $('l-pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('l-entrar').click(); });
-function sair(msg) { pararCamera(); AUTH = null; LS.del('auth'); LS.del('cat'); telaLogin(msg); }
-$('sair').onclick = () => { if (fila().length && !confirmarDuplo($('sair'), 'Há leituras não enviadas. Toque de novo para sair')) return; sair(); };
+function sair(msg) { pararCamera(); AUTH = null; ATUAL = null; LS.del('auth'); LS.del('atual'); telaLogin(msg); }
+$('sair').onclick = () => { if (fila().length && !confirmarDuplo($('sair'), 'Há leituras não enviadas. Sair?')) return; sair(); };
 
-/* ---------- navegação ---------- */
-const ABAS = [['transferencia', 'Transferência', 'leitura'], ['contagem', 'Contagem', 'leitura'], ['conferencia', 'Conferência', 'conferencia', 1], ['exportar', 'Gerar txt', 'exportar', 1], ['produtos', 'Produtos', 'produtos', 1]];
-let abaAtual = 'transferencia';
-function montarNav() {
-  const adm = AUTH.papel === 'admin';
-  $('nav').innerHTML = ABAS.filter(a => adm || !a[3]).map(a => `<button data-a="${a[0]}" aria-selected="${a[0] === abaAtual}">${a[1]}</button>`).join('');
+/* ---------- início ---------- */
+let ABERTAS = LS.get('abertas', []);
+function desenharInicio() {
+  $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
+  $('gestao').hidden = AUTH.papel !== 'admin';
+  $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
+  const ab = ABERTAS.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  $('andamento-bloco').hidden = !ab.length;
+  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeTipo(s.tipo))}</strong><small>${esc(dataBR(s.data))} · aberta por ${esc(s.abertaPor)}</small></span>${ATUAL && ATUAL.sessao.id === s.id ? '<span class="etq">em uso aqui</span>' : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  statusSync();
 }
-$('nav').onclick = e => { const b = e.target.closest('button[data-a]'); if (b) irPara(b.dataset.a); };
-function irPara(a) {
-  if (AUTH.papel !== 'admin' && ABAS.find(x => x[0] === a)[3]) a = 'transferencia';
-  abaAtual = a; montarNav();
-  const sec = ABAS.find(x => x[0] === a)[2];
-  for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 't-' + sec;
-  if (sec !== 'leitura') pararCamera();
-  if (a === 'transferencia') entrarLeitura('transferencia');
-  if (a === 'contagem') entrarLeitura(LS.get('invTipo', 'inv_loja'));
-  if (a === 'conferencia') prepConferencia();
-  if (a === 'exportar') prepExportar();
-  if (a === 'produtos') prepProdutos();
+$('andamento').onclick = e => {
+  const b = e.target.closest('button[data-ses]'); if (!b) return;
+  const s = ABERTAS.find(x => x.id === b.dataset.ses); if (!s) return;
+  ATUAL = { sessao: s, modo: (ATUAL && ATUAL.sessao.id === s.id && ATUAL.modo) || LS.get('modo', 'pistola') }; LS.set('atual', ATUAL);
+  location.hash = '#leitura';
+};
+for (const b of document.querySelectorAll('[data-novo]')) b.onclick = () => { location.hash = '#novo-' + b.dataset.novo; };
+async function atualizarInicio() {
+  try {
+    const j = await api('inicio', { versaoCat: CAT.length ? LS.get('versaoCat', '') : '' });
+    if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
+    LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; LS.set('auth', AUTH);
+    ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
+    if (!$('v-inicio').hidden) desenharInicio();
+  } catch (e) { if (AUTH) toast('Sem conexão. As leituras ficam guardadas no aparelho.'); }
 }
+
+/* ---------- nova contagem ---------- */
+let NOVO = 'transferencia';
+function prepNovo(qual) {
+  NOVO = qual; const t = qual === 'transferencia';
+  $('n-tit').textContent = t ? 'Nova transferência' : 'Nova contagem';
+  $('n-sub').textContent = t ? 'Entre Estoque e Loja' : 'Inventário';
+  $('n-local-bloco').hidden = t; $('n-dir-bloco').hidden = !t;
+  for (const r of document.querySelectorAll('input[name=dir]')) r.checked = r.value === 'transferencia';
+  $('n-data').value = ''; $('n-msg').textContent = '';
+  for (const r of document.querySelectorAll('input[name=local]')) r.checked = false;
+  const m = LS.get('modo', ''); for (const r of document.querySelectorAll('input[name=modo]')) r.checked = r.value === m;
+}
+$('n-ir').onclick = async () => {
+  const data = $('n-data').value;
+  const local = (document.querySelector('input[name=local]:checked') || {}).value;
+  const modo = (document.querySelector('input[name=modo]:checked') || {}).value;
+  const dir = (document.querySelector('input[name=dir]:checked') || {}).value;
+  const tipo = NOVO === 'transferencia' ? dir : local;
+  if (!data) { $('n-msg').textContent = 'Informe a data.'; $('n-data').focus(); return; }
+  if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: Loja ou Estoque Padrão.'; return; }
+  if (!modo) { $('n-msg').textContent = 'Escolha como vai ler os produtos.'; return; }
+  $('n-ir').disabled = true; $('n-msg').textContent = 'Abrindo…';
+  try {
+    const j = await api('abrir', { tipo, data });
+    LS.set('modo', modo);
+    ATUAL = { sessao: j.sessao, modo }; LS.set('atual', ATUAL);
+    if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
+    if (!ABERTAS.find(s => s.id === j.sessao.id)) { ABERTAS.push(j.sessao); LS.set('abertas', ABERTAS); }
+    if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na contagem já aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
+    location.hash = '#leitura';
+  } catch (e) { $('n-msg').textContent = e.message; }
+  $('n-ir').disabled = false;
+};
 
 /* ---------- leitura ---------- */
-let TIPO = null, SES = null;
-const meus = () => LS.get('meus_' + (SES && SES.id), {});
-const setMeus = v => LS.set('meus_' + SES.id, v);
-const logS = () => LS.get('log_' + (SES && SES.id), []);
+let ATUAL = LS.get('atual', null);
+const SID = () => ATUAL && ATUAL.sessao.id;
+const meus = () => LS.get('meus_' + SID(), {});
+const ordem = () => LS.get('ord_' + SID(), []);
 const fila = () => LS.get('fila', []);
 
-async function entrarLeitura(tipo) {
-  TIPO = tipo;
-  $('seg-inv').hidden = tipo === 'transferencia';
-  for (const b of $('seg-inv').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tipo === tipo);
-  SES = LS.get('ses_' + tipo, null);
-  infoSessao(); lista();
-  try {
-    if (PRE && PRE.tipo === tipo) { const p = PRE; PRE = null; aplicarSessao(p.sessao, p.minhas); }
-    else { const nova = !SES; const j = await api('abrir', { tipo, comMinhas: true }); aplicarSessao(j.sessao, nova || SES.id !== j.sessao.id ? j.minhas : null); }
-  } catch (e) { if (!SES) $('sessao-info').textContent = 'Sem conexão para abrir a contagem. ' + e.message; }
-  focar();
+function entrarLeitura() {
+  const s = ATUAL.sessao;
+  $('r-tit').textContent = (TIPOS[s.tipo] || [''])[0] + ' · ' + dataBR(s.data);
+  $('r-sub').textContent = (TIPOS[s.tipo] || ['', ''])[1];
+  $('mult').value = 1; ultimoVazio(); lista(); statusSync(); trocarModo(ATUAL.modo || 'pistola');
+  api('abrir', { tipo: s.tipo, data: s.data }).then(j => {
+    if (j.sessao.id !== s.id) return;
+    const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) { LS.set('meus_' + s.id, j.minhas); lista(); }
+  }).catch(() => {});
 }
-let PRE = null;
-function aplicarSessao(s, minhas) {
-  if (!s) return; const trocou = !SES || SES.id !== s.id;
-  SES = s; LS.set('ses_' + TIPO, SES);
-  if (minhas && (trocou || !Object.keys(meus()).length)) setMeus(minhas);
-  infoSessao(); lista();
+function ultimoVazio() { const u = $('ultimo'); u.className = 'ultimo'; u.innerHTML = '<div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div>'; }
+
+/* forma de leitura */
+function trocarModo(m) {
+  ATUAL.modo = m; LS.set('atual', ATUAL); LS.set('modo', m);
+  for (const b of document.querySelectorAll('.modos button')) b.setAttribute('aria-selected', b.dataset.modo === m);
+  for (const p of ['pistola', 'camera', 'digitar']) $('p-' + p).hidden = p !== m;
+  $('rodape-cam').hidden = m !== 'camera';
+  if (m === 'camera') abrirCamera(); else pararCamera();
+  if (m === 'pistola') { focarPistola(); setTimeout(focarPistola, 50); }
+  if (m === 'digitar') setTimeout(() => $('dig').focus(), 50);
 }
-function infoSessao() {
-  $('sessao-info').innerHTML = SES ? `<b>${esc(TIPOS[SES.tipo])}</b> · aberta por ${esc(SES.abertaPor)} em ${esc(fmtData(SES.abertaEm))}` : 'Abrindo contagem…';
-}
-$('seg-inv').onclick = e => { const b = e.target.closest('button[data-tipo]'); if (!b) return; LS.set('invTipo', b.dataset.tipo); entrarLeitura(b.dataset.tipo); };
+document.querySelector('.modos').onclick = e => { const b = e.target.closest('button[data-modo]'); if (b) trocarModo(b.dataset.modo); };
 
 let ac = null;
 function som(ok) {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1250 : 210; o.type = ok ? 'sine' : 'square'; g.gain.value = .1; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? .07 : .4)); } catch (e) {}
   try { navigator.vibrate && navigator.vibrate(ok ? 40 : [90, 60, 90]); } catch (e) {}
 }
-function mostrar(cls, nome, cod, qt) { const u = $('ultimo'); u.className = 'ultimo ' + cls; u.innerHTML = `<div class="nome">${esc(nome)}</div><div class="cod">${esc(cod)}</div><div class="qt">${esc(qt)}</div>`; }
-
+function mostrar(cls, nome, det, qt) {
+  const u = $('ultimo'); u.className = 'ultimo ' + cls; u.innerHTML = `<div class="u-nome">${esc(nome)}</div><div class="u-det">${esc(det)}</div><div class="u-qt">${esc(qt)}</div>`;
+  void u.offsetWidth; u.classList.add('pulso');
+}
 function registrar(c, q, lido) {
-  if (!SES) { som(false); mostrar('err', 'Contagem ainda não aberta', 'Verifique a internet e tente de novo', '!'); return false; }
-  const f = fila(); f.push({ id: uid(), s: SES.id, c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
-  const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; setMeus(m);
-  const l = logS(); l.push([c, q]); if (l.length > 500) l.shift(); LS.set('log_' + SES.id, l);
-  lista(); agendarEnvio(); return true;
+  const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
+  const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
+  if (q > 0) { const o = ordem().filter(x => x !== c); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
+  lista(c); agendarEnvio();
 }
 function ler(valor, origem) {
-  const v = String(valor).replace(/\s+/g, ''); if (!v) return;
+  const v = String(valor).replace(/\s+/g, ''); if (!v || !ATUAL) return false;
   const q = Math.max(1, parseInt($('mult').value, 10) || 1);
   const p = achar(v);
   if (!p) {
-    const nr = LS.get('nr_' + (SES && SES.id), {}); nr[v] = (nr[v] || 0) + 1; LS.set('nr_' + (SES && SES.id), nr);
-    som(false); mostrar('err', 'Código não cadastrado', v + ' · não entrou na contagem', '!'); lista(); return;
+    const k = 'nr_' + SID(); const nr = LS.get(k, {}); nr[v] = (nr[v] || 0) + 1; LS.set(k, nr);
+    som(false); mostrar('err', 'Código não cadastrado', v + ' · não entrou na contagem', '!'); lista(); return false;
   }
-  if (!registrar(p.c, q, v)) return;
-  som(true); $('mult').value = 1;
-  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
+  registrar(p.c, q, v); som(true); $('mult').value = 1;
+  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
+  return true;
 }
-$('codigo').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const v = e.target.value; e.target.value = ''; ler(v); });
-$('teclado').checked = LS.get('teclado', false);
-const kb = () => { $('codigo').inputMode = $('teclado').checked ? 'numeric' : 'none'; };
-kb(); $('teclado').onchange = () => { LS.set('teclado', $('teclado').checked); kb(); $('codigo').blur(); $('codigo').focus(); };
-$('desfazer').onclick = () => {
-  if (!SES) return; const l = logS(); const u = l.pop(); if (!u) { mostrar('', 'Nada para desfazer', '', '0'); return; }
-  LS.set('log_' + SES.id, l); const f = fila(); f.push({ id: uid(), s: SES.id, c: u[0], q: -u[1], lido: 'desfeito', t: new Date().toISOString() }); LS.set('fila', f);
-  const m = meus(); m[u[0]] = (m[u[0]] || 0) - u[1]; if (m[u[0]] <= 0) delete m[u[0]]; setMeus(m);
-  lista(); agendarEnvio(); mostrar('', 'Desfeito: ' + nomeDe(u[0]), 'Cód. ' + u[0], meus()[u[0]] || 0);
-};
+function lista(destaque) {
+  const m = meus(); const vistos = new Set();
+  const ks = ordem().filter(k => m[k] > 0 && !vistos.has(k) && vistos.add(k));
+  for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
+  const un = ks.reduce((a, k) => a + m[k], 0);
+  $('resumo').innerHTML = `<b>${ks.length}</b> produtos · <b>${un}</b> unidades`;
+  $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${m[k]}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
+    : '<li class="vazio">Os produtos lidos aparecem aqui, o mais recente no topo.</li>';
+  const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
+  $('nr-bloco').hidden = !nk.length; $('nr').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', ');
+}
 $('lista').onclick = e => {
   const b = e.target.closest('button[data-c]'); if (!b) return; const c = b.dataset.c, q = +b.dataset.q;
   if (q < 0 && !(meus()[c] > 0)) return;
-  const f = fila(); f.push({ id: uid(), s: SES.id, c, q, lido: 'ajuste', t: new Date().toISOString() }); LS.set('fila', f);
-  const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; setMeus(m); lista(); agendarEnvio();
+  registrar(c, q, 'ajuste manual'); som(true);
 };
-$('filtro').oninput = () => lista();
-function lista() {
-  const m = SES ? meus() : {}; const f = $('filtro').value.trim().toUpperCase();
-  let ks = Object.keys(m).filter(k => m[k] > 0).sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt'));
-  const un = ks.reduce((a, k) => a + m[k], 0), n = ks.length;
-  if (f) ks = ks.filter(k => nomeDe(k).toUpperCase().includes(f) || k === f);
-  $('resumo').innerHTML = `<b>${n}</b> produtos · <b>${un}</b> unidades`;
-  $('lista').innerHTML = ks.length ? ks.map(k => `<tr><td>${esc(nomeDe(k))} <small>${esc(k)}</small></td><td class="n"><b>${m[k]}</b></td><td class="n"><button class="mini" data-c="${esc(k)}" data-q="-1" aria-label="Menos um">−</button> <button class="mini" data-c="${esc(k)}" data-q="1" aria-label="Mais um">+</button></td></tr>`).join('')
-    : `<tr><td colspan="3" class="vazio">${f ? 'Nada no filtro.' : 'Nenhuma leitura ainda nesta contagem.'}</td></tr>`;
-  const nr = LS.get('nr_' + (SES && SES.id), {}); const nk = Object.keys(nr);
-  $('nr-card').hidden = !nk.length; $('nr').innerHTML = nk.map(k => `<li>${esc(k)} <small>· ${nr[k]}x</small></li>`).join('');
-}
+$('q-menos').onclick = () => { $('mult').value = Math.max(1, (parseInt($('mult').value, 10) || 1) - 1); };
+$('q-mais').onclick = () => { $('mult').value = (parseInt($('mult').value, 10) || 1) + 1; };
+
+/* pistola */
+function focarPistola() { if (!$('v-leitura').hidden && ATUAL && ATUAL.modo === 'pistola') $('codigo').focus({ preventScroll: true }); }
+const estadoPistola = ativo => { $('pistola-caixa').classList.toggle('ativo', ativo); $('pistola-txt').textContent = ativo ? 'Pronto para bipar' : 'Toque aqui para ativar a pistola'; };
+$('codigo').addEventListener('focus', () => estadoPistola(true));
+$('codigo').addEventListener('blur', () => estadoPistola(false));
+$('codigo').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const v = e.target.value; e.target.value = ''; ler(v, 'pistola'); });
+document.addEventListener('click', () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focarPistola(); }, 0));
+
+/* digitar */
+$('dig').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dig-ok').click(); } });
+$('dig-ok').onclick = () => { const v = $('dig').value; if (ler(v, 'digitado')) $('dig').value = ''; $('dig').focus(); };
 $('q').oninput = () => {
   const t = $('q').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length) { $('qres').innerHTML = ''; return; }
   const r = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 30);
-  $('qres').innerHTML = r.length ? r.map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('') : '<li class="msg">Nenhum produto com esse nome.</li>';
+  $('qres').innerHTML = r.length ? r.map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('') : '<li class="ajuda">Nenhum produto com esse nome.</li>';
 };
-$('qres').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) ler(b.dataset.c, 'pela busca'); };
-function focar() { if (!$('t-leitura').hidden && !CAM) $('codigo').focus({ preventScroll: true }); }
-document.addEventListener('click', () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focar(); }, 0));
+$('qres').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) ler(b.dataset.c, 'busca por nome'); };
 
-/* ---------- câmera ---------- */
-let CAM = null, ultimoCod = '', ultimoVisto = 0, ultimaLeitura = 0;
-const MESMO_MS = 1300, QUALQUER_MS = 450;
+/* câmera */
+let CAM = null, armado = false, armadoT = null, ultimoCod = '', ultimoVisto = 0, ultimaLeitura = 0;
 let libCam = null;
 const carregarLib = () => libCam || (libCam = new Promise((ok, err) => { if (window.Html5Qrcode) return ok(); const s = document.createElement('script'); s.src = 'vendor/html5-qrcode.min.js'; s.onload = ok; s.onerror = () => { libCam = null; err(); }; document.head.appendChild(s); }));
-async function abrirCamera() {
-  $('cam-btn').textContent = 'Abrindo câmera…';
-  try { await carregarLib(); } catch (e) { $('cam-btn').textContent = 'Abrir câmera'; mostrar('err', 'Leitor da câmera não carregou', 'Verifique a internet e tente de novo', '!'); return; }
-  const F = window.Html5QrcodeSupportedFormats;
-  $('camera').hidden = false; $('cam-btn').textContent = 'Fechar câmera';
-  CAM = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-  try {
-    await CAM.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * .85), height: Math.floor(Math.min(h, w) * .45) }), aspectRatio: 1.333 }, lidoCamera, () => {});
-  } catch (e) {
-    CAM = null; $('camera').hidden = true; $('cam-btn').textContent = 'Abrir câmera';
-    mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!');
-  }
+$('continuo').checked = LS.get('continuo', false);
+$('continuo').onchange = () => { LS.set('continuo', $('continuo').checked); atualizarCamUI(); };
+function atualizarCamUI() {
+  const cont = $('continuo').checked;
+  $('ler').hidden = cont;
+  $('rodape-cam').hidden = cont || !ATUAL || ATUAL.modo !== 'camera';
+  $('visor').classList.toggle('lendo', cont || armado);
+  $('visor-dica').textContent = !CAM ? 'Abrindo a câmera…' : cont ? 'Leitura contínua: aponte para cada etiqueta. Para repetir o mesmo produto, afaste e aponte de novo.' : armado ? 'Lendo… aponte para a etiqueta' : 'Toque em Ler código e aponte para a etiqueta';
 }
+async function abrirCamera() {
+  if (CAM) { atualizarCamUI(); return; }
+  atualizarCamUI();
+  try { await carregarLib(); } catch (e) { mostrar('err', 'Leitor da câmera não carregou', 'Verifique a internet e tente de novo', '!'); return; }
+  if (!ATUAL || ATUAL.modo !== 'camera' || $('v-leitura').hidden) return;
+  const F = window.Html5QrcodeSupportedFormats;
+  const cam = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+  CAM = cam;
+  try { await cam.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * .8), height: Math.floor(h * .24) }) }, lidoCamera, () => {}); }
+  catch (e) { CAM = null; mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!'); }
+  if (CAM !== cam) { try { await cam.stop(); cam.clear(); } catch (e) {} }
+  atualizarCamUI();
+}
+function armar() {
+  if (!CAM) { abrirCamera(); return; }
+  armado = true; clearTimeout(armadoT); atualizarCamUI();
+  armadoT = setTimeout(() => { if (armado) { armado = false; atualizarCamUI(); toast('Nenhum código lido. Aproxime a etiqueta e toque em Ler código de novo.'); } }, 8000);
+}
+$('ler').onclick = armar;
+$('visor').onclick = () => { if (!$('continuo').checked) armar(); };
 function lidoCamera(txt) {
-  const agora = Date.now(); const v = String(txt).trim();
-  if (v === ultimoCod && agora - ultimoVisto < MESMO_MS) { ultimoVisto = agora; return; }
-  if (agora - ultimaLeitura < QUALQUER_MS) return;
+  const v = String(txt).trim(), agora = Date.now();
+  if ($('continuo').checked) {
+    if (v === ultimoCod && agora - ultimoVisto < 1300) { ultimoVisto = agora; return; }
+    if (agora - ultimaLeitura < 450) return;
+  } else if (!armado) return;
+  armado = false; clearTimeout(armadoT);
   ultimoCod = v; ultimoVisto = agora; ultimaLeitura = agora;
-  $('camera').classList.add('flash'); setTimeout(() => $('camera').classList.remove('flash'), 250);
   ler(v, 'câmera');
+  const vz = $('visor'); vz.classList.add('lido'); setTimeout(() => { vz.classList.remove('lido'); atualizarCamUI(); }, 400);
 }
 async function pararCamera() {
+  armado = false; clearTimeout(armadoT);
   if (!CAM) return; const c = CAM; CAM = null;
   try { await c.stop(); c.clear(); } catch (e) {}
-  $('camera').hidden = true; $('cam-btn').textContent = 'Abrir câmera';
 }
-$('cam-btn').onclick = () => CAM ? pararCamera() : abrirCamera();
-document.addEventListener('visibilitychange', () => { if (document.hidden) pararCamera(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pararCamera(); else if (ATUAL && ATUAL.modo === 'camera' && !$('v-leitura').hidden) abrirCamera(); });
 
 /* ---------- envio em segundo plano ---------- */
 let timer = null, enviando = false;
 function agendarEnvio(ms) { clearTimeout(timer); timer = setTimeout(enviar, ms == null ? 1500 : ms); statusSync(); }
 function statusSync(erro) {
-  const n = fila().length, el = $('sync');
-  el.className = 'sync' + (erro ? ' off' : n ? ' pend' : '');
-  el.textContent = erro ? 'Sem conexão · ' + n + ' guardadas' : n ? n + ' para enviar' : 'Tudo enviado';
+  const n = fila().length;
+  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (erro ? ' off' : n ? ' pend' : ''); el.textContent = erro ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Tudo enviado'; }
 }
 async function enviar() {
   if (enviando || !AUTH) return; const f = fila(); if (!f.length) { statusSync(); return; }
-  enviando = true;
+  enviando = true; let erro = false;
   const porSes = {}; for (const l of f) (porSes[l.s] = porSes[l.s] || []).push(l);
-  let erro = false;
   for (const s of Object.keys(porSes)) {
-    const lote = porSes[s].slice(0, 200);
     try {
-      const j = await api('enviar', { sessao: s, leituras: lote });
+      const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200) });
       const ok = new Set(j.recebidos); LS.set('fila', fila().filter(l => !ok.has(l.id)));
     } catch (e) {
       if (/já foi/.test(e.message)) {
-        LS.set('fila', fila().filter(l => l.s !== s)); LS.del('meus_' + s); LS.del('log_' + s);
-        mostrar('err', 'Esta contagem foi fechada pelo administrador', 'Abrindo uma nova contagem', '!');
-        if (TIPO) { LS.del('ses_' + TIPO); entrarLeitura(TIPO); }
+        LS.set('fila', fila().filter(l => l.s !== s));
+        for (const k of ['meus_', 'ord_', 'nr_']) LS.del(k + s);
+        ABERTAS = ABERTAS.filter(x => x.id !== s); LS.set('abertas', ABERTAS);
+        if (SID() === s) { ATUAL = null; LS.del('atual'); toast('Esta contagem foi fechada pelo administrador.'); location.hash = '#inicio'; }
       } else erro = true;
     }
   }
@@ -246,27 +320,27 @@ async function enviar() {
 window.addEventListener('online', () => agendarEnvio(0));
 setInterval(() => { if (fila().length) agendarEnvio(0); }, 20000);
 
-/* ---------- administrador: conferência ---------- */
+/* ---------- gestão: conferência ---------- */
 let SESSOES = [];
 async function carregarSessoes() { const j = await api('sessoes'); SESSOES = j.sessoes; }
-const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(TIPOS[s.tipo] || s.tipo)} · ${esc(fmtData(s.abertaEm))} · ${s.status === 'aberta' ? 'aberta' : 'finalizada'}</option>`).join('');
+const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(nomeTipo(s.tipo))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${s.status === 'aberta' ? 'aberta' : 'finalizada'}</option>`).join('');
 const grupos = () => [...new Set(CAT.map(p => p.gr))].sort((a, b) => a.localeCompare(b, 'pt'));
 async function prepConferencia() {
   $('c-grupo').innerHTML = '<option value="">Todos os grupos</option>' + grupos().map(g => `<option>${esc(g)}</option>`).join('');
+  if (!DADOS_CONF) $('c-tab').innerHTML = '<tr><td colspan="6" class="vazio">Escolha as contagens e toque em Conferir.</td></tr>';
   try {
     await carregarSessoes();
     $('c-loja').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_loja'), 'Não usar');
     $('c-est').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_estoque'), 'Não usar');
   } catch (e) { $('c-pos').textContent = e.message; }
 }
+let DADOS_CONF = null;
 $('c-ir').onclick = async () => {
   const loja = $('c-loja').value, est = $('c-est').value;
   if (!loja && !est) { $('c-pos').textContent = 'Escolha pelo menos uma contagem.'; return; }
   $('c-pos').textContent = 'Conferindo…';
-  try { const j = await api('conferencia', { loja, estoque: est }); DADOS_CONF = j; desenharConf(); }
-  catch (e) { $('c-pos').textContent = e.message; }
+  try { DADOS_CONF = await api('conferencia', { loja, estoque: est }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; }
 };
-let DADOS_CONF = null;
 for (const id of ['c-grupo', 'c-ver', 'c-zero']) $(id).onchange = () => DADOS_CONF && desenharConf();
 function desenharConf() {
   const j = DADOS_CONF, g = $('c-grupo').value, todos = $('c-ver').value === 'todos', inc = $('c-zero').checked;
@@ -281,59 +355,61 @@ function desenharConf() {
   const f = x => x > 0 ? `<span class="pos">+${x}</span>` : x < 0 ? `<span class="neg">${x}</span>` : '0';
   $('c-tab').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.p ? r.p.n : 'Produto ' + r.k)} <small>${esc(r.k)}${r.sis < 0 ? ' · saldo negativo no sistema' : ''}</small></td><td class="n">${r.l}</td><td class="n">${r.e}</td><td class="n"><b>${r.t}</b></td><td class="n">${r.sis}</td><td class="n">${f(r.d)}</td></tr>`).join('')
     : `<tr><td colspan="6" class="vazio">${n ? 'Nenhuma divergência.' : 'Nada contado neste grupo.'}</td></tr>`;
-  $('c-pos').textContent = 'Saldo do sistema carregado em ' + (fmtData(j.posicaoEm) || 'data desconhecida') + '. Vendas posteriores aparecem como falta.';
+  const d = j.posicaoEm ? new Date(j.posicaoEm) : null;
+  $('c-pos').textContent = 'Saldo do sistema carregado em ' + (d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida') + '. Vendas posteriores aparecem como falta.';
 }
 
-/* ---------- administrador: exportar ---------- */
+/* ---------- gestão: exportar ---------- */
 async function prepExportar() {
   $('e-grupo').innerHTML = grupos().map(g => `<option>${esc(g)}</option>`).join('');
   try { await carregarSessoes(); $('e-ses').innerHTML = optSes(SESSOES); await infoExport(); } catch (e) { $('e-info').textContent = e.message; }
 }
 async function infoExport() {
-  const id = $('e-ses').value; $('e-saida').value = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
+  const id = $('e-ses').value; $('e-saida').value = ''; TXT = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
   const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma contagem ainda.'; return; }
-  $('e-zeros').hidden = s.tipo === 'transferencia';
-  $('e-aviso').textContent = s.tipo === 'transferencia' ? 'Importe no Cloudfy na transferência do Estoque para a Loja, como já faz hoje com o txt.' : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Marque a opção de zeros só para o grupo contado por inteiro.';
-  $('e-info').textContent = 'Carregando resumo…';
+  const tr = s.tipo.indexOf('transf') === 0;
+  $('e-zeros').hidden = tr;
+  $('e-aviso').textContent = tr ? 'Importe no Cloudfy como transferência ' + (s.tipo === 'transferencia' ? 'do Estoque Padrão para a Loja.' : 'da Loja para o Estoque Padrão.') : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Use a opção de zeros só no grupo contado por inteiro.';
+  $('e-info').textContent = 'Carregando…';
   try {
     const r = await api('resumo', { sessao: id });
     const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = ks.reduce((a, k) => a + r.totais[k], 0);
-    const pu = Object.entries(r.porUsuario).map(([u, q]) => `${u}: ${q}`).join(' · ');
-    $('e-info').textContent = `${ks.length} produtos, ${un} unidades, ${r.leituras} leituras. ${pu ? 'Por pessoa: ' + pu + '.' : ''} ${s.status === 'finalizada' ? 'Finalizada por ' + s.finalizadaPor + ' em ' + fmtData(s.finalizadaEm) + '.' : ''}`;
+    const pu = Object.entries(r.porUsuario).filter(x => x[1]).map(([u, q]) => `${u} ${q}`).join(', ');
+    $('e-info').textContent = `${ks.length} produtos, ${un} unidades, ${r.leituras} leituras.` + (pu ? ' Por pessoa: ' + pu + '.' : '') + (s.status === 'finalizada' ? ' Finalizada por ' + s.finalizadaPor + '.' : '');
   } catch (e) { $('e-info').textContent = e.message; }
 }
 $('e-ses').onchange = infoExport;
 let TXT = '';
-const nomeArq = () => { const s = SESSOES.find(x => x.id === $('e-ses').value); return (s ? s.id : 'contagem') + '.txt'; };
+const nomeArq = () => { const s = SESSOES.find(x => x.id === $('e-ses').value); if (!s) return 'contagem.txt'; return ({ transferencia: 'transferencia_estoque_loja', transf_retorno: 'transferencia_loja_estoque', inv_loja: 'inventario_loja', inv_estoque: 'inventario_estoque' }[s.tipo] || s.tipo) + '_' + (s.data || s.id) + '.txt'; };
 $('e-gerar').onclick = async () => {
   const id = $('e-ses').value; if (!id) return;
   try {
     const j = await api('exportar', { sessao: id, grupoZeros: !$('e-zeros').hidden && $('e-zero').checked ? $('e-grupo').value : '' });
     TXT = j.texto; $('e-saida').value = TXT; $('e-baixar').disabled = $('e-copiar').disabled = !TXT;
-    $('e-msg').textContent = TXT ? `${TXT.split('\r\n').length} linhas. Arquivo: ${nomeArq()}` : 'Nada para exportar.';
+    $('e-msg').textContent = TXT ? `${TXT.split('\r\n').length} linhas · ${nomeArq()}` : 'Nada para exportar.';
   } catch (e) { $('e-msg').textContent = e.message; }
 };
 $('e-baixar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([TXT], { type: 'text/plain' })); a.download = nomeArq(); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
-$('e-copiar').onclick = async () => { try { await navigator.clipboard.writeText(TXT); $('e-msg').textContent = 'Copiado.'; } catch (e) { $('e-saida').select(); $('e-msg').textContent = 'Texto selecionado para copiar.'; } };
+$('e-copiar').onclick = async () => { try { await navigator.clipboard.writeText(TXT); toast('Copiado.'); } catch (e) { $('e-saida').select(); toast('Texto selecionado para copiar.'); } };
 async function mudarStatus(acao, botao, texto) {
   const id = $('e-ses').value; if (!id || !confirmarDuplo(botao, texto)) return;
-  try { await api(acao, { sessao: id }); $('e-msg').textContent = acao === 'finalizar' ? 'Contagem finalizada.' : 'Contagem cancelada.'; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
+  try { await api(acao, { sessao: id }); toast(acao === 'finalizar' ? 'Contagem finalizada.' : 'Contagem cancelada.'); ABERTAS = ABERTAS.filter(s => s.id !== id); LS.set('abertas', ABERTAS); await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
 }
 $('e-final').onclick = () => mudarStatus('finalizar', $('e-final'), 'Toque de novo para finalizar');
 $('e-cancel').onclick = () => mudarStatus('cancelar', $('e-cancel'), 'Toque de novo para cancelar');
 
-/* ---------- administrador: produtos ---------- */
+/* ---------- gestão: produtos ---------- */
 function prepProdutos() {
   $('p-info').textContent = `${CAT.length} produtos carregados no app.`;
   $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td>${esc(p.n)}</td><td>${esc(p.c)}</td><td><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
 }
 $('p-arq').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const ler = enc => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(f, enc); });
+  const lerArq = enc => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(f, enc); });
   (async () => {
-    let t = await ler('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await ler('iso-8859-1');
+    let t = await lerArq('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await lerArq('iso-8859-1');
     $('p-msg').textContent = 'Enviando…';
-    try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); await carregarCatalogo(); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
+    try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
     catch (err) { $('p-msg').textContent = err.message; }
   })();
 };
@@ -346,30 +422,9 @@ function confirmarDuplo(btn, texto) {
   pend.set(btn, { orig, t: setTimeout(() => { btn.textContent = orig; pend.delete(btn); }, 3500) });
   return false;
 }
-
-/* rótulos das tabelas empilhadas no celular */
 new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = (c.closest('table').rows[0].cells[i] || {}).textContent || ''; } }).observe(document.body, { childList: true, subtree: true });
 
 /* ---------- início ---------- */
-async function iniciar() {
-  $('v-login').hidden = true; $('v-app').hidden = false;
-  $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
-  indexar(LS.get('cat', []));
-  const sesCache = LS.get('ses_transferencia', null);
-  const req = { tipo: 'transferencia', versaoCat: CAT.length ? LS.get('versaoCat', '') : '', sessaoAtual: sesCache ? sesCache.id : '' };
-  const pronto = api('inicio', req);
-  TIPO = 'transferencia'; SES = sesCache; abaAtual = 'transferencia'; montarNav();
-  for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 't-leitura';
-  $('seg-inv').hidden = true; infoSessao(); lista(); statusSync(); focar();
-  try {
-    const j = await pronto;
-    if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
-    LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; LS.set('auth', AUTH);
-    $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
-    montarNav();
-    if (TIPO === 'transferencia') aplicarSessao(j.sessao, j.minhas); else PRE = null;
-  } catch (e) { if (!AUTH) return; mostrar('err', 'Sem conexão', 'As leituras ficam guardadas e são enviadas quando a internet voltar', '!'); }
-  agendarEnvio(0);
-}
+function iniciar() { indexar(LS.get('cat', [])); rota(); atualizarInicio(); agendarEnvio(0); }
 if (AUTH && AUTH.token) iniciar(); else telaLogin();
 })();
