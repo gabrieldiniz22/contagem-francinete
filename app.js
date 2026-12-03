@@ -11,6 +11,9 @@ const LS = {
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_retorno: ['Transferência', 'Loja para Estoque'], inv_loja: ['Contagem', 'Loja'], inv_estoque: ['Contagem', 'Estoque Padrão'] };
 const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
+const ehTransf = s => String(s.tipo || '').indexOf('transf') === 0;
+const titS = s => (TIPOS[s.tipo] || [s.tipo])[0] + (ehTransf(s) ? ' ' + (s.lote || 1) : '');
+const nomeS = s => titS(s) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
 const dataBR = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 const grupo = g => { const u = String(g).toUpperCase(); for (const [k, v] of [['BARRO', 'Barro'], ['MADEIRA', 'Madeira'], ['CACHACA', 'Cachaças'], ['DOCES', 'Doces'], ['BALAS', 'Balas'], ['PIMENTA', 'Pimentas'], ['MINIATURA', 'Miniaturas'], ['PANOS', 'Panos'], ['PANELA', 'Panelas'], ['FRIOS', 'Frios'], [' MEL', 'Mel']]) if (u.includes(k)) return v; return g && /^[A-ZÀ-ú][a-zà-ú]/.test(g) ? g : 'Outros'; };
 let toastT = null;
@@ -86,15 +89,16 @@ $('sair').onclick = () => { if (fila().length && !confirmarDuplo($('sair'), 'Há
 /* ---------- início ---------- */
 let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_ALVO = '';
 function desenharInicio() {
-  $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('quem').textContent = hoje.charAt(0).toUpperCase() + hoje.slice(1) + ' · ' + AUTH.nome + (AUTH.papel === 'admin' ? ', administrador' : '');
   $('gestao').hidden = AUTH.papel !== 'admin';
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
   const ab = ABERTAS.filter(s => AUTH.papel !== 'admin' || s.status !== 'finalizada').sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('andamento-bloco').hidden = !ab.length;
-  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeTipo(s.tipo))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'finalizada por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}</small></span>${s.status === 'finalizada' ? '<span class="etq">finalizada</span>' : ATUAL && ATUAL.sessao.id === s.id ? '<span class="etq">em uso aqui</span>' : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'finalizada por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}</small></span>${s.status === 'finalizada' ? '<span class="etq">finalizada</span>' : ATUAL && ATUAL.sessao.id === s.id ? '<span class="etq">em uso aqui</span>' : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = AUTH.papel !== 'admin' || !pd.length;
-  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeTipo(s.tipo))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small></span><span class="etq">gerar txt</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small></span><span class="etq">gerar txt</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   statusSync();
 }
 $('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; EXP_ALVO = b.dataset.exp; location.hash = '#exportar'; };
@@ -145,7 +149,8 @@ $('n-ir').onclick = async () => {
     if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
     if (!ABERTAS.find(s => s.id === j.sessao.id)) { ABERTAS.push(j.sessao); LS.set('abertas', ABERTAS); }
     if (j.sessao.status === 'finalizada') toast('Já existe uma contagem finalizada nesta data. Reabra para alterar.');
-    else if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na contagem já aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
+    else if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na ' + titS(j.sessao) + ', aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
+    else if (ehTransf(j.sessao) && (j.sessao.lote || 1) > 1) toast(titS(j.sessao) + ' de ' + dataBR(j.sessao.data) + ' aberta.');
     location.hash = '#leitura';
   } catch (e) { $('n-msg').textContent = e.message; }
   $('n-ir').disabled = false;
@@ -160,9 +165,9 @@ const fila = () => LS.get('fila', []);
 
 function entrarLeitura() {
   const s = ATUAL.sessao;
-  $('r-tit').textContent = (TIPOS[s.tipo] || [''])[0] + ' · ' + dataBR(s.data);
-  $('r-sub').textContent = (TIPOS[s.tipo] || ['', ''])[1];
-  $('mult').value = 1; ultimoVazio(); lista(); statusSync(); aplicarTrava();
+  $('r-tit').textContent = titS(s);
+  $('r-sub').textContent = dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
+  ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava();
   api('abrir', { tipo: s.tipo, data: s.data }).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
@@ -229,13 +234,14 @@ function registrar(c, q, lido) {
 function ler(valor, origem) {
   const v = String(valor).replace(/\s+/g, ''); if (!v || !ATUAL) return false;
   if (travada()) { som(false); toast('Contagem finalizada. Reabra para alterar.'); return false; }
-  const q = Math.max(1, parseInt($('mult').value, 10) || 1);
+  if (!$('tf').hidden) return false;
+  const q = 1;
   const p = achar(v);
   if (!p) {
     const k = 'nr_' + SID(); const nr = LS.get(k, {}); nr[v] = (nr[v] || 0) + 1; LS.set(k, nr);
     som(false); mostrar('err', 'Código não cadastrado', v + ' · não entrou na contagem', '!'); lista(); return false;
   }
-  registrar(p.c, q, v); som(true); $('mult').value = 1;
+  registrar(p.c, q, v); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: 1, origem: origem || '' };
   mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
   return true;
 }
@@ -256,17 +262,50 @@ $('lista').onclick = e => {
   if (q < 0 && !(meus()[c] > 0)) return;
   registrar(c, q, 'ajuste manual'); som(true);
 };
-$('q-menos').onclick = () => { $('mult').value = Math.max(1, (parseInt($('mult').value, 10) || 1) - 1); };
-$('q-mais').onclick = () => { $('mult').value = (parseInt($('mult').value, 10) || 1) + 1; };
+/* quantidade de uma leitura: toque no número do último lido */
+let ULT = null, TF = '';
+function abrirTeclado() {
+  if (!ULT || travada()) return;
+  TF = ''; $('tf-nome').textContent = ULT.n; $('tf-visor').textContent = ULT.q;
+  $('tf').hidden = false; if (document.activeElement) document.activeElement.blur();
+}
+function fecharTeclado() { $('tf').hidden = true; setTimeout(focarPistola, 30); }
+function tecla(k) {
+  if (k === 'C') TF = ''; else if (k === 'B') TF = TF.slice(0, -1); else if (TF.length < 4) TF = (TF === '0' ? '' : TF) + k;
+  $('tf-visor').textContent = TF || '0';
+}
+function confirmarQtd() {
+  const n = parseInt(TF || String(ULT.q), 10);
+  if (!(n >= 1)) { toast('Informe pelo menos 1. Para retirar, use o − na lista.'); return; }
+  const d = n - ULT.q;
+  if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
+  mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
+  fecharTeclado();
+}
+$('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
+$('tf-teclas').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) tecla(b.dataset.k); };
+$('tf-ok').onclick = confirmarQtd;
+$('tf-cancel').onclick = fecharTeclado;
+$('tf').onclick = e => { if (e.target === $('tf')) fecharTeclado(); };
+document.addEventListener('keydown', e => {
+  if ($('tf').hidden) return;
+  if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
+  else if (e.key === 'Backspace') { tecla('B'); e.preventDefault(); }
+  else if (e.key === 'Enter') { confirmarQtd(); e.preventDefault(); }
+  else if (e.key === 'Escape') fecharTeclado();
+});
 
 /* finalizar */
 $('r-final').onclick = () => { location.hash = '#finalizar'; };
 async function prepFinalizar() {
   pararCamera();
   const s = ATUAL.sessao;
-  $('f-sub').textContent = nomeTipo(s.tipo) + ' · ' + dataBR(s.data);
-  $('f-tit').textContent = nomeTipo(s.tipo); $('f-det').textContent = 'Data ' + dataBR(s.data) + ' · carregando resumo…'; $('f-un').textContent = '';
-  $('f-lista').innerHTML = ''; $('f-pessoas').textContent = ''; $('f-ok').disabled = true; $('f-pend').textContent = '';
+  $('f-sub').textContent = nomeS(s) + ' · ' + dataBR(s.data);
+  $('f-tit').textContent = titS(s);
+  const nr = LS.get('nr_' + s.id, {}), nk = Object.keys(nr);
+  $('f-nr').hidden = !nk.length; $('f-nr-ok').checked = false;
+  $('f-nr-lista').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', '); $('f-det').textContent = 'Data ' + dataBR(s.data) + ' · carregando resumo…'; $('f-un').textContent = '';
+  $('f-lista').innerHTML = ''; $('f-pessoas').textContent = ''; $('f-ok').disabled = true; F_PRONTO = false; $('f-pend').textContent = '';
   if (fila().some(l => l.s === s.id)) {
     $('f-pend').textContent = 'Enviando as últimas leituras…';
     await enviar();
@@ -282,22 +321,27 @@ async function prepFinalizar() {
     const pu = Object.entries(r.porUsuario).filter(x => x[1] > 0);
     $('f-pessoas').textContent = pu.length > 1 ? 'Leituras de toda a equipe: ' + pu.map(([u, q]) => `${u} ${q}`).join(', ') + '.' : '';
     $('f-lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${r.totais[k]}</div><div></div></li>`).join('') : '<li class="vazio">Nenhum produto lido nesta contagem.</li>';
-    $('f-ok').disabled = !ks.length;
+    F_PRONTO = ks.length > 0; liberarFinalizar();
   } catch (e) { $('f-pend').textContent = e.message; }
 }
+let F_PRONTO = false;
+function liberarFinalizar() { $('f-ok').disabled = !F_PRONTO || (!$('f-nr').hidden && !$('f-nr-ok').checked); }
+$('f-nr-ok').onchange = liberarFinalizar;
 $('f-ok').onclick = async () => {
   const s = ATUAL.sessao; $('f-ok').disabled = true;
   try {
+    const nr = LS.get('nr_' + s.id, {});
+    if (Object.keys(nr).length) { try { await api('naoCadastrados', { sessao: s.id, codigos: nr }); LS.del('nr_' + s.id); } catch (e) {} }
     const j = await api('finalizar', { sessao: s.id });
     const ab = ABERTAS.find(x => x.id === s.id); if (ab) Object.assign(ab, j.sessao); LS.set('abertas', ABERTAS);
     ATUAL = null; LS.del('atual');
-    toast(nomeTipo(s.tipo) + ' de ' + dataBR(s.data) + ' finalizada.');
+    toast(nomeS(s) + ' de ' + dataBR(s.data) + ' finalizada.');
     location.hash = '#inicio'; atualizarInicio();
   } catch (e) { $('f-pend').textContent = e.message; $('f-ok').disabled = false; }
 };
 
 /* pistola */
-function focarPistola() { if (!$('v-leitura').hidden && ATUAL && ATUAL.modo === 'pistola') $('codigo').focus({ preventScroll: true }); }
+function focarPistola() { if (!$('v-leitura').hidden && $('tf').hidden && ATUAL && ATUAL.modo === 'pistola') $('codigo').focus({ preventScroll: true }); }
 const estadoPistola = ativo => { $('pistola-caixa').classList.toggle('ativo', ativo); $('pistola-txt').textContent = ativo ? 'Pronto para bipar' : 'Toque aqui para ativar a pistola'; };
 $('codigo').addEventListener('focus', () => estadoPistola(true));
 $('codigo').addEventListener('blur', () => estadoPistola(false));
@@ -335,7 +379,7 @@ async function abrirCamera() {
   const F = window.Html5QrcodeSupportedFormats;
   const cam = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
   CAM = cam;
-  try { await cam.start({ facingMode: 'environment' }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * .8), height: Math.floor(h * .24) }) }, lidoCamera, () => {}); }
+  try { await cam.start({ facingMode: 'environment' }, { fps: 12, aspectRatio: 1.333334, qrbox: (w, h) => ({ width: Math.floor(w * .85), height: Math.max(60, Math.floor(Math.min(h * .5, 170))) }) }, lidoCamera, () => {}); }
   catch (e) { CAM = null; mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!'); }
   if (CAM !== cam) { try { await cam.stop(); cam.clear(); } catch (e) {} }
   atualizarCamUI();
@@ -407,7 +451,7 @@ setInterval(() => { const b = LS.get('bloq', []); if (fila().some(l => !b.includ
 let SESSOES = [];
 async function carregarSessoes() { const j = await api('sessoes'); SESSOES = j.sessoes; }
 const STATUS = { aberta: 'em andamento', finalizada: 'aguardando importação', importada: 'importada' };
-const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(nomeTipo(s.tipo))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${STATUS[s.status] || s.status}</option>`).join('');
+const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(nomeS(s))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${STATUS[s.status] || s.status}</option>`).join('');
 const grupos = () => [...new Set(CAT.map(p => p.gr))].sort((a, b) => a.localeCompare(b, 'pt'));
 async function prepConferencia() {
   $('c-grupo').innerHTML = '<option value="">Todos os grupos</option>' + grupos().map(g => `<option>${esc(g)}</option>`).join('');
@@ -449,6 +493,7 @@ async function prepExportar() {
   try { await carregarSessoes(); $('e-ses').innerHTML = optSes(SESSOES); if (EXP_ALVO && SESSOES.find(s => s.id === EXP_ALVO)) $('e-ses').value = EXP_ALVO; EXP_ALVO = ''; await infoExport(); } catch (e) { $('e-info').textContent = e.message; }
 }
 async function infoExport() {
+  $('e-nc').hidden = true;
   const id = $('e-ses').value; $('e-saida').value = ''; TXT = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
   const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma contagem ainda.'; return; }
   const tr = s.tipo.indexOf('transf') === 0;
@@ -462,6 +507,9 @@ async function infoExport() {
     const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = ks.reduce((a, k) => a + r.totais[k], 0);
     const pu = Object.entries(r.porUsuario).filter(x => x[1]).map(([u, q]) => `${u} ${q}`).join(', ');
     $('e-info').textContent = `${ks.length} produtos, ${un} unidades, ${r.leituras} leituras.` + (pu ? ' Por pessoa: ' + pu + '.' : '');
+    const nc = r.naoCadastrados || [];
+    $('e-nc').hidden = !nc.length;
+    $('e-nc').innerHTML = nc.length ? '<strong>Códigos não cadastrados</strong><span>' + nc.map(x => esc(x.codigo) + ' (' + esc(x.usuario) + (x.vezes > 1 ? ', ' + x.vezes + 'x' : '') + ')').join(', ') + '</span><small>Ficaram fora do arquivo. Cadastre no Cloudfy e lance à parte.</small>' : '';
   } catch (e) { $('e-info').textContent = e.message; }
 }
 $('e-ses').onchange = infoExport;

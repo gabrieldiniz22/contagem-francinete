@@ -3,15 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#A8542E">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Contagem">
 <title>Contagem · Casa Francinete</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,17 +44,16 @@
 
 <!-- início -->
 <section id="v-inicio" class="tela" hidden>
-  <header class="barra">
-    <img src="icones/icone-192.png" alt="" width="36" height="36" class="barra-icone">
-    <div class="barra-tit"><strong>Casa Francinete</strong><span id="quem"></span></div>
+  <header class="barra barra-inicio">
     <span class="sync" id="sync-1"></span>
     <button class="link-claro" id="sair">Sair</button>
   </header>
   <main class="conteudo">
-    <h2 class="sec">Começar</h2>
+    <p class="sobre" id="quem"></p>
+    <h1 class="grande">Casa Francinete</h1>
     <div class="acoes-grandes">
       <button class="acao" data-novo="transferencia"><svg><use href="#i-transf"/></svg><strong>Transferência</strong><span>Entre Estoque e Loja</span></button>
-      <button class="acao" data-novo="contagem"><svg><use href="#i-contar"/></svg><strong>Contagem</strong><span>Inventário da Loja ou do Estoque</span></button>
+      <button class="acao" data-novo="contagem"><svg><use href="#i-contar"/></svg><strong>Contagem</strong><span>Loja ou Estoque</span></button>
     </div>
     <div id="andamento-bloco" hidden>
       <h2 class="sec">Em andamento</h2>
@@ -78,7 +76,7 @@
 
 <!-- preparar contagem -->
 <section id="v-novo" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong id="n-tit">Nova transferência</strong><span id="n-sub">Estoque para Loja</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="n-tit">Nova transferência</strong><span id="n-sub">Estoque para Loja</span></div></header>
   <main class="conteudo estreito">
     <label class="rot" for="n-data">Data</label>
     <input type="date" id="n-data" required>
@@ -112,7 +110,7 @@
 
 <!-- leitura -->
 <section id="v-leitura" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar ao início"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
   <main class="conteudo leitura">
     <div class="trava" id="trava" hidden>
       <strong>Finalizada</strong>
@@ -135,7 +133,7 @@
     </div>
 
     <div class="painel" id="p-camera">
-      <div class="visor" id="visor"><div id="reader"></div><p class="visor-dica" id="visor-dica">Toque em Ler código e aponte para a etiqueta</p></div>
+      <div class="visor" id="visor"><div id="reader"></div></div><p class="visor-dica" id="visor-dica">Toque em Ler código e aponte para a etiqueta</p>
       <label class="chave"><input type="checkbox" id="continuo"> Leitura contínua <small>lê sem precisar tocar, ideal para prateleiras organizadas</small></label>
     </div>
 
@@ -145,7 +143,7 @@
       <ul class="res" id="qres"></ul>
     </div>
 
-    <div class="qtd"><span>Quantidade por leitura</span><div class="passo"><button id="q-menos" aria-label="Diminuir">−</button><input id="mult" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantidade por leitura"><button id="q-mais" aria-label="Aumentar">+</button></div></div>
+    <input type="hidden" id="mult" value="1">
 
     </div>
     <div class="ultimo" id="ultimo" aria-live="polite"><div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div></div>
@@ -161,10 +159,15 @@
 
 <!-- finalizar -->
 <section id="v-finalizar" class="tela" hidden>
-  <header class="barra"><a href="#leitura" class="voltar" aria-label="Voltar à leitura"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Finalizar</strong><span id="f-sub"></span></div></header>
+  <header class="barra"><a href="#leitura" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Finalizar</strong><span id="f-sub"></span></div></header>
   <main class="conteudo estreito">
     <div class="ultimo"><div class="u-nome" id="f-tit"></div><div class="u-det" id="f-det"></div><div class="u-qt" id="f-un"></div></div>
     <p class="aviso-txt erro" id="f-pend" role="alert"></p>
+    <div id="f-nr" hidden>
+      <h2 class="sec">Códigos não cadastrados</h2>
+      <div class="nr"><strong id="f-nr-lista"></strong><small>Esses produtos não entram no arquivo. Separe-os para o administrador cadastrar no Cloudfy.</small></div>
+      <label class="chave"><input type="checkbox" id="f-nr-ok"> Separei esses produtos</label>
+    </div>
     <h2 class="sec">Confira o que foi lido</h2>
     <p class="ajuda" id="f-pessoas"></p>
     <ul class="lidos" id="f-lista"></ul>
@@ -175,7 +178,7 @@
 
 <!-- conferência -->
 <section id="v-conferencia" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Conferência</strong><span>Contado contra o saldo do Cloudfy</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong>Conferência</strong><span>Contado contra o saldo do Cloudfy</span></div></header>
   <main class="conteudo">
     <div class="grade2">
       <div><label class="rot" for="c-loja">Contagem da Loja</label><select id="c-loja"></select></div>
@@ -193,11 +196,12 @@
 
 <!-- exportar -->
 <section id="v-exportar" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Gerar txt</strong><span>Importação no Cloudfy</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong>Gerar txt</strong><span>Importação no Cloudfy</span></div></header>
   <main class="conteudo estreito">
     <label class="rot" for="e-ses">Contagem</label>
     <select id="e-ses"></select>
     <p class="ajuda" id="e-info"></p>
+    <div class="nr" id="e-nc" hidden></div>
     <div id="e-zeros" hidden>
       <label class="chave"><input type="checkbox" id="e-zero"> Incluir com zero os produtos não lidos de um grupo</label>
       <label class="rot" for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
@@ -215,7 +219,7 @@
 
 <!-- produtos -->
 <section id="v-produtos" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Produtos</strong><span>Lista do Cloudfy</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong>Produtos</strong><span>Lista do Cloudfy</span></div></header>
   <main class="conteudo estreito">
     <p class="ajuda" id="p-info"></p>
     <p class="ajuda">Carregue a exportação de Manutenção de produtos sempre que cadastrar produtos novos e logo antes de cada conferência.</p>
@@ -227,6 +231,20 @@
   </main>
 </section>
 
+<div class="folha" id="tf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="tf-nome">
+    <p class="tf-rot">Quantas unidades nesta leitura?</p>
+    <p class="tf-nome" id="tf-nome"></p>
+    <div class="tf-visor" id="tf-visor">1</div>
+    <div class="tf-teclas" id="tf-teclas">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="C" class="tf-sec">Limpar</button><button data-k="0">0</button><button data-k="B" class="tf-sec" aria-label="Apagar">⌫</button>
+    </div>
+    <div class="botoes"><button class="btn" id="tf-cancel">Cancelar</button><button class="btn pri" id="tf-ok">Confirmar</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
