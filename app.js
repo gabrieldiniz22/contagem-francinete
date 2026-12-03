@@ -13,9 +13,10 @@ const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_r
 const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
 const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
 const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
-const PODE = { requisitar: ['admin', 'gerente', 'vendedora', 'colaborador'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'] };
+const PODE = { requisitar: ['admin', 'gerente', 'vendedora', 'colaborador'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'], acessos: ['admin'] };
 const pode = a => !!(AUTH && PODE[a].includes(AUTH.papel));
-const PAPEL = { admin: 'administrador', gerente: 'gerente', estoquista: 'estoque', vendedora: 'loja', colaborador: 'equipe' };
+const PAPEIS = [['admin', 'Administrador', 'Tudo, inclusive produtos e acessos'], ['gerente', 'Gerente', 'Operação, aprovação e arquivo do Cloudfy'], ['estoquista', 'Estoquista', 'Separa requisições, faz transferências e contagens'], ['vendedora', 'Vendedora', 'Pede ao estoque, recebe e faz contagens'], ['colaborador', 'Colaborador', 'Toda a operação, sem aprovação']];
+const nomePapel = p => (PAPEIS.find(x => x[0] === p) || [p, 'Equipe'])[1];
 const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
 const reqPill = q => { const x = REQST[q.status] || [q.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const ehTransf = s => String(s.tipo || '').indexOf('transf') === 0;
@@ -24,14 +25,38 @@ const nomeS = s => titS(s) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
 const dataBR = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 const grupo = g => { const u = String(g).toUpperCase(); for (const [k, v] of [['BARRO', 'Barro'], ['MADEIRA', 'Madeira'], ['CACHACA', 'Cachaças'], ['DOCES', 'Doces'], ['BALAS', 'Balas'], ['PIMENTA', 'Pimentas'], ['MINIATURA', 'Miniaturas'], ['PANOS', 'Panos'], ['PANELA', 'Panelas'], ['FRIOS', 'Frios'], [' MEL', 'Mel']]) if (u.includes(k)) return v; return g && /^[A-ZÀ-ú][a-zà-ú]/.test(g) ? g : 'Outros'; };
 let toastT = null;
-function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+function toast(t, ms) {
+  const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  toastT = setTimeout(() => { el.classList.remove('on'); toastT = setTimeout(() => { el.hidden = true; }, 350); }, ms || 3400);
+}
+/* carregamento: barra no topo enquanto espera o servidor, anel dentro do botão tocado, esqueletos nas listas */
+let EMVOO = 0, progT = null;
+function progresso(d) {
+  EMVOO = Math.max(0, EMVOO + d); clearTimeout(progT);
+  if (EMVOO) progT = setTimeout(() => $('progresso').classList.add('on'), 150); else $('progresso').classList.remove('on');
+}
+function ocupado(btn, on) { if (!btn) return; btn.classList.toggle('carregando', !!on); btn.disabled = !!on; btn.setAttribute('aria-busy', on ? 'true' : 'false'); }
+const esqueleto = n => Array.from({ length: n }, () => '<li class="esq" aria-hidden="true"><div class="linha-esq"><span class="esq-ic"></span><div><span class="esq-l t"></span><span class="esq-l s"></span></div></div></li>').join('');
+/* folhas que sobem da base (teclado de quantidade e Movimentar) */
+const folhaAberta = id => $(id).classList.contains('on');
+function abrirFolha(id) { const f = $(id); f.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('on'))); }
+function fecharFolha(id) {
+  const f = $(id); if (f.hidden) return; f.classList.remove('on');
+  setTimeout(() => { if (!f.classList.contains('on')) f.hidden = true; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+}
 
 /* ---------- servidor ---------- */
 let AUTH = LS.get('auth', null);
-async function api(acao, dados) {
+async function api(acao, dados, silencioso) {
   if (!API || API.indexOf('http') !== 0) throw new Error('Endereço do servidor não configurado em config.js.');
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token }, dados || {})) });
-  const j = await r.json();
+  if (!silencioso) progresso(1);
+  let j;
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token }, dados || {})) });
+    j = await r.json();
+  } catch (e) { throw new Error('Sem conexão com o servidor. Verifique a internet.'); }
+  finally { if (!silencioso) progresso(-1); }
   if (!j.ok) {
     if (j.erro === 'SESSAO_EXPIRADA') { sair('Seu acesso expirou. Entre de novo com o PIN.'); throw new Error('Acesso expirado.'); }
     throw new Error(j.erro || 'Erro no servidor.');
@@ -51,13 +76,26 @@ const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos'];
-function mostrarTela(t) { for (const x of TELAS) $('v-' + x).hidden = x !== t; $('abas').hidden = t !== 'inicio'; document.body.classList.toggle('com-abas', t === 'inicio'); window.scrollTo(0, 0); }
+const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario'];
+// profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
+const PROF = { login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3 };
+let TELA = '';
+function animar(el, cls) { el.classList.remove('anim-frente', 'anim-volta', 'anim-suave', 'anim-aba'); void el.offsetWidth; el.classList.add(cls); }
+function mostrarTela(t) {
+  const ant = TELA; TELA = t;
+  for (const x of TELAS) $('v-' + x).hidden = x !== t;
+  const nav = $('abas'), tinha = !nav.hidden; nav.hidden = t !== 'inicio'; document.body.classList.toggle('com-abas', t === 'inicio');
+  if (t === 'inicio' && !tinha) animar(nav, 'entra');
+  if (ant === t) return;
+  animar($('v-' + t), !ant || ant === 'login' || t === 'login' ? 'anim-suave' : PROF[t] > PROF[ant] ? 'anim-frente' : PROF[t] < PROF[ant] ? 'anim-volta' : 'anim-suave');
+  window.scrollTo(0, 0);
+}
 function rota() {
   if (!AUTH) { telaLogin(); return; }
   const h = (location.hash || '#inicio').slice(1);
   const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
+  if (folhaAberta('mv')) fecharMov();
   if (h === 'novo-requisicao' && pode('requisitar')) { mostrarTela('reqnova'); prepReqNova(); return; }
   if (h === 'req' && REQ_ID) { mostrarTela('req'); prepReq(); return; }
   if (h === 'pin') { mostrarTela('pin'); for (const k of ['pn-atual', 'pn-novo', 'pn-conf']) $(k).value = ''; $('pn-msg').textContent = ''; return; }
@@ -67,33 +105,38 @@ function rota() {
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
+  if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
+  if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }
+  const antes = ABA, estava = TELA === 'inicio';
   if (ABAS_RAIZ[h]) ABA = h; else { ABA = 'inicio'; if (location.hash && location.hash !== '#inicio') history.replaceState(null, '', '#inicio'); }
   mostrarTela('inicio'); desenharInicio();
+  if (estava && antes !== ABA) { window.scrollTo(0, 0); animar(document.querySelector(`.painel-aba[data-aba="${ABA}"]`), 'anim-aba'); animar($('tit-aba'), 'anim-aba'); }
 }
 window.addEventListener('hashchange', rota);
 
 /* ---------- entrada ---------- */
 async function telaLogin(msg) {
   mostrarTela('login'); $('l-msg').textContent = msg || '';
+  const sel = $('l-nome'); if (sel.options.length < 2) sel.classList.add('carregando');
   try {
-    const j = await api('nomes'); const atual = $('l-nome').value;
+    const j = await api('nomes'); const atual = $('l-nome').value; sel.classList.remove('carregando');
     $('l-nome').innerHTML = '<option value="">Escolha seu nome</option>' + j.nomes.map(n => `<option>${esc(n)}</option>`).join('');
     const ult = atual || LS.get('ultimoNome', ''); if (ult && j.nomes.includes(ult)) $('l-nome').value = ult;
-  } catch (e) { $('l-nome').innerHTML = '<option value="">Sem conexão</option>'; $('l-msg').textContent = e.message; }
+  } catch (e) { sel.classList.remove('carregando'); $('l-nome').innerHTML = '<option value="">Sem conexão</option>'; $('l-msg').textContent = e.message; }
 }
 $('l-entrar').onclick = async () => {
   const nome = $('l-nome').value, pin = $('l-pin').value.trim();
   if (!nome || !pin) { $('l-msg').textContent = 'Escolha o nome e digite o PIN.'; return; }
-  $('l-entrar').disabled = true; $('l-msg').textContent = 'Entrando…';
+  ocupado($('l-entrar'), true); $('l-msg').textContent = '';
   try {
     const j = await api('login', { nome, pin });
     AUTH = { token: j.token, nome: j.nome, papel: j.papel }; LS.set('auth', AUTH); LS.set('ultimoNome', j.nome);
     $('l-pin').value = ''; $('l-msg').textContent = ''; history.replaceState(null, '', '#inicio'); iniciar();
   } catch (e) { $('l-msg').textContent = e.message; }
-  $('l-entrar').disabled = false;
+  ocupado($('l-entrar'), false);
 };
 $('l-pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('l-entrar').click(); });
-function sair(msg) { pararCamera(); AUTH = null; ATUAL = null; LS.del('auth'); LS.del('atual'); telaLogin(msg); }
+function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LS.del('auth'); LS.del('atual'); telaLogin(msg); }
 $('sair').onclick = () => {
   if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.'); agendarEnvio(0); return; }
   if (!confirmarDuplo($('sair'), 'Toque de novo para sair')) return; sair();
@@ -102,28 +145,31 @@ $('sair').onclick = () => {
 /* ---------- início ---------- */
 let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_ALVO = '';
 const ABAS_RAIZ = { inicio: 'Início', requisicoes: 'Requisições', estoque: 'Estoque', gestao: 'Gestão', conta: 'Conta' };
-let ABA = 'inicio';
+let ABA = 'inicio', CARREGADO = false;
 const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'requisicoes' && (pode('requisitar') || pode('separar') || pode('receber'))) || (a === 'estoque' && (pode('separar') || pode('contar'))) || (a === 'gestao' && pode('gestao'));
+// barra com cinco posições: Início, Requisições, Movimentar, Estoque e a quinta, que é Gestão para quem aprova e Conta para os demais.
+// Conta continua sempre a um toque, no círculo com as iniciais.
+const foraDaBarra = a => (a === 'gestao' && !pode('gestao')) || (a === 'conta' && pode('gestao'));
+const pl = (n, um, varios) => `<b>${n}</b> ${n === 1 ? um : varios}`;
 const iniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 function desenharInicio() {
   if (!abaPermitida(ABA)) ABA = 'inicio';
   $('tit-aba').textContent = ABAS_RAIZ[ABA];
   for (const p of document.querySelectorAll('.painel-aba')) p.hidden = p.dataset.aba !== ABA;
-  for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
-  $('avatar').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
+  for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba) || foraDaBarra(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
+  $('avatar-ini').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
   $('avatar').hidden = ABA === 'conta';
-  $('conta-nome').textContent = AUTH.nome; $('quem').textContent = (PAPEL[AUTH.papel] || 'equipe').replace(/^./, c => c.toUpperCase()) + ' · Casa Francinete';
-  $('li-produtos').hidden = !pode('produtos');
-  $('a-req').hidden = !pode('requisitar'); $('a-transf').hidden = !pode('separar'); $('a-cont').hidden = !pode('contar');
-  $('nova-req').hidden = !pode('requisitar'); $('b-transf').hidden = !pode('separar'); $('b-cont').hidden = !pode('contar');
+  $('conta-nome').textContent = AUTH.nome; $('quem').textContent = nomePapel(AUTH.papel) + ' · Casa Francinete';
+  $('li-produtos').hidden = !pode('produtos'); $('li-pessoas').hidden = !pode('acessos');
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
   desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  $('andamento-bloco').hidden = !ab.length; $('est-vazio').hidden = !!ab.length;
-  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  const esperando = !CARREGADO && !ab.length;
+  $('andamento-bloco').hidden = !ab.length && !esperando; $('est-vazio').hidden = !!ab.length || esperando;
+  $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = !pode('gestao') || !pd.length;
-  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   desenharTarefas();
   statusSync();
 }
@@ -137,7 +183,9 @@ function desenharTarefas() {
   if (pode('gestao') && PENDENTES.length) ts.push(['gestao', '#i-arquivo', PENDENTES.length === 1 ? '1 contagem para aprovar' : PENDENTES.length + ' contagens para aprovar', 'Finalizadas parcialmente pela equipe', PENDENTES.length]);
   const minhas = ABERTAS.filter(s => !s.requisicao && s.status === 'aberta' && ATUAL && ATUAL.sessao.id === s.id);
   if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + (TIPOS[minhas[0].tipo] || ['', ''])[1], 0]);
-  $('tarefas').innerHTML = ts.length ? ts.map(x => `<li><button data-ir="${x[0]}"><svg class="ic"><use href="${x[1]}"/></svg><span><strong>${esc(x[2])}</strong><small>${esc(x[3])}</small></span>${x[4] ? `<b class="contador">${x[4]}</b>` : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('') : '<li><div class="linha-info"><span><strong>Tudo em dia</strong><small>Nenhuma tarefa esperando por você.</small></span></div></li>';
+  $('tarefas').innerHTML = ts.length ? ts.map(x => `<li><button data-ir="${x[0]}"><svg class="ic"><use href="${x[1]}"/></svg><span class="txt"><strong>${esc(x[2])}</strong><small>${esc(x[3])}</small></span>${x[4] ? `<b class="contador">${x[4]}</b>` : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
+    : !CARREGADO ? esqueleto(2)
+    : '<li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Tudo em dia</strong><small>Nada esperando por você. Para começar algo, toque em Movimentar.</small></span></div></li>';
   const badge = (aba, n) => { const b = document.querySelector(`#abas a[data-aba="${aba}"] .badge`); if (b) { b.hidden = !n; b.textContent = n; } };
   badge('requisicoes', (pode('separar') ? sep.length : 0) + (pode('receber') ? rec.length : 0));
   badge('gestao', pode('gestao') ? PENDENTES.length : 0);
@@ -150,15 +198,33 @@ $('andamento').onclick = e => {
   ATUAL = { sessao: s, modo: (ATUAL && ATUAL.sessao.id === s.id && ATUAL.modo) || LS.get('modo', 'pistola') }; LS.set('atual', ATUAL);
   location.hash = '#leitura';
 };
-for (const b of document.querySelectorAll('[data-novo]')) b.onclick = () => { location.hash = '#novo-' + b.dataset.novo; };
+
+/* Movimentar: o botão do centro abre as três ações, filtradas pelo perfil */
+function abrirMov() {
+  const ops = [];
+  if (ATUAL && ATUAL.sessao && ATUAL.sessao.status === 'aberta') ops.push(['continuar', '#i-contar', 'Continuar ' + (ATUAL.req ? 'requisição ' + ATUAL.req.numero : titS(ATUAL.sessao).toLowerCase()), 'Voltar para a leitura em andamento']);
+  if (pode('requisitar')) ops.push(['requisicao', '#i-pedido', 'Requisição', 'Pedir produtos ao estoque']);
+  if (pode('separar')) ops.push(['transferencia', '#i-transf', 'Transferência', 'Entre Estoque Padrão e Loja']);
+  if (pode('contar')) ops.push(['contagem', '#i-contar', 'Contagem', 'Loja ou Estoque Padrão']);
+  $('mv-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-mv="${o[0]}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('mov').setAttribute('aria-expanded', 'true'); abrirFolha('mv');
+}
+function fecharMov() { $('mov').setAttribute('aria-expanded', 'false'); fecharFolha('mv'); }
+$('mov').onclick = () => (folhaAberta('mv') ? fecharMov() : abrirMov());
+$('mv-fechar').onclick = fecharMov;
+$('mv').onclick = e => { if (e.target === $('mv')) fecharMov(); };
+$('mv-lista').onclick = e => { const b = e.target.closest('button[data-mv]'); if (!b) return; fecharMov(); location.hash = b.dataset.mv === 'continuar' ? '#leitura' : '#novo-' + b.dataset.mv; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && folhaAberta('mv')) fecharMov(); });
 
 /* ---------- requisições ---------- */
 let REQS = LS.get('reqs', []), REQ_ID = LS.get('reqId', ''), RQ = [];
 function desenharReqs() {
   const vis = REQS.filter(q => q.status !== 'cancelada');
-  $('req-bloco').hidden = !vis.length; $('req-vazio').hidden = !!vis.length;
+  const esperando = !CARREGADO && !vis.length;
+  $('req-bloco').hidden = !vis.length && !esperando; $('req-vazio').hidden = !!vis.length || esperando;
+  if (esperando) { $('reqs').innerHTML = esqueleto(3); return; }
   const sub = q => q.status === 'pendente' ? 'pedida por ' + q.criadaPor : q.status === 'em_separacao' ? 'separando: ' + q.separadaPor : q.status === 'liberada' ? 'liberada por ' + q.separadaPor : 'recebida por ' + q.recebidaPor;
-  $('reqs').innerHTML = vis.map(q => `<li><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('reqs').innerHTML = vis.map(q => `<li><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
 }
 $('reqs').onclick = e => { const b = e.target.closest('button[data-req]'); if (!b) return; REQ_ID = b.dataset.req; LS.set('reqId', REQ_ID); location.hash = '#req'; };
 
@@ -167,7 +233,7 @@ function prepReqNova() { RQ = LS.get('rqRascunho', []); $('rq-busca').value = ''
 function desenharRQ(dest) {
   LS.set('rqRascunho', RQ);
   const un = RQ.reduce((a, i) => a + i.q, 0);
-  $('rq-resumo').innerHTML = `<b>${RQ.length}</b> produtos · <b>${un}</b> unidades`;
+  $('rq-resumo').innerHTML = pl(RQ.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
   $('rq-itens').innerHTML = RQ.length ? RQ.map((i, k) => `<li class="${i.c === dest ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(i.c))}<small>${esc(i.c)}</small></div><button class="l-qt qt-btn" data-k="${k}" aria-label="Quantidade de ${esc(nomeDe(i.c))}">${i.q}</button><div class="l-aj"><button data-k="${k}" data-q="-1" aria-label="Menos um">−</button><button data-k="${k}" data-q="1" aria-label="Mais um">+</button></div></li>`).join('') : '<li class="vazio">Busque ou bipe os produtos que a loja precisa.</li>';
   $('rq-enviar').disabled = !RQ.length;
 }
@@ -195,19 +261,19 @@ $('rq-itens').onclick = e => {
   i.q += +b.dataset.q; if (i.q <= 0) RQ.splice(+b.dataset.k, 1); desenharRQ();
 };
 $('rq-enviar').onclick = async () => {
-  if (!RQ.length) return; $('rq-enviar').disabled = true; $('rq-msg').textContent = 'Enviando…';
+  if (!RQ.length) return; ocupado($('rq-enviar'), true); $('rq-msg').textContent = '';
   try {
     const j = await api('reqCriar', { itens: RQ, obs: $('rq-obs').value });
     RQ = []; LS.del('rqRascunho'); $('rq-obs').value = '';
     REQS.unshift(j.requisicao); LS.set('reqs', REQS);
-    toast('Requisição ' + j.requisicao.numero + ' enviada ao estoque.'); location.hash = '#requisicoes';
-  } catch (e) { $('rq-msg').textContent = e.message; $('rq-enviar').disabled = false; }
+    ocupado($('rq-enviar'), false); toast('Requisição ' + j.requisicao.numero + ' enviada ao estoque.'); location.hash = '#requisicoes';
+  } catch (e) { $('rq-msg').textContent = e.message; ocupado($('rq-enviar'), false); }
 };
 
 /* detalhe da requisição */
 async function prepReq() {
   let q = REQS.find(x => x.id === REQ_ID);
-  if (q) desenharReq(q);
+  if (q) desenharReq(q); else { $('rd-itens').innerHTML = esqueleto(3); $('rd-acao').hidden = $('rd-dev').hidden = $('rd-cancel').hidden = true; }
   try { const j = await api('reqListar'); REQS = j.requisicoes; LS.set('reqs', REQS); q = REQS.find(x => x.id === REQ_ID); if (q) desenharReq(q); else { toast('Requisição não encontrada.'); location.hash = '#inicio'; } } catch (e) { if (!q) $('rd-msg').textContent = e.message; }
 }
 function desenharReq(q) {
@@ -218,7 +284,7 @@ function desenharReq(q) {
   const falta = {}; for (const f of q.faltas || []) falta[f.c] = f;
   $('rd-cab').textContent = env ? 'Pedido e enviado' : 'Itens pedidos';
   const un = q.itens.reduce((a, i) => a + i.q, 0);
-  $('rd-resumo').innerHTML = `<b>${q.itens.length}</b> produtos · <b>${un}</b> unidades`;
+  $('rd-resumo').innerHTML = pl(q.itens.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
   $('rd-itens').innerHTML = q.itens.map(i => { const f = falta[i.c]; const envd = f ? f.enviado : i.q; return `<li><div class="l-nome">${esc(nomeDe(i.c))}<small>${esc(i.c)}${env ? ' · pedido ' + i.q : ''}</small></div><div class="l-qt ${env && f ? 'neg' : ''}">${env ? envd : i.q}</div><div></div></li>`; }).join('');
   const fl = q.faltas || [];
   $('rd-faltas').hidden = !(env && fl.length);
@@ -233,7 +299,9 @@ function desenharReq(q) {
   $('rd-cancel').hidden = !((q.status === 'pendente' && q.criadaPor === AUTH.nome) || (pode('gestao') && q.status !== 'recebida' && q.status !== 'cancelada'));
 }
 $('rd-acao').onclick = async () => {
-  const a = $('rd-acao').dataset.a; $('rd-acao').disabled = true;
+  const a = $('rd-acao').dataset.a;
+  if (a === 'receber' && !confirmarDuplo($('rd-acao'), 'Toque de novo para confirmar')) return;
+  ocupado($('rd-acao'), true);
   try {
     if (a === 'iniciar') {
       const j = await api('reqIniciar', { req: REQ_ID });
@@ -241,16 +309,17 @@ $('rd-acao').onclick = async () => {
       if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
       location.hash = '#leitura';
     } else if (a === 'receber') {
-      if (!confirmarDuplo($('rd-acao'), 'Toque de novo para confirmar')) { $('rd-acao').disabled = false; return; }
       const j = await api('reqReceber', { req: REQ_ID }); atualizarReq(j.requisicao); toast('Recebimento confirmado. Transferência totalmente finalizada.');
     }
   } catch (e) { $('rd-msg').textContent = e.message; }
-  $('rd-acao').disabled = false;
+  ocupado($('rd-acao'), false);
 };
 $('rd-dev').onclick = async () => {
   if ($('rd-devolver').hidden) { $('rd-devolver').hidden = false; $('rd-motivo').focus(); $('rd-dev').textContent = 'Enviar devolução'; return; }
   const m = $('rd-motivo').value.trim(); if (!m) { $('rd-msg').textContent = 'Escreva o que precisa ser corrigido.'; return; }
+  ocupado($('rd-dev'), true);
   try { const j = await api('reqDevolver', { req: REQ_ID, motivo: m }); $('rd-motivo').value = ''; $('rd-dev').textContent = 'Devolver para correção'; atualizarReq(j.requisicao); toast('Devolvida ao estoque para correção.'); } catch (e) { $('rd-msg').textContent = e.message; }
+  ocupado($('rd-dev'), false);
 };
 $('rd-cancel').onclick = async () => {
   if (!confirmarDuplo($('rd-cancel'), 'Toque de novo para cancelar')) return;
@@ -263,7 +332,9 @@ $('pn-ok').onclick = async () => {
   const a = $('pn-atual').value, n = $('pn-novo').value, c = $('pn-conf').value;
   if (!/^\d{4,6}$/.test(n)) { $('pn-msg').textContent = 'O novo PIN precisa ter de 4 a 6 números.'; return; }
   if (n !== c) { $('pn-msg').textContent = 'A repetição não confere com o novo PIN.'; return; }
+  ocupado($('pn-ok'), true);
   try { await api('trocarPin', { atual: a, novo: n }); toast('PIN alterado.'); location.hash = '#conta'; } catch (e) { $('pn-msg').textContent = e.message; }
+  ocupado($('pn-ok'), false);
 };
 async function atualizarInicio() {
   try {
@@ -273,8 +344,9 @@ async function atualizarInicio() {
     ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
     PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES);
     REQS = j.requisicoes || []; LS.set('reqs', REQS);
+    CARREGADO = true;
     if (!$('v-inicio').hidden) desenharInicio();
-  } catch (e) { if (AUTH) toast('Sem conexão. As leituras ficam guardadas no aparelho.'); }
+  } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast('Sem conexão. As leituras ficam guardadas no aparelho.'); } }
 }
 
 /* ---------- nova contagem ---------- */
@@ -298,7 +370,7 @@ $('n-ir').onclick = async () => {
   if (!data) { $('n-msg').textContent = 'Informe a data.'; $('n-data').focus(); return; }
   if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: Loja ou Estoque Padrão.'; return; }
   if (!modo) { $('n-msg').textContent = 'Escolha como vai ler os produtos.'; return; }
-  $('n-ir').disabled = true; $('n-msg').textContent = 'Abrindo…';
+  ocupado($('n-ir'), true); $('n-msg').textContent = '';
   try {
     const j = await api('abrir', { tipo, data });
     LS.set('modo', modo);
@@ -310,7 +382,7 @@ $('n-ir').onclick = async () => {
     else if (ehTransf(j.sessao) && (j.sessao.lote || 1) > 1) toast(titS(j.sessao) + ' de ' + dataBR(j.sessao.data) + ' aberta.');
     location.hash = '#leitura';
   } catch (e) { $('n-msg').textContent = e.message; }
-  $('n-ir').disabled = false;
+  ocupado($('n-ir'), false);
 };
 
 /* ---------- leitura ---------- */
@@ -328,8 +400,8 @@ function entrarLeitura() {
   $('r-final').textContent = rq ? 'Liberar para a loja' : 'Terminei · Finalizar';
   const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#requisicoes' : '#estoque'; vl.lastChild.textContent = 'Voltar';
   ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
-  if (rq) { api('reqIniciar', { req: rq.id }).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
-  api('abrir', { tipo: s.tipo, data: s.data }).then(j => {
+  if (rq) { api('reqIniciar', { req: rq.id }, true).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
+  api('abrir', { tipo: s.tipo, data: s.data }, true).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
     ATUAL.sessao = j.sessao; LS.set('atual', ATUAL);
@@ -369,7 +441,7 @@ function aplicarTrava() {
 }
 $('reabrir').onclick = async () => {
   if (!confirmarDuplo($('reabrir'), 'Toque de novo para reabrir')) return;
-  $('reabrir').disabled = true;
+  ocupado($('reabrir'), true);
   try {
     const j = await api('reabrir', { sessao: SID() });
     ATUAL.sessao = j.sessao; LS.set('atual', ATUAL);
@@ -378,7 +450,7 @@ $('reabrir').onclick = async () => {
     LS.set('bloq', LS.get('bloq', []).filter(x => x !== j.sessao.id));
     toast('Contagem reaberta. Lembre de finalizar de novo ao terminar.'); aplicarTrava(); agendarEnvio(0);
   } catch (e) { toast(e.message); }
-  $('reabrir').disabled = false;
+  ocupado($('reabrir'), false);
 };
 function ultimoVazio() { const u = $('ultimo'); u.className = 'ultimo'; u.innerHTML = '<div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div>'; }
 
@@ -412,7 +484,7 @@ function registrar(c, q, lido) {
 function ler(valor, origem) {
   const v = String(valor).replace(/\s+/g, ''); if (!v || !ATUAL) return false;
   if (travada()) { som(false); toast('Contagem finalizada. Reabra para alterar.'); return false; }
-  if (!$('tf').hidden) return false;
+  if (folhaAberta('tf')) return false;
   const q = 1;
   const p = achar(v);
   if (!p) {
@@ -438,7 +510,7 @@ function lista(destaque) {
   const ks = ordem().filter(k => m[k] > 0 && !vistos.has(k) && vistos.add(k));
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
   const un = ks.reduce((a, k) => a + m[k], 0);
-  $('resumo').innerHTML = `<b>${ks.length}</b> produtos · <b>${un}</b> unidades`;
+  $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
   $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${m[k]}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
     : '<li class="vazio">Os produtos lidos aparecem aqui, o mais recente no topo.</li>';
   const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
@@ -456,7 +528,7 @@ let TF_CB = null;
 function abrirTecladoPara(nome, q, cb, rotulo) {
   TF = ''; TF_CB = cb; $('tf-nome').textContent = nome; $('tf-visor').textContent = q;
   $('tf-rot').textContent = rotulo || 'Quantas unidades nesta leitura?';
-  $('tf').hidden = false; if (document.activeElement) document.activeElement.blur();
+  abrirFolha('tf'); if (document.activeElement) document.activeElement.blur();
 }
 function abrirTeclado() {
   if (!ULT || travada()) return;
@@ -466,7 +538,7 @@ function abrirTeclado() {
     mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
   });
 }
-function fecharTeclado() { $('tf').hidden = true; focarPistola(); setTimeout(focarPistola, 30); }
+function fecharTeclado() { fecharFolha('tf'); focarPistola(); setTimeout(focarPistola, 30); }
 function tecla(k) {
   if (k === 'C') TF = ''; else if (k === 'B') TF = TF.slice(0, -1); else if (TF.length < 4) TF = (TF === '0' ? '' : TF) + k;
   $('tf-visor').textContent = TF || '0';
@@ -482,7 +554,7 @@ $('tf-ok').onclick = confirmarQtd;
 $('tf-cancel').onclick = fecharTeclado;
 $('tf').onclick = e => { if (e.target === $('tf')) fecharTeclado(); };
 document.addEventListener('keydown', e => {
-  if ($('tf').hidden) return;
+  if (!folhaAberta('tf')) return;
   if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
   else if (e.key === 'Backspace') { tecla('B'); e.preventDefault(); }
   else if (e.key === 'Enter') { confirmarQtd(); e.preventDefault(); }
@@ -500,7 +572,7 @@ async function prepFinalizar() {
   const nr = LS.get('nr_' + s.id, {}), nk = Object.keys(nr);
   $('f-nr').hidden = !nk.length; $('f-nr-ok').checked = false;
   $('f-nr-lista').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', '); $('f-det').textContent = 'Data ' + dataBR(s.data) + ' · carregando resumo…'; $('f-un').textContent = '';
-  $('f-lista').innerHTML = ''; $('f-pessoas').textContent = ''; $('f-ok').disabled = true; F_PRONTO = false; $('f-pend').textContent = '';
+  $('f-lista').innerHTML = esqueleto(4); $('f-pessoas').textContent = ''; $('f-ok').disabled = true; F_PRONTO = false; $('f-pend').textContent = '';
   if (fila().some(l => l.s === s.id)) {
     $('f-pend').textContent = 'Enviando as últimas leituras…';
     await enviar();
@@ -523,27 +595,27 @@ let F_PRONTO = false;
 function liberarFinalizar() { $('f-ok').disabled = !F_PRONTO || (!$('f-nr').hidden && !$('f-nr-ok').checked); }
 $('f-nr-ok').onchange = liberarFinalizar;
 $('f-ok').onclick = async () => {
-  const s = ATUAL.sessao; $('f-ok').disabled = true;
+  const s = ATUAL.sessao; ocupado($('f-ok'), true);
   try {
     const nr = LS.get('nr_' + s.id, {});
     if (Object.keys(nr).length) { try { await api('naoCadastrados', { sessao: s.id, codigos: nr }); LS.del('nr_' + s.id); } catch (e) {} }
     if (ATUAL.req) {
       const q = await api('reqLiberar', { req: ATUAL.req.id });
       const k = REQS.findIndex(x => x.id === q.requisicao.id); if (k >= 0) REQS[k] = q.requisicao; LS.set('reqs', REQS);
-      ATUAL = null; LS.del('atual');
+      ATUAL = null; LS.del('atual'); ocupado($('f-ok'), false);
       toast('Requisição ' + q.requisicao.numero + ' liberada para a loja.' + (q.requisicao.faltas.length ? ' Faltaram ' + q.requisicao.faltas.length + ' produtos.' : ''));
       location.hash = '#inicio'; atualizarInicio(); return;
     }
     const j = await api('finalizar', { sessao: s.id });
     const ab = ABERTAS.find(x => x.id === s.id); if (ab) Object.assign(ab, j.sessao); LS.set('abertas', ABERTAS);
-    ATUAL = null; LS.del('atual');
+    ATUAL = null; LS.del('atual'); ocupado($('f-ok'), false);
     toast(titS(s) + ' de ' + dataBR(s.data) + ': finalizado parcialmente. Aguardando aprovação.');
     location.hash = '#inicio'; atualizarInicio();
-  } catch (e) { $('f-pend').textContent = e.message; $('f-ok').disabled = false; }
+  } catch (e) { $('f-pend').textContent = e.message; ocupado($('f-ok'), false); }
 };
 
 /* pistola */
-function focarPistola() { if (!$('v-leitura').hidden && $('tf').hidden && ATUAL && ATUAL.modo === 'pistola') $('codigo').focus({ preventScroll: true }); }
+function focarPistola() { if (!$('v-leitura').hidden && !folhaAberta('tf') && ATUAL && ATUAL.modo === 'pistola') $('codigo').focus({ preventScroll: true }); }
 const estadoPistola = ativo => { $('pistola-caixa').classList.toggle('ativo', ativo); $('pistola-txt').textContent = ativo ? 'Pronto para bipar' : 'Toque aqui para ativar a pistola'; };
 $('codigo').addEventListener('focus', () => estadoPistola(true));
 $('codigo').addEventListener('blur', () => estadoPistola(false));
@@ -561,6 +633,7 @@ $('q').oninput = () => {
 $('qres').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) ler(b.dataset.c, 'busca por nome'); };
 
 /* câmera */
+let CAM_ABRINDO = false, CAM_FALHOU = false;
 let CAM = null, armado = false, armadoT = null, ultimoCod = '', ultimoVisto = 0, ultimaLeitura = 0;
 let libCam = null;
 const carregarLib = () => libCam || (libCam = new Promise((ok, err) => { if (window.Html5Qrcode) return ok(); const s = document.createElement('script'); s.src = 'vendor/html5-qrcode.min.js'; s.onload = ok; s.onerror = () => { libCam = null; err(); }; document.head.appendChild(s); }));
@@ -570,21 +643,22 @@ function atualizarCamUI() {
   const cont = $('continuo').checked;
   $('ler').hidden = cont;
   $('rodape-cam').hidden = cont || !ATUAL || ATUAL.modo !== 'camera';
-  $('visor').classList.toggle('lendo', cont || armado);
-  $('visor-dica').textContent = !CAM ? 'Abrindo a câmera…' : cont ? 'Leitura contínua: aponte para cada etiqueta. Para repetir o mesmo produto, afaste e aponte de novo.' : armado ? 'Lendo… aponte para a etiqueta' : 'Toque em Ler código e aponte para a etiqueta';
+  $('visor').classList.toggle('lendo', !!CAM && (cont || armado));
+  $('visor-carr').hidden = !!CAM || !CAM_ABRINDO;
+  $('visor-dica').textContent = !CAM ? (CAM_FALHOU ? 'Câmera indisponível. Toque em Ler código para tentar de novo.' : 'Abrindo a câmera…') : cont ? 'Leitura contínua: aponte para cada etiqueta. Para repetir o mesmo produto, afaste e aponte de novo.' : armado ? 'Lendo… aponte para a etiqueta' : 'Toque em Ler código e aponte para a etiqueta';
 }
 async function abrirCamera() {
   if (CAM) { atualizarCamUI(); return; }
-  atualizarCamUI();
-  try { await carregarLib(); } catch (e) { mostrar('err', 'Leitor da câmera não carregou', 'Verifique a internet e tente de novo', '!'); return; }
-  if (!ATUAL || ATUAL.modo !== 'camera' || $('v-leitura').hidden) return;
+  CAM_ABRINDO = true; CAM_FALHOU = false; atualizarCamUI();
+  try { await carregarLib(); } catch (e) { CAM_ABRINDO = false; CAM_FALHOU = true; atualizarCamUI(); mostrar('err', 'Leitor da câmera não carregou', 'Verifique a internet e tente de novo', '!'); return; }
+  if (!ATUAL || ATUAL.modo !== 'camera' || $('v-leitura').hidden) { CAM_ABRINDO = false; return; }
   const F = window.Html5QrcodeSupportedFormats;
   const cam = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
   CAM = cam;
   try { await cam.start({ facingMode: 'environment' }, { fps: 12, aspectRatio: 1.333334, qrbox: (w, h) => ({ width: Math.floor(w * .85), height: Math.max(60, Math.floor(Math.min(h * .5, 170))) }) }, lidoCamera, () => {}); }
-  catch (e) { CAM = null; mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!'); }
+  catch (e) { CAM = null; CAM_FALHOU = true; mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!'); }
   if (CAM !== cam) { try { await cam.stop(); cam.clear(); } catch (e) {} }
-  atualizarCamUI();
+  CAM_ABRINDO = false; atualizarCamUI();
 }
 function armar() {
   if (!CAM) { abrirCamera(); return; }
@@ -618,7 +692,7 @@ let SYNC_ERRO = false;
 function statusSync(erro) {
   if (erro !== undefined) SYNC_ERRO = !!erro;
   const f = fila(), n = f.length;
-  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Tudo enviado'; }
+  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Em dia'; }
   $('sync-2').hidden = !n;
   const velha = n ? Math.min(...f.map(l => Date.parse(l.t) || Date.now())) : 0;
   const min = velha ? Math.floor((Date.now() - velha) / 60000) : 0;
@@ -626,6 +700,7 @@ function statusSync(erro) {
   const txt = n && min >= 10 ? 'Há ' + n + ' leitura(s) não enviada(s) há ' + min + ' minutos. Verifique a internet e não feche nem limpe o navegador até o envio.' : '';
   for (const a of [$('alerta-1'), $('alerta-2')]) { a.hidden = !txt; a.textContent = txt; }
   const b = document.querySelector('#abas a[data-aba="conta"] .badge'); if (b) { b.hidden = !n; b.textContent = n ? '!' : ''; }
+  $('avatar-ponto').hidden = !n;
 }
 setInterval(() => statusSync(), 60000);
 async function enviar() {
@@ -636,7 +711,7 @@ async function enviar() {
   for (const s of Object.keys(porSes)) {
     if (bloq.includes(s) && !(SID() === s && !travada())) continue;
     try {
-      const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200) });
+      const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200) }, true);
       const ok = new Set(j.recebidos); LS.set('fila', fila().filter(l => !ok.has(l.id)));
       if (bloq.includes(s)) LS.set('bloq', LS.get('bloq', []).filter(x => x !== s));
     } catch (e) {
@@ -678,8 +753,10 @@ let DADOS_CONF = null;
 $('c-ir').onclick = async () => {
   const loja = $('c-loja').value, est = $('c-est').value;
   if (!loja && !est) { $('c-pos').textContent = 'Escolha pelo menos uma contagem.'; return; }
-  $('c-pos').textContent = 'Conferindo…';
-  try { DADOS_CONF = await api('conferencia', { loja, estoque: est }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; }
+  $('c-pos').textContent = ''; ocupado($('c-ir'), true);
+  $('c-tab').innerHTML = Array.from({ length: 4 }, () => '<tr class="esq"><td colspan="6"><span class="esq-l t"></span></td></tr>').join('');
+  try { DADOS_CONF = await api('conferencia', { loja, estoque: est }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; $('c-tab').innerHTML = ''; }
+  ocupado($('c-ir'), false);
 };
 for (const id of ['c-grupo', 'c-ver', 'c-zero']) $(id).onchange = () => DADOS_CONF && desenharConf();
 function desenharConf() {
@@ -717,7 +794,7 @@ async function infoExport() {
   $('e-arquivo').hidden = s.status !== 'aprovada';
   $('e-zeros').hidden = tr;
   $('e-aviso').textContent = tr ? 'Importe no Cloudfy como transferência ' + (s.tipo === 'transferencia' ? 'do Estoque Padrão para a Loja.' : 'da Loja para o Estoque Padrão.') : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Use a opção de zeros só no grupo contado por inteiro.';
-  $('e-info').textContent = 'Carregando…';
+  $('e-info').innerHTML = '<span class="esq-l t" style="display:block"></span><span class="esq-l s" style="display:block"></span>';
   try {
     const r = await api('resumo', { sessao: id });
     const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = ks.reduce((a, k) => a + r.totais[k], 0);
@@ -733,17 +810,21 @@ let TXT = '';
 const nomeArq = () => { const s = SESSOES.find(x => x.id === $('e-ses').value); if (!s) return 'contagem.txt'; return ({ transferencia: 'transferencia_estoque_loja', transf_retorno: 'transferencia_loja_estoque', inv_loja: 'inventario_loja', inv_estoque: 'inventario_estoque' }[s.tipo] || s.tipo) + '_' + (s.data || s.id) + '.txt'; };
 $('e-gerar').onclick = async () => {
   const id = $('e-ses').value; if (!id) return;
+  ocupado($('e-gerar'), true);
   try {
     const j = await api('exportar', { sessao: id, grupoZeros: !$('e-zeros').hidden && $('e-zero').checked ? $('e-grupo').value : '' });
     TXT = j.texto; $('e-saida').value = TXT; $('e-baixar').disabled = $('e-copiar').disabled = !TXT;
     $('e-msg').textContent = TXT ? `${TXT.split('\r\n').length} linhas · ${nomeArq()}` : 'Nada para exportar.';
   } catch (e) { $('e-msg').textContent = e.message; }
+  ocupado($('e-gerar'), false);
 };
 $('e-baixar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([TXT], { type: 'text/plain' })); a.download = nomeArq(); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
 $('e-copiar').onclick = async () => { try { await navigator.clipboard.writeText(TXT); toast('Copiado.'); } catch (e) { $('e-saida').select(); toast('Texto selecionado para copiar.'); } };
 async function mudarStatus(acao, botao, texto) {
   const id = $('e-ses').value; if (!id || !confirmarDuplo(botao, texto)) return;
+  ocupado(botao, true);
   try { await api(acao, { sessao: id }); toast({ finalizar: 'Finalizado parcialmente.', cancelar: 'Contagem cancelada.', aprovar: 'Totalmente finalizada.', reabrir: 'Contagem reaberta.' }[acao]); ABERTAS = ABERTAS.filter(s => s.id !== id); PENDENTES = PENDENTES.filter(s => s.id !== id); LS.set('abertas', ABERTAS); LS.set('pendentes', PENDENTES); EXP_ALVO = id; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
+  ocupado(botao, false);
 }
 $('e-final').onclick = () => mudarStatus('finalizar', $('e-final'), 'Toque de novo para finalizar');
 $('e-imp').onclick = () => mudarStatus('aprovar', $('e-imp'), 'Toque de novo para aprovar');
@@ -760,10 +841,58 @@ $('p-arq').onchange = e => {
   const lerArq = enc => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(f, enc); });
   (async () => {
     let t = await lerArq('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await lerArq('iso-8859-1');
-    $('p-msg').textContent = 'Enviando…';
+    $('p-msg').innerHTML = '<span class="giro"></span> Enviando a lista…';
     try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
     catch (err) { $('p-msg').textContent = err.message; }
   })();
+};
+
+/* ---------- gestão: pessoas e acessos (administrador) ---------- */
+let USUARIOS = [], USU_ALVO = null; // USU_ALVO: nome em edição; '' para nova pessoa
+async function prepUsuarios() {
+  $('us-msg').textContent = '';
+  const linha = u => `<li class="pessoa${u.ativo ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${esc(nomePapel(u.papel))}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+  const desenhar = () => {
+    const at = USUARIOS.filter(u => u.ativo), ina = USUARIOS.filter(u => !u.ativo);
+    $('us-ativos').innerHTML = at.map(linha).join('');
+    $('us-inativos-bloco').hidden = !ina.length; $('us-inativos').innerHTML = ina.map(linha).join('');
+  };
+  if (USUARIOS.length) desenhar(); else { $('us-ativos').innerHTML = esqueleto(4); $('us-inativos-bloco').hidden = true; }
+  try { USUARIOS = (await api('usuListar')).usuarios; desenhar(); }
+  catch (e) { $('us-msg').textContent = e.message; if (!USUARIOS.length) $('us-ativos').innerHTML = ''; }
+}
+$('us-ativos').onclick = $('us-inativos').onclick = e => { const b = e.target.closest('button[data-us]'); if (!b) return; USU_ALVO = b.dataset.us; location.hash = '#usuario'; };
+$('us-novo').onclick = () => { USU_ALVO = ''; location.hash = '#usuario'; };
+function prepUsuario() {
+  const novo = !USU_ALVO, u = novo ? { nome: '', papel: 'vendedora', ativo: true } : USUARIOS.find(x => x.nome === USU_ALVO);
+  if (!u) { location.hash = '#usuarios'; return; }
+  const eu = !novo && u.nome === AUTH.nome;
+  $('uz-tit').textContent = novo ? 'Nova pessoa' : u.nome;
+  $('uz-nome').value = u.nome; $('uz-nome').disabled = !novo;
+  $('uz-papeis').innerHTML = PAPEIS.map(p => `<label class="opcao"><input type="radio" name="uz-papel" value="${p[0]}"${p[0] === u.papel ? ' checked' : ''}${eu && p[0] !== 'admin' ? ' disabled' : ''}><span><strong>${p[1]}</strong><small>${p[2]}</small></span></label>`).join('');
+  $('uz-ativo').checked = u.ativo; $('uz-ativo').disabled = eu; $('uz-ativo-c').hidden = novo;
+  $('uz-pin').value = '';
+  $('uz-pin-rot').textContent = novo ? 'PIN de acesso' : 'Redefinir PIN';
+  $('uz-pin').placeholder = novo ? '4 a 6 números' : 'Em branco, mantém o atual';
+  $('uz-pin-ajuda').textContent = novo ? 'Toque em Gerar e entregue o PIN à pessoa. Ela pode trocar depois, em Conta.' : eu ? 'Você continua conectado neste aparelho. Os outros aparelhos saem e pedem o PIN novo.' : 'Ao salvar um PIN novo, ' + u.nome + ' sai de todos os aparelhos e entra de novo com ele.';
+  $('uz-msg').textContent = ''; $('uz-salvar').textContent = novo ? 'Adicionar pessoa' : 'Salvar alterações';
+  if (novo) setTimeout(() => $('uz-nome').focus(), 350);
+}
+$('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); $('uz-pin').value = String(1000 + (a[0] % 9000)); };
+$('uz-pin').oninput = () => { $('uz-pin').value = $('uz-pin').value.replace(/\D/g, '').slice(0, 6); };
+$('uz-salvar').onclick = async () => {
+  const novo = !USU_ALVO, nome = novo ? $('uz-nome').value.trim() : USU_ALVO;
+  const papel = (document.querySelector('input[name=uz-papel]:checked') || {}).value, pin = $('uz-pin').value.trim();
+  const erro = !nome ? 'Informe o nome.' : !papel ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : '';
+  if (erro) { $('uz-msg').textContent = erro; return; }
+  ocupado($('uz-salvar'), true); $('uz-msg').textContent = '';
+  try {
+    const j = await api('usuSalvar', { novo, nome, papel, ativo: novo ? true : $('uz-ativo').checked, pin });
+    USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; LS.set('auth', AUTH); }
+    ocupado($('uz-salvar'), false);
+    toast(novo ? nome + ' adicionada com o PIN ' + pin + '.' : pin ? 'PIN de ' + nome + ' redefinido para ' + pin + '.' : 'Alterações de ' + nome + ' salvas.', pin ? 7000 : 3400);
+    location.hash = '#usuarios';
+  } catch (e) { $('uz-msg').textContent = e.message; ocupado($('uz-salvar'), false); }
 };
 
 /* ---------- utilidades ---------- */
