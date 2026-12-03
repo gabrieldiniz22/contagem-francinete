@@ -165,3 +165,13 @@ textarea{min-height:120px;margin-top:14px;font:14px/1.5 ui-monospace,Menlo,monos
   .stack td::before{content:attr(data-l);float:left;width:6.5em;margin-left:-7em;color:var(--suave);font-size:13px}.stack td.vazio{padding-left:0}.stack td.vazio::before{content:none}
 }
 @media (min-width:900px){.acoes-grandes{grid-template-columns:1fr 1fr}.acao{min-height:150px}}
+
+.finalizar{margin-top:18px;border-color:var(--barro);color:var(--barro-esc)}
+
+/* contagem finalizada */
+.trava{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:14px;background:var(--sup);border:1.5px solid var(--barro);box-shadow:inset 4px 0 0 var(--barro)}
+.trava strong{font:600 20px/1.2 Fraunces,serif;color:var(--barro-esc)}
+.trava span{font-size:14px;color:var(--suave)}
+.trava .btn{margin-top:8px}
+.travada .l-aj,.travada #r-final,.travada #ultimo{display:none}
+.travada .lidos li{grid-template-columns:1fr auto}

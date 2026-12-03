@@ -61,6 +61,10 @@
       <h2 class="sec">Em andamento</h2>
       <ul class="lista-linhas" id="andamento"></ul>
     </div>
+    <div id="pend-bloco" hidden>
+      <h2 class="sec">Aguardando importação no Cloudfy</h2>
+      <ul class="lista-linhas" id="pendentes"></ul>
+    </div>
     <div id="gestao" hidden>
       <h2 class="sec">Gestão</h2>
       <ul class="lista-linhas">
@@ -110,6 +114,12 @@
 <section id="v-leitura" class="tela" hidden>
   <header class="barra"><a href="#inicio" class="voltar" aria-label="Voltar ao início"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
   <main class="conteudo leitura">
+    <div class="trava" id="trava" hidden>
+      <strong>Finalizada</strong>
+      <span id="trava-txt"></span>
+      <button class="btn pri cheio" id="reabrir">Reabrir para alterar</button>
+    </div>
+    <div id="area-leitura">
     <div class="modos" role="tablist" aria-label="Forma de leitura">
       <button data-modo="pistola" role="tab"><svg><use href="#i-pistola"/></svg>Pistola</button>
       <button data-modo="camera" role="tab"><svg><use href="#i-camera"/></svg>Celular</button>
@@ -137,14 +147,30 @@
 
     <div class="qtd"><span>Quantidade por leitura</span><div class="passo"><button id="q-menos" aria-label="Diminuir">−</button><input id="mult" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantidade por leitura"><button id="q-mais" aria-label="Aumentar">+</button></div></div>
 
+    </div>
     <div class="ultimo" id="ultimo" aria-live="polite"><div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div></div>
 
     <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. Separe o produto e avise o administrador.</small></div>
 
     <div class="lidos-cab"><h2 class="sec">Lidos por você</h2><span id="resumo"></span></div>
     <ul class="lidos" id="lista"></ul>
+    <button class="btn cheio finalizar" id="r-final">Terminei · Finalizar</button>
   </main>
   <footer class="rodape" id="rodape-cam" hidden><button class="btn pri cheio grande" id="ler">Ler código</button></footer>
+</section>
+
+<!-- finalizar -->
+<section id="v-finalizar" class="tela" hidden>
+  <header class="barra"><a href="#leitura" class="voltar" aria-label="Voltar à leitura"><svg><use href="#i-voltar"/></svg></a><div class="barra-tit"><strong>Finalizar</strong><span id="f-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <div class="ultimo"><div class="u-nome" id="f-tit"></div><div class="u-det" id="f-det"></div><div class="u-qt" id="f-un"></div></div>
+    <p class="aviso-txt erro" id="f-pend" role="alert"></p>
+    <h2 class="sec">Confira o que foi lido</h2>
+    <p class="ajuda" id="f-pessoas"></p>
+    <ul class="lidos" id="f-lista"></ul>
+    <p class="ajuda">Depois de finalizar, a contagem fica bloqueada e o administrador recebe para importar no Cloudfy. Para alterar qualquer coisa, alguém precisa reabrir.</p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="f-ok">Confirmar e finalizar</button></footer>
 </section>
 
 <!-- conferência -->
@@ -180,9 +206,9 @@
     <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
     <div class="botoes"><button class="btn" id="e-baixar" disabled>Baixar .txt</button><button class="btn" id="e-copiar" disabled>Copiar</button></div>
     <p class="ajuda" id="e-aviso"></p>
-    <h2 class="sec">Fechar a contagem</h2>
-    <p class="ajuda">Depois de importar no Cloudfy, finalize. Uma nova leitura na mesma data abre outra contagem.</p>
-    <div class="botoes"><button class="btn pri" id="e-final">Finalizar</button><button class="btn perigo" id="e-cancel">Cancelar contagem</button></div>
+    <h2 class="sec">Situação</h2>
+    <p class="ajuda" id="e-status"></p>
+    <div class="botoes"><button class="btn pri" id="e-imp">Marcar como importada</button><button class="btn" id="e-final">Finalizar agora</button><button class="btn perigo" id="e-cancel">Cancelar contagem</button></div>
     <p class="aviso-txt" id="e-msg" role="status"></p>
   </main>
 </section>
