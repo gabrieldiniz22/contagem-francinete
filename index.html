@@ -32,6 +32,11 @@
   <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-grupo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mais-h" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-voltar-c" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-caixa" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -66,24 +71,14 @@
     <div class="painel-aba" data-aba="inicio">
       <h2 class="sec">Para você agora</h2>
       <ul class="lista-linhas" id="tarefas"></ul>
-    </div>
-
-    <!-- Requisições -->
-    <div class="painel-aba" data-aba="requisicoes">
-      <div id="req-bloco">
-        <h2 class="sec">Em andamento</h2>
+      <div id="req-bloco" hidden>
+        <h2 class="sec">Requisições em andamento</h2>
         <ul class="lista-linhas" id="reqs"></ul>
       </div>
-      <div class="vazio-aba" id="req-vazio" hidden><svg><use href="#i-pedido"/></svg><strong>Nenhuma requisição em andamento</strong><span>Para pedir produtos ao estoque, toque em Movimentar.</span></div>
-    </div>
-
-    <!-- Estoque: transferências e contagens -->
-    <div class="painel-aba" data-aba="estoque">
-      <div id="andamento-bloco">
-        <h2 class="sec">Em andamento</h2>
+      <div id="andamento-bloco" hidden>
+        <h2 class="sec">Transferências e contagens</h2>
         <ul class="lista-linhas" id="andamento"></ul>
       </div>
-      <div class="vazio-aba" id="est-vazio" hidden><svg><use href="#i-contar"/></svg><strong>Nada em andamento</strong><span>Transferências e contagens abertas aparecem aqui. Para começar uma, toque em Movimentar.</span></div>
     </div>
 
     <!-- Gestão -->
@@ -100,6 +95,13 @@
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
+      </div>
+      <div id="hist-bloco">
+        <h2 class="sec">Histórico</h2>
+        <div class="modos quatro" id="hist-filtro" role="tablist" aria-label="Filtrar histórico">
+          <button data-f="" role="tab" aria-selected="true">Tudo</button><button data-f="req" role="tab">Requisições</button><button data-f="transf" role="tab">Transferências</button><button data-f="inv" role="tab">Contagens</button>
+        </div>
+        <ul class="lista-linhas" id="historico" style="margin-top:12px"></ul>
       </div>
     </div>
 
@@ -123,9 +125,7 @@
 
 <nav class="abas" id="abas" hidden aria-label="Navegação principal">
   <a href="#inicio" data-aba="inicio"><svg><use href="#i-casa"/></svg><span>Início</span><b class="badge" hidden></b></a>
-  <a href="#requisicoes" data-aba="requisicoes"><svg><use href="#i-pedido"/></svg><span>Requisições</span><b class="badge" hidden></b></a>
   <button class="mov" id="mov" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="mov-ic"><svg><use href="#i-mais"/></svg></span><span>Movimentar</span></button>
-  <a href="#estoque" data-aba="estoque"><svg><use href="#i-contar"/></svg><span>Estoque</span><b class="badge" hidden></b></a>
   <a href="#gestao" data-aba="gestao"><svg><use href="#i-balanca"/></svg><span>Gestão</span><b class="badge" hidden></b></a>
   <a href="#conta" data-aba="conta"><svg><use href="#i-pessoa"/></svg><span>Conta</span><b class="badge" hidden></b></a>
 </nav>
@@ -166,7 +166,7 @@
 
 <!-- leitura -->
 <section id="v-leitura" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><div class="barra-dir"><span class="sync" id="sync-2"></span><button class="ger" id="r-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
   <main class="conteudo leitura">
     <div class="alerta" id="alerta-2" hidden></div>
     <div class="pedido" id="pedido" hidden><div class="pedido-cab"><h2 class="sec">Pedido</h2><span id="pedido-prog"></span></div><ul class="lidos" id="pedido-lista"></ul></div>
@@ -176,7 +176,7 @@
       <button class="btn pri cheio" id="reabrir">Reabrir para alterar</button>
     </div>
     <div id="area-leitura">
-    <div class="modos" role="tablist" aria-label="Forma de leitura">
+    <div class="modos" id="modos-leitura" role="tablist" aria-label="Forma de leitura">
       <button data-modo="pistola" role="tab"><svg><use href="#i-pistola"/></svg>Pistola</button>
       <button data-modo="camera" role="tab"><svg><use href="#i-camera"/></svg>Celular</button>
       <button data-modo="digitar" role="tab"><svg><use href="#i-teclado"/></svg>Digitar</button>
@@ -208,7 +208,7 @@
 
     <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. Separe o produto e avise o administrador.</small></div>
 
-    <div class="lidos-cab"><h2 class="sec">Lidos por você</h2><span id="resumo"></span></div>
+    <div class="lidos-cab"><h2 class="sec" id="lidos-tit">Lidos por você</h2><span id="resumo"></span></div>
     <ul class="lidos" id="lista"></ul>
     <button class="btn cheio finalizar" id="r-final">Terminei · Finalizar</button>
     <button class="link-cancelar" id="r-cancel" hidden>Cancelar esta contagem</button>
@@ -237,7 +237,7 @@
 
 <!-- nova requisição -->
 <section id="v-reqnova" class="tela" hidden>
-  <header class="barra"><a href="#requisicoes" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Nova requisição</strong><span>Para o estoque separar</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Nova requisição</strong><span>Para o estoque separar</span></div></header>
   <main class="conteudo estreito">
     <label class="rot" for="rq-busca">Produto</label>
     <input id="rq-busca" placeholder="Busque pelo nome ou bipe o código" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -254,7 +254,7 @@
 
 <!-- requisição -->
 <section id="v-req" class="tela" hidden>
-  <header class="barra"><a href="#requisicoes" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rd-tit">Requisição</strong><span id="rd-sub"></span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rd-tit">Requisição</strong><span id="rd-sub"></span></div><div class="barra-dir"><button class="ger" id="rd-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
   <main class="conteudo estreito">
     <ol class="etapas quatro" id="rd-etapas" aria-label="Situação">
       <li data-st="pendente"><span></span>Pedida</li>
@@ -388,6 +388,16 @@
   </main>
   <footer class="rodape"><button class="btn pri cheio grande" id="uz-salvar">Salvar</button></footer>
 </section>
+
+<div class="folha" id="ger" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="ger-tit">
+    <p class="folha-tit" id="ger-tit">Gerenciar</p>
+    <p class="folha-sub" id="ger-sub"></p>
+    <ul class="lista-linhas" id="ger-lista"></ul>
+    <p class="aviso-txt erro" id="ger-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="ger-fechar" style="margin-top:12px">Fechar</button>
+  </div>
+</div>
 
 <div class="folha" id="mv" hidden>
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="mv-tit">

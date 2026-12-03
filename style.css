@@ -392,3 +392,20 @@ textarea.obs{min-height:76px;font:17px/1.35 inherit;font-family:inherit;margin-t
 .tab tr.esq td{padding:16px 12px}
 .tab tr.esq .esq-l{display:block}
 .opcao:has(input:disabled){opacity:.45;cursor:default}
+
+/* ---------- barra de três posições: Início, Movimentar, Gestão ou Conta ---------- */
+.abas{width:min(calc(100% - 48px),330px)}
+.barra-dir{grid-column:3;justify-self:end;display:flex;align-items:center;gap:8px}
+.ger{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:0;background:var(--acento-suave);color:var(--acento-txt);cursor:pointer;flex:none;transition:transform .25s var(--curva)}
+.ger:active{transform:scale(.9)}
+.ger svg{width:20px;height:20px}
+.folha-sub{margin:-8px 4px 14px;font-size:14px;color:var(--texto-2)}
+.ger-op.perigo .ic{background:var(--vermelho-suave);color:var(--vermelho)}
+.ger-op.perigo strong{color:var(--vermelho)}
+.ger-op.armada button{background:var(--vermelho-suave)}
+.ger-op.armada small{color:var(--vermelho);font-weight:600}
+.ger-op.indo{opacity:.5;pointer-events:none}
+#ger-lista.ocupada{pointer-events:none}
+.modos.quatro{grid-template-columns:repeat(4,1fr)}
+.modos.quatro button{font-size:13px;padding:0 2px}
+.hist-mais{display:block;width:100%;background:none;border:0;color:var(--acento-txt);font-size:15px;font-weight:600;padding:14px;cursor:pointer}

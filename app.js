@@ -11,13 +11,13 @@ const LS = {
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_retorno: ['Transferência', 'Loja para Estoque'], inv_loja: ['Contagem', 'Loja'], inv_estoque: ['Contagem', 'Estoque Padrão'] };
 const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
-const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
+const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };
 const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const PODE = { requisitar: ['admin', 'gerente', 'vendedora', 'colaborador'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'], acessos: ['admin'] };
 const pode = a => !!(AUTH && PODE[a].includes(AUTH.papel));
 const PAPEIS = [['admin', 'Administrador', 'Tudo, inclusive produtos e acessos'], ['gerente', 'Gerente', 'Operação, aprovação e arquivo do Cloudfy'], ['estoquista', 'Estoquista', 'Separa requisições, faz transferências e contagens'], ['vendedora', 'Vendedora', 'Pede ao estoque, recebe e faz contagens'], ['colaborador', 'Colaborador', 'Toda a operação, sem aprovação']];
 const nomePapel = p => (PAPEIS.find(x => x[0] === p) || [p, 'Equipe'])[1];
-const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
+const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };
 const reqPill = q => { const x = REQST[q.status] || [q.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const ehTransf = s => String(s.tipo || '').indexOf('transf') === 0;
 const titS = s => (TIPOS[s.tipo] || [s.tipo])[0] + (ehTransf(s) ? ' ' + (s.lote || 1) : '');
@@ -144,10 +144,10 @@ $('sair').onclick = () => {
 
 /* ---------- início ---------- */
 let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_ALVO = '';
-const ABAS_RAIZ = { inicio: 'Início', requisicoes: 'Requisições', estoque: 'Estoque', gestao: 'Gestão', conta: 'Conta' };
+const ABAS_RAIZ = { inicio: 'Início', gestao: 'Gestão', conta: 'Conta' };
 let ABA = 'inicio', CARREGADO = false;
-const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'requisicoes' && (pode('requisitar') || pode('separar') || pode('receber'))) || (a === 'estoque' && (pode('separar') || pode('contar'))) || (a === 'gestao' && pode('gestao'));
-// barra com cinco posições: Início, Requisições, Movimentar, Estoque e a quinta, que é Gestão para quem aprova e Conta para os demais.
+const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'gestao' && pode('gestao'));
+// barra com três posições: Início, Movimentar e a terceira, que é Gestão para quem aprova e Conta para os demais.
 // Conta continua sempre a um toque, no círculo com as iniciais.
 const foraDaBarra = a => (a === 'gestao' && !pode('gestao')) || (a === 'conta' && pode('gestao'));
 const pl = (n, um, varios) => `<b>${n}</b> ${n === 1 ? um : varios}`;
@@ -165,21 +165,52 @@ function desenharInicio() {
   desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const esperando = !CARREGADO && !ab.length;
-  $('andamento-bloco').hidden = !ab.length && !esperando; $('est-vazio').hidden = !!ab.length || esperando;
+  $('andamento-bloco').hidden = !ab.length && !esperando;
   $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = !pode('gestao') || !pd.length;
   $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   desenharTarefas();
   statusSync();
+  if (ABA === 'gestao') carregarHistorico();
 }
+/* histórico da gestão: requisições, transferências e contagens, cada uma abre a própria página */
+let HIST = LS.get('hist', null), HIST_F = '', HIST_N = 20, HIST_T = 0;
+async function carregarHistorico(forcar) {
+  desenharHistorico();
+  if (!forcar && Date.now() - HIST_T < 8000) return;
+  HIST_T = Date.now();
+  try { HIST = await api('historico', {}, !!HIST); LS.set('hist', HIST); desenharHistorico(); } catch (e) { if (!HIST) $('historico').innerHTML = `<li><div class="linha-info"><span class="txt"><small>${esc(e.message)}</small></span></div></li>`; }
+}
+function desenharHistorico() {
+  for (const b of $('hist-filtro').children) b.setAttribute('aria-selected', b.dataset.f === HIST_F);
+  if (!HIST) { $('historico').innerHTML = esqueleto(4); return; }
+  const itens = [];
+  if (!HIST_F || HIST_F === 'req') for (const q of HIST.requisicoes) itens.push({ t: q.criadaEm, h: `<li><button data-hreq="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${esc(new Date(q.criadaEm).toLocaleDateString('pt-BR'))} · pedida por ${esc(q.criadaPor)}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>` });
+  for (const s of HIST.sessoes) {
+    if (HIST_F === 'req' || (HIST_F === 'transf' && !ehTransf(s)) || (HIST_F === 'inv' && ehTransf(s))) continue;
+    itens.push({ t: s.abertaEm, h: `<li><button data-hses="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · aberta por ${esc(s.abertaPor)}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>` });
+  }
+  itens.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  $('historico').innerHTML = itens.length ? itens.slice(0, HIST_N).map(x => x.h).join('') + (itens.length > HIST_N ? '<li><button class="hist-mais" data-mais="1">Mostrar mais</button></li>' : '')
+    : '<li><div class="linha-info"><span class="txt"><small>Nada por aqui ainda.</small></span></div></li>';
+}
+$('hist-filtro').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; HIST_F = b.dataset.f; HIST_N = 20; desenharHistorico(); };
+$('historico').onclick = e => {
+  if (e.target.closest('[data-mais]')) { HIST_N += 20; desenharHistorico(); return; }
+  const r = e.target.closest('button[data-hreq]'); if (r) { REQ_ID = r.dataset.hreq; LS.set('reqId', REQ_ID); location.hash = '#req'; return; }
+  const b = e.target.closest('button[data-hses]'); if (!b) return;
+  const s = HIST.sessoes.find(x => x.id === b.dataset.hses); if (!s) return;
+  ATUAL = { sessao: s, modo: LS.get('modo', 'pistola') }; LS.set('atual', ATUAL); location.hash = '#leitura';
+};
 function desenharTarefas() {
   const ts = [];
   const sep = REQS.filter(q => q.status === 'pendente' || (q.status === 'em_separacao' && q.separadaPor === AUTH.nome));
   const rec = REQS.filter(q => q.status === 'liberada');
   const dev = REQS.filter(q => q.status === 'em_separacao' && /Devolvida/.test(q.obs) && q.separadaPor === AUTH.nome);
-  if (pode('separar') && sep.length) ts.push(['requisicoes', '#i-pedido', sep.length === 1 ? '1 requisição para separar' : sep.length + ' requisições para separar', dev.length ? dev.length + ' devolvida(s) pela loja para correção' : 'Pedidos da loja aguardando o estoque', sep.length]);
-  if (pode('receber') && rec.length) ts.push(['requisicoes', '#i-caixa', rec.length === 1 ? '1 entrega para receber' : rec.length + ' entregas para receber', 'Confira o que chegou e confirme', rec.length]);
+  const irReq = l => l.length === 1 ? 'req:' + l[0].id : 'reqs';
+  if (pode('separar') && sep.length) ts.push([irReq(sep), '#i-pedido', sep.length === 1 ? '1 requisição para separar' : sep.length + ' requisições para separar', dev.length ? dev.length + ' devolvida(s) pela loja para correção' : 'Pedidos da loja aguardando o estoque', sep.length]);
+  if (pode('receber') && rec.length) ts.push([irReq(rec), '#i-caixa', rec.length === 1 ? '1 entrega para receber' : rec.length + ' entregas para receber', 'Confira o que chegou e confirme', rec.length]);
   if (pode('gestao') && PENDENTES.length) ts.push(['gestao', '#i-arquivo', PENDENTES.length === 1 ? '1 contagem para aprovar' : PENDENTES.length + ' contagens para aprovar', 'Finalizadas parcialmente pela equipe', PENDENTES.length]);
   const minhas = ABERTAS.filter(s => !s.requisicao && s.status === 'aberta' && ATUAL && ATUAL.sessao.id === s.id);
   if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + (TIPOS[minhas[0].tipo] || ['', ''])[1], 0]);
@@ -187,10 +218,15 @@ function desenharTarefas() {
     : !CARREGADO ? esqueleto(2)
     : '<li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Tudo em dia</strong><small>Nada esperando por você. Para começar algo, toque em Movimentar.</small></span></div></li>';
   const badge = (aba, n) => { const b = document.querySelector(`#abas a[data-aba="${aba}"] .badge`); if (b) { b.hidden = !n; b.textContent = n; } };
-  badge('requisicoes', (pode('separar') ? sep.length : 0) + (pode('receber') ? rec.length : 0));
   badge('gestao', pode('gestao') ? PENDENTES.length : 0);
 }
-$('tarefas').onclick = e => { const b = e.target.closest('button[data-ir]'); if (!b) return; if (b.dataset.ir === 'continuar') location.hash = '#leitura'; else location.hash = '#' + b.dataset.ir; };
+$('tarefas').onclick = e => {
+  const b = e.target.closest('button[data-ir]'); if (!b) return; const ir = b.dataset.ir;
+  if (ir === 'continuar') location.hash = '#leitura';
+  else if (ir === 'reqs') $('req-bloco').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else if (ir.indexOf('req:') === 0) { REQ_ID = ir.slice(4); LS.set('reqId', REQ_ID); location.hash = '#req'; }
+  else location.hash = '#' + ir;
+};
 $('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; EXP_ALVO = b.dataset.exp; location.hash = '#exportar'; };
 $('andamento').onclick = e => {
   const b = e.target.closest('button[data-ses]'); if (!b) return;
@@ -221,7 +257,7 @@ let REQS = LS.get('reqs', []), REQ_ID = LS.get('reqId', ''), RQ = [];
 function desenharReqs() {
   const vis = REQS.filter(q => q.status !== 'cancelada');
   const esperando = !CARREGADO && !vis.length;
-  $('req-bloco').hidden = !vis.length && !esperando; $('req-vazio').hidden = !!vis.length || esperando;
+  $('req-bloco').hidden = !vis.length && !esperando;
   if (esperando) { $('reqs').innerHTML = esqueleto(3); return; }
   const sub = q => q.status === 'pendente' ? 'pedida por ' + q.criadaPor : q.status === 'em_separacao' ? 'separando: ' + q.separadaPor : q.status === 'liberada' ? 'liberada por ' + q.separadaPor : 'recebida por ' + q.recebidaPor;
   $('reqs').innerHTML = vis.map(q => `<li><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
@@ -266,7 +302,7 @@ $('rq-enviar').onclick = async () => {
     const j = await api('reqCriar', { itens: RQ, obs: $('rq-obs').value });
     RQ = []; LS.del('rqRascunho'); $('rq-obs').value = '';
     REQS.unshift(j.requisicao); LS.set('reqs', REQS);
-    ocupado($('rq-enviar'), false); toast('Requisição ' + j.requisicao.numero + ' enviada ao estoque.'); location.hash = '#requisicoes';
+    ocupado($('rq-enviar'), false); toast('Requisição ' + j.requisicao.numero + ' enviada ao estoque.'); location.hash = '#inicio';
   } catch (e) { $('rq-msg').textContent = e.message; ocupado($('rq-enviar'), false); }
 };
 
@@ -274,9 +310,13 @@ $('rq-enviar').onclick = async () => {
 async function prepReq() {
   let q = REQS.find(x => x.id === REQ_ID);
   if (q) desenharReq(q); else { $('rd-itens').innerHTML = esqueleto(3); $('rd-acao').hidden = $('rd-dev').hidden = $('rd-cancel').hidden = true; }
-  try { const j = await api('reqListar'); REQS = j.requisicoes; LS.set('reqs', REQS); q = REQS.find(x => x.id === REQ_ID); if (q) desenharReq(q); else { toast('Requisição não encontrada.'); location.hash = '#inicio'; } } catch (e) { if (!q) $('rd-msg').textContent = e.message; }
+  try { const j = await api('reqObter', { req: REQ_ID }); q = j.requisicao; REQ_ATUAL = q; if (REQS.some(x => x.id === q.id)) { REQS = REQS.map(x => x.id === q.id ? q : x); LS.set('reqs', REQS); } desenharReq(q); }
+  catch (e) { if (!q) { toast(e.message); location.hash = '#inicio'; } }
 }
+let REQ_ATUAL = null;
 function desenharReq(q) {
+  REQ_ATUAL = q;
+  $('rd-ger').hidden = !pode('gestao') || q.status === 'excluida';
   $('rd-tit').textContent = 'Requisição ' + q.numero; $('rd-sub').textContent = 'Pedida por ' + q.criadaPor + ' · ' + new Date(q.criadaEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const ordem = ['pendente', 'em_separacao', 'liberada', 'recebida'], pos = ordem.indexOf(q.status);
   for (const li of $('rd-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
@@ -290,13 +330,13 @@ function desenharReq(q) {
   $('rd-faltas').hidden = !(env && fl.length);
   $('rd-faltas').innerHTML = fl.length ? '<strong>Faltou no estoque</strong><span>' + fl.map(f => esc(nomeDe(f.c)) + ': pedido ' + f.pedido + ', enviado ' + f.enviado).join('<br>') + '</span>' : '';
   $('rd-obs').textContent = q.obs ? 'Observação: ' + q.obs : '';
-  const info = { pendente: 'Aguardando o estoque começar a separar.', em_separacao: q.separadaPor + ' está separando.', liberada: 'Liberada por ' + q.separadaPor + '. Confira o que chegou na loja e confirme o recebimento.', recebida: 'Recebida por ' + q.recebidaPor + '. Transferência totalmente finalizada.' };
+  const info = { cancelada: 'Cancelada' + (q.canceladaPor ? ' por ' + q.canceladaPor : '') + '.', excluida: 'Excluída' + (q.canceladaPor ? ' por ' + q.canceladaPor : '') + '. Não aparece mais nas listas.', pendente: 'Aguardando o estoque começar a separar.', em_separacao: q.separadaPor + ' está separando.', liberada: 'Liberada por ' + q.separadaPor + '. Confira o que chegou na loja e confirme o recebimento.', recebida: 'Recebida por ' + q.recebidaPor + '. Transferência totalmente finalizada.' };
   $('rd-info').textContent = info[q.status] || '';
   const b = $('rd-acao'); b.hidden = true; $('rd-dev').hidden = true; $('rd-devolver').hidden = true; $('rd-msg').textContent = '';
   if (q.status === 'pendente' && pode('separar')) { b.hidden = false; b.textContent = 'Começar separação'; b.dataset.a = 'iniciar'; }
   if (q.status === 'em_separacao' && pode('separar')) { b.hidden = false; b.textContent = 'Continuar separação'; b.dataset.a = 'iniciar'; }
   if (q.status === 'liberada' && pode('receber')) { b.hidden = false; b.textContent = 'Confirmar recebimento'; b.dataset.a = 'receber'; $('rd-dev').hidden = false; }
-  $('rd-cancel').hidden = !((q.status === 'pendente' && q.criadaPor === AUTH.nome) || (pode('gestao') && q.status !== 'recebida' && q.status !== 'cancelada'));
+  $('rd-cancel').hidden = pode('gestao') || !(q.status === 'pendente' && q.criadaPor === AUTH.nome);
 }
 $('rd-acao').onclick = async () => {
   const a = $('rd-acao').dataset.a;
@@ -323,7 +363,7 @@ $('rd-dev').onclick = async () => {
 };
 $('rd-cancel').onclick = async () => {
   if (!confirmarDuplo($('rd-cancel'), 'Toque de novo para cancelar')) return;
-  try { await api('reqCancelar', { req: REQ_ID }); REQS = REQS.filter(x => x.id !== REQ_ID); LS.set('reqs', REQS); toast('Requisição cancelada.'); location.hash = '#requisicoes'; } catch (e) { $('rd-msg').textContent = e.message; }
+  try { await api('reqCancelar', { req: REQ_ID }); REQS = REQS.filter(x => x.id !== REQ_ID); LS.set('reqs', REQS); toast('Requisição cancelada.'); location.hash = '#inicio'; } catch (e) { $('rd-msg').textContent = e.message; }
 };
 function atualizarReq(q) { const k = REQS.findIndex(x => x.id === q.id); if (k >= 0) REQS[k] = q; else REQS.unshift(q); LS.set('reqs', REQS); desenharReq(q); }
 
@@ -398,15 +438,17 @@ function entrarLeitura() {
   $('r-tit').textContent = rq ? 'Requisição ' + rq.numero : titS(s);
   $('r-sub').textContent = rq ? 'Separação · pedida por ' + rq.criadaPor : dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
   $('r-final').textContent = rq ? 'Liberar para a loja' : 'Terminei · Finalizar';
-  const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#requisicoes' : '#estoque'; vl.lastChild.textContent = 'Voltar';
+  const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#inicio' : '#inicio'; vl.lastChild.textContent = 'Voltar';
   ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
+  $('r-ger').hidden = true;
   if (rq) { api('reqIniciar', { req: rq.id }, true).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
-  api('abrir', { tipo: s.tipo, data: s.data }, true).then(j => {
+  $('r-ger').hidden = !pode('gestao') || !!s.requisicao;
+  api('sessao', { sessao: s.id }, true).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
     ATUAL.sessao = j.sessao; LS.set('atual', ATUAL);
     const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) { LS.set('meus_' + s.id, j.minhas); lista(); }
-    if (mudou) aplicarTrava(); atualizarCancelar();
+    if (mudou || travada()) aplicarTrava(); atualizarCancelar();
   }).catch(() => {});
 }
 function atualizarCancelar() {
@@ -422,7 +464,7 @@ $('r-cancel').onclick = async () => {
     ATUAL = null; LS.del('atual'); toast('Contagem cancelada.'); location.hash = '#inicio';
   } catch (e) { toast(e.message); }
 };
-const travada = () => !!(ATUAL && (ATUAL.sessao.status === 'finalizada' || ATUAL.sessao.status === 'aprovada'));
+const travada = () => !!(ATUAL && ['finalizada', 'aprovada', 'cancelada', 'excluida'].includes(ATUAL.sessao.status));
 function aplicarTrava() {
   const t = travada();
   $('v-leitura').classList.toggle('travada', t);
@@ -434,10 +476,12 @@ function aplicarTrava() {
     const total = s.status === 'aprovada', adm = AUTH.papel === 'admin';
     $('trava-tit').textContent = ST[s.status][0];
     $('trava-txt').textContent = (total ? 'Aprovada por ' + (s.aprovadaPor || 'administrador') + '. Só o administrador pode reabrir.' : 'Finalizada por ' + (s.finalizadaPor || 'alguém da equipe') + (d && !isNaN(d) ? ' em ' + d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + '. Aguardando a aprovação do administrador. Para corrigir, reabra.') + (bloq ? ' Há ' + bloq + ' leitura(s) deste aparelho guardadas, enviadas ao reabrir.' : '');
-    $('reabrir').hidden = (total && !adm) || !!s.requisicao;
+    $('reabrir').hidden = (total && !adm) || !!s.requisicao || s.status === 'cancelada' || s.status === 'excluida';
+    if (s.status === 'cancelada' || s.status === 'excluida') $('trava-txt').textContent = ST[s.status][0] + (s.canceladaPor ? ' por ' + s.canceladaPor : '') + '.' + (pode('gestao') && s.status === 'cancelada' ? ' Para restaurar, toque em Gerenciar, no canto de cima.' : '');
     if (s.requisicao) { $('trava-tit').textContent = total ? 'Recebida na loja' : 'Liberada para a loja'; $('trava-txt').textContent = total ? 'Transferência totalmente finalizada.' : 'Aguardando a loja confirmar o recebimento. Se a loja devolver para correção, a separação reabre aqui.'; }
-    $('ultimo').className = 'ultimo'; $('ultimo').innerHTML = '<div class="u-nome">Contagem bloqueada</div><div class="u-det">Abaixo, o que você leu</div><div class="u-qt"></div>';
-  } else trocarModo(ATUAL.modo || 'pistola');
+    $('ultimo').className = 'ultimo'; $('ultimo').innerHTML = '';
+    totaisEquipe();
+  } else { $('lidos-tit').textContent = 'Lidos por você'; lista(); trocarModo(ATUAL.modo || 'pistola'); }
 }
 $('reabrir').onclick = async () => {
   if (!confirmarDuplo($('reabrir'), 'Toque de novo para reabrir')) return;
@@ -452,19 +496,31 @@ $('reabrir').onclick = async () => {
   } catch (e) { toast(e.message); }
   ocupado($('reabrir'), false);
 };
+// bloqueada: mostra o total de toda a equipe, não só o deste aparelho
+async function totaisEquipe() {
+  const s = ATUAL.sessao; $('lidos-tit').textContent = 'Lido por toda a equipe';
+  $('lista').innerHTML = esqueleto(3);
+  try {
+    const r = await api('resumo', { sessao: s.id }, true); if (!ATUAL || ATUAL.sessao.id !== s.id || !travada()) return;
+    const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0).sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt'));
+    const un = ks.reduce((a, k) => a + r.totais[k], 0);
+    $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
+    $('lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${r.totais[k]}</div></li>`).join('') : '<li class="vazio">Nenhum produto lido.</li>';
+  } catch (e) { $('lista').innerHTML = '<li class="vazio">' + esc(e.message) + '</li>'; }
+}
 function ultimoVazio() { const u = $('ultimo'); u.className = 'ultimo'; u.innerHTML = '<div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div>'; }
 
 /* forma de leitura */
 function trocarModo(m) {
   ATUAL.modo = m; LS.set('atual', ATUAL); LS.set('modo', m);
-  for (const b of document.querySelectorAll('.modos button')) b.setAttribute('aria-selected', b.dataset.modo === m);
+  for (const b of document.querySelectorAll('#modos-leitura button')) b.setAttribute('aria-selected', b.dataset.modo === m);
   for (const p of ['pistola', 'camera', 'digitar']) $('p-' + p).hidden = p !== m;
   $('rodape-cam').hidden = m !== 'camera';
   if (m === 'camera') abrirCamera(); else pararCamera();
   if (m === 'pistola') { focarPistola(); setTimeout(focarPistola, 50); }
   if (m === 'digitar') setTimeout(() => $('dig').focus(), 50);
 }
-document.querySelector('.modos').onclick = e => { const b = e.target.closest('button[data-modo]'); if (b) trocarModo(b.dataset.modo); };
+$('modos-leitura').onclick = e => { const b = e.target.closest('button[data-modo]'); if (b) trocarModo(b.dataset.modo); };
 
 let ac = null;
 function som(ok) {
@@ -506,6 +562,7 @@ function painelPedido() {
 }
 function lista(destaque) {
   painelPedido();
+  if (travada()) return;
   const m = meus(); const vistos = new Set();
   const ks = ordem().filter(k => m[k] > 0 && !vistos.has(k) && vistos.add(k));
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
@@ -692,7 +749,7 @@ let SYNC_ERRO = false;
 function statusSync(erro) {
   if (erro !== undefined) SYNC_ERRO = !!erro;
   const f = fila(), n = f.length;
-  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Em dia'; }
+  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = el.id === 'sync-2' ? (SYNC_ERRO ? 'Offline · ' : '') + n : SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Em dia'; el.title = n ? n + ' leitura(s) aguardando envio' : ''; }
   $('sync-2').hidden = !n;
   const velha = n ? Math.min(...f.map(l => Date.parse(l.t) || Date.now())) : 0;
   const min = velha ? Math.floor((Date.now() - velha) / 60000) : 0;
@@ -845,6 +902,76 @@ $('p-arq').onchange = e => {
     try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
     catch (err) { $('p-msg').textContent = err.message; }
   })();
+};
+
+/* ---------- gerenciar: ações da gestão direto na página ---------- */
+let GER_OPS = [], GER_ARM = null;
+function abrirGer(tit, sub, ops) {
+  GER_OPS = ops; $('ger-tit').textContent = tit; $('ger-sub').textContent = sub; $('ger-msg').textContent = ''; $('ger-lista').classList.remove('ocupada');
+  $('ger-lista').innerHTML = ops.map((o, k) => `<li class="ger-op mv-op${o.perigo ? ' perigo' : ''}"><button data-k="${k}"><svg class="ic"><use href="${o.ic}"/></svg><span class="txt"><strong>${esc(o.t)}</strong><small>${esc(o.s)}</small></span></button></li>`).join('');
+  abrirFolha('ger');
+}
+function fecharGer() { fecharFolha('ger'); }
+$('ger-fechar').onclick = fecharGer;
+$('ger').onclick = e => { if (e.target === $('ger')) fecharGer(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && folhaAberta('ger')) fecharGer(); });
+$('ger-lista').onclick = async e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const o = GER_OPS[+b.dataset.k], li = b.parentNode;
+  if (o.confirmar && !li.classList.contains('armada')) {
+    for (const x of $('ger-lista').children) { x.classList.remove('armada'); const k = +x.firstChild.dataset.k; x.querySelector('small').textContent = GER_OPS[k].s; }
+    li.classList.add('armada'); li.querySelector('small').textContent = o.confirmar; clearTimeout(GER_ARM);
+    GER_ARM = setTimeout(() => { li.classList.remove('armada'); li.querySelector('small').textContent = o.s; }, 4000); return;
+  }
+  clearTimeout(GER_ARM); li.classList.add('indo'); $('ger-lista').classList.add('ocupada'); $('ger-msg').textContent = '';
+  try { await o.fn(); fecharGer(); } catch (err) { $('ger-msg').textContent = err.message; }
+  li.classList.remove('indo', 'armada'); $('ger-lista').classList.remove('ocupada');
+};
+function baixarTxt(nome, texto) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain' })); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const ARQ = { transferencia: 'transferencia_estoque_loja', transf_retorno: 'transferencia_loja_estoque', inv_loja: 'inventario_loja', inv_estoque: 'inventario_estoque' };
+const arqSessao = s => (ARQ[s.tipo] || s.tipo) + (ehTransf(s) ? '_lote' + (s.lote || 1) : '') + '_' + (s.data || s.id) + '.txt';
+async function txtSessao(s, nome) {
+  const j = await api('exportar', { sessao: s.id });
+  if (!j.texto) throw new Error('Nada para exportar: nenhum produto lido.');
+  baixarTxt(nome || arqSessao(s), j.texto); toast('Arquivo ' + (nome || arqSessao(s)) + ' baixado. ' + j.texto.split('\r\n').length + ' linhas no formato código;quantidade.', 5000);
+}
+// depois de uma ação na sessão aberta nesta tela
+function aplicarSessao(s, msg) {
+  ATUAL.sessao = s; LS.set('atual', ATUAL);
+  ABERTAS = ABERTAS.filter(x => x.id !== s.id); if (s.status === 'aberta' || s.status === 'finalizada') ABERTAS.push(s); LS.set('abertas', ABERTAS);
+  PENDENTES = PENDENTES.filter(x => x.id !== s.id); if (s.status === 'finalizada' && !s.requisicao) PENDENTES.push(s); LS.set('pendentes', PENDENTES);
+  HIST_T = 0; if (HIST) { HIST.sessoes = HIST.sessoes.map(x => x.id === s.id ? s : x).filter(x => x.status !== 'excluida'); LS.set('hist', HIST); }
+  toast(msg);
+  if (s.status === 'excluida') { ATUAL = null; LS.del('atual'); location.hash = '#gestao'; return; }
+  aplicarTrava(); atualizarCancelar();
+}
+$('r-ger').onclick = () => {
+  const s = ATUAL && ATUAL.sessao; if (!s) return;
+  const adm = pode('acessos'), ops = [], nome = titS(s).toLowerCase();
+  const garantirEnvio = async () => { if (fila().some(l => l.s === s.id)) { await enviar(); if (fila().some(l => l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
+  if (s.status === 'aberta') {
+    ops.push({ ic: '#i-ok', t: 'Finalizar parcialmente', s: 'Bloqueia e aguarda aprovação', fn: async () => { await garantirEnvio(); aplicarSessao((await api('finalizar', { sessao: s.id })).sessao, 'Finalizado parcialmente.'); } });
+    ops.push({ ic: '#i-ok', t: 'Finalizar e aprovar', s: 'Fica totalmente finalizada, pronta para o txt', confirmar: 'Toque de novo para finalizar e aprovar', fn: async () => { await garantirEnvio(); await api('finalizar', { sessao: s.id }); aplicarSessao((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.'); } });
+  }
+  if (s.status === 'finalizada') ops.push({ ic: '#i-ok', t: 'Aprovar', s: 'Fica totalmente finalizada, pronta para o txt', fn: async () => aplicarSessao((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.') });
+  if (s.status === 'aprovada') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'Uma linha por produto: código;quantidade', fn: () => txtSessao(s) });
+  if (s.status === 'finalizada' || s.status === 'aprovada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para Em aberto e libera as leituras', confirmar: 'Toque de novo para reabrir', fn: async () => aplicarSessao((await api('reabrir', { sessao: s.id })).sessao, 'Reaberta.') });
+  if (s.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: 'Volta para Em aberto com as leituras que tinha', fn: async () => aplicarSessao((await api('reabrir', { sessao: s.id })).sessao, 'Restaurada.') });
+  if (s.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => aplicarSessao((await api('cancelar', { sessao: s.id })).sessao, 'Cancelada.') });
+  if (adm) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app de vez; o registro fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir de vez', fn: async () => aplicarSessao((await api('excluir', { sessao: s.id })).sessao, 'Excluída.') });
+  abrirGer(nomeS(s), dataBR(s.data) + ' · ' + ST[s.status][0], ops);
+};
+$('rd-ger').onclick = () => {
+  const q = REQ_ATUAL; if (!q) return;
+  const adm = pode('acessos'), ops = [];
+  const feito = (j, msg) => { atualizarReq(j.requisicao); HIST_T = 0; if (HIST) { HIST.requisicoes = HIST.requisicoes.map(x => x.id === q.id ? j.requisicao : x).filter(x => x.status !== 'excluida'); LS.set('hist', HIST); } toast(msg); if (j.requisicao.status === 'excluida') { REQS = REQS.filter(x => x.id !== q.id); LS.set('reqs', REQS); location.hash = '#gestao'; } };
+  if (q.status === 'em_separacao' || q.status === 'liberada') ops.push({ ic: '#i-caixa', t: 'Marcar como recebida', s: q.status === 'em_separacao' ? 'Libera o que foi separado e dá como recebido na loja' : 'Dá como recebida na loja, sem esperar a vendedora', confirmar: 'Toque de novo para marcar como recebida', fn: async () => feito(await api('reqReceber', { req: q.id }), 'Requisição ' + q.numero + ' recebida. Transferência totalmente finalizada.') });
+  if (q.status === 'recebida') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'O que foi enviado à loja: código;quantidade', fn: () => txtSessao({ id: q.sessao }, 'requisicao_' + q.numero + '_' + String(q.recebidaEm || q.criadaEm).slice(0, 10) + '.txt') });
+  if (q.status === 'recebida') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para A caminho da loja', confirmar: 'Toque de novo para reabrir', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Requisição reaberta: a caminho da loja.') });
+  if (q.status === 'liberada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir separação', s: 'Volta para o estoque corrigir', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Separação reaberta.') });
+  if (q.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: q.sessao ? 'Volta para Em separação' : 'Volta para Pedida', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Requisição restaurada.') });
+  if (q.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => feito(await api('reqCancelar', { req: q.id }), 'Requisição cancelada.') });
+  if (adm) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app de vez; o registro fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir de vez', fn: async () => feito(await api('reqExcluir', { req: q.id }), 'Requisição excluída.') });
+  abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], ops);
 };
 
 /* ---------- gestão: pessoas e acessos (administrador) ---------- */
