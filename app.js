@@ -100,13 +100,17 @@ async function entrarLeitura(tipo) {
   SES = LS.get('ses_' + tipo, null);
   infoSessao(); lista();
   try {
-    const j = await api('abrir', { tipo });
-    const nova = !SES || SES.id !== j.sessao.id;
-    SES = j.sessao; LS.set('ses_' + tipo, SES);
-    if (nova) { const m = await api('minhas', { sessao: SES.id }); setMeus(m.totais); }
-    infoSessao(); lista();
+    if (PRE && PRE.tipo === tipo) { const p = PRE; PRE = null; aplicarSessao(p.sessao, p.minhas); }
+    else { const nova = !SES; const j = await api('abrir', { tipo, comMinhas: true }); aplicarSessao(j.sessao, nova || SES.id !== j.sessao.id ? j.minhas : null); }
   } catch (e) { if (!SES) $('sessao-info').textContent = 'Sem conexão para abrir a contagem. ' + e.message; }
   focar();
+}
+let PRE = null;
+function aplicarSessao(s, minhas) {
+  if (!s) return; const trocou = !SES || SES.id !== s.id;
+  SES = s; LS.set('ses_' + TIPO, SES);
+  if (minhas && (trocou || !Object.keys(meus()).length)) setMeus(minhas);
+  infoSessao(); lista();
 }
 function infoSessao() {
   $('sessao-info').innerHTML = SES ? `<b>${esc(TIPOS[SES.tipo])}</b> · aberta por ${esc(SES.abertaPor)} em ${esc(fmtData(SES.abertaEm))}` : 'Abrindo contagem…';
@@ -179,8 +183,11 @@ document.addEventListener('click', () => setTimeout(() => { const a = document.a
 /* ---------- câmera ---------- */
 let CAM = null, ultimoCod = '', ultimoVisto = 0, ultimaLeitura = 0;
 const MESMO_MS = 1300, QUALQUER_MS = 450;
+let libCam = null;
+const carregarLib = () => libCam || (libCam = new Promise((ok, err) => { if (window.Html5Qrcode) return ok(); const s = document.createElement('script'); s.src = 'vendor/html5-qrcode.min.js'; s.onload = ok; s.onerror = () => { libCam = null; err(); }; document.head.appendChild(s); }));
 async function abrirCamera() {
-  if (!window.Html5Qrcode) { mostrar('err', 'Leitor da câmera não carregou', 'Recarregue a página', '!'); return; }
+  $('cam-btn').textContent = 'Abrindo câmera…';
+  try { await carregarLib(); } catch (e) { $('cam-btn').textContent = 'Abrir câmera'; mostrar('err', 'Leitor da câmera não carregou', 'Verifique a internet e tente de novo', '!'); return; }
   const F = window.Html5QrcodeSupportedFormats;
   $('camera').hidden = false; $('cam-btn').textContent = 'Fechar câmera';
   CAM = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
@@ -326,7 +333,7 @@ $('p-arq').onchange = e => {
   (async () => {
     let t = await ler('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await ler('iso-8859-1');
     $('p-msg').textContent = 'Enviando…';
-    try { const j = await api('importar', { texto: t }); await carregarCatalogo(); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
+    try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); await carregarCatalogo(); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
     catch (err) { $('p-msg').textContent = err.message; }
   })();
 };
@@ -348,11 +355,21 @@ async function iniciar() {
   $('v-login').hidden = true; $('v-app').hidden = false;
   $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
   indexar(LS.get('cat', []));
-  try { const eu = await api('eu'); AUTH.papel = eu.papel; LS.set('auth', AUTH); await carregarCatalogo(); }
-  catch (e) { if (!AUTH) return; mostrar('err', 'Sem conexão', 'As leituras ficam guardadas e são enviadas quando a internet voltar', '!'); }
-  if (!AUTH) return;
-  $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
-  irPara('transferencia'); statusSync(); agendarEnvio(0);
+  const sesCache = LS.get('ses_transferencia', null);
+  const req = { tipo: 'transferencia', versaoCat: CAT.length ? LS.get('versaoCat', '') : '', sessaoAtual: sesCache ? sesCache.id : '' };
+  const pronto = api('inicio', req);
+  TIPO = 'transferencia'; SES = sesCache; abaAtual = 'transferencia'; montarNav();
+  for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 't-leitura';
+  $('seg-inv').hidden = true; infoSessao(); lista(); statusSync(); focar();
+  try {
+    const j = await pronto;
+    if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
+    LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; LS.set('auth', AUTH);
+    $('quem').textContent = AUTH.nome + (AUTH.papel === 'admin' ? ' · administrador' : '');
+    montarNav();
+    if (TIPO === 'transferencia') aplicarSessao(j.sessao, j.minhas); else PRE = null;
+  } catch (e) { if (!AUTH) return; mostrar('err', 'Sem conexão', 'As leituras ficam guardadas e são enviadas quando a internet voltar', '!'); }
+  agendarEnvio(0);
 }
 if (AUTH && AUTH.token) iniciar(); else telaLogin();
 })();
