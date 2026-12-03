@@ -13,6 +13,11 @@ const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_r
 const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
 const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
 const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
+const PODE = { requisitar: ['admin', 'gerente', 'vendedora', 'colaborador'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'] };
+const pode = a => !!(AUTH && PODE[a].includes(AUTH.papel));
+const PAPEL = { admin: 'administrador', gerente: 'gerente', estoquista: 'estoque', vendedora: 'loja', colaborador: 'equipe' };
+const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
+const reqPill = q => { const x = REQST[q.status] || [q.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const ehTransf = s => String(s.tipo || '').indexOf('transf') === 0;
 const titS = s => (TIPOS[s.tipo] || [s.tipo])[0] + (ehTransf(s) ? ' ' + (s.lote || 1) : '');
 const nomeS = s => titS(s) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
@@ -46,20 +51,23 @@ const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'conferencia', 'exportar', 'produtos'];
-function mostrarTela(t) { for (const x of TELAS) $('v-' + x).hidden = x !== t; window.scrollTo(0, 0); }
+const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos'];
+function mostrarTela(t) { for (const x of TELAS) $('v-' + x).hidden = x !== t; $('abas').hidden = t !== 'inicio'; document.body.classList.toggle('com-abas', t === 'inicio'); window.scrollTo(0, 0); }
 function rota() {
   if (!AUTH) { telaLogin(); return; }
   const h = (location.hash || '#inicio').slice(1);
-  const adm = AUTH.papel === 'admin';
+  const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
+  if (h === 'novo-requisicao' && pode('requisitar')) { mostrarTela('reqnova'); prepReqNova(); return; }
+  if (h === 'req' && REQ_ID) { mostrarTela('req'); prepReq(); return; }
+  if (h === 'pin') { mostrarTela('pin'); for (const k of ['pn-atual', 'pn-novo', 'pn-conf']) $(k).value = ''; $('pn-msg').textContent = ''; return; }
   if (h === 'novo-transferencia' || h === 'novo-contagem') { prepNovo(h.slice(5)); mostrarTela('novo'); return; }
   if (h === 'leitura' && ATUAL) { mostrarTela('leitura'); entrarLeitura(); return; }
   if (h === 'finalizar' && ATUAL) { mostrarTela('finalizar'); prepFinalizar(); return; }
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
-  if (adm && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
-  if (location.hash && location.hash !== '#inicio') { history.replaceState(null, '', '#inicio'); }
+  if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
+  if (ABAS_RAIZ[h]) ABA = h; else { ABA = 'inicio'; if (location.hash && location.hash !== '#inicio') history.replaceState(null, '', '#inicio'); }
   mostrarTela('inicio'); desenharInicio();
 }
 window.addEventListener('hashchange', rota);
@@ -86,23 +94,55 @@ $('l-entrar').onclick = async () => {
 };
 $('l-pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('l-entrar').click(); });
 function sair(msg) { pararCamera(); AUTH = null; ATUAL = null; LS.del('auth'); LS.del('atual'); telaLogin(msg); }
-$('sair').onclick = () => { if (fila().length && !confirmarDuplo($('sair'), 'Há leituras não enviadas. Sair?')) return; sair(); };
+$('sair').onclick = () => {
+  if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.'); agendarEnvio(0); return; }
+  if (!confirmarDuplo($('sair'), 'Toque de novo para sair')) return; sair();
+};
 
 /* ---------- início ---------- */
 let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_ALVO = '';
+const ABAS_RAIZ = { inicio: 'Início', requisicoes: 'Requisições', estoque: 'Estoque', gestao: 'Gestão', conta: 'Conta' };
+let ABA = 'inicio';
+const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'requisicoes' && (pode('requisitar') || pode('separar') || pode('receber'))) || (a === 'estoque' && (pode('separar') || pode('contar'))) || (a === 'gestao' && pode('gestao'));
+const iniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 function desenharInicio() {
-  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('quem').textContent = hoje.charAt(0).toUpperCase() + hoje.slice(1) + ' · ' + AUTH.nome + (AUTH.papel === 'admin' ? ', administrador' : '');
-  $('gestao').hidden = AUTH.papel !== 'admin';
+  if (!abaPermitida(ABA)) ABA = 'inicio';
+  $('tit-aba').textContent = ABAS_RAIZ[ABA];
+  for (const p of document.querySelectorAll('.painel-aba')) p.hidden = p.dataset.aba !== ABA;
+  for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
+  $('avatar').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
+  $('avatar').hidden = ABA === 'conta';
+  $('conta-nome').textContent = AUTH.nome; $('quem').textContent = (PAPEL[AUTH.papel] || 'equipe').replace(/^./, c => c.toUpperCase()) + ' · Casa Francinete';
+  $('li-produtos').hidden = !pode('produtos');
+  $('a-req').hidden = !pode('requisitar'); $('a-transf').hidden = !pode('separar'); $('a-cont').hidden = !pode('contar');
+  $('nova-req').hidden = !pode('requisitar'); $('b-transf').hidden = !pode('separar'); $('b-cont').hidden = !pode('contar');
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
-  const ab = ABERTAS.filter(s => AUTH.papel !== 'admin' || s.status !== 'finalizada').sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  $('andamento-bloco').hidden = !ab.length;
+  desenharReqs();
+  const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  $('andamento-bloco').hidden = !ab.length; $('est-vazio').hidden = !!ab.length;
   $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  $('pend-bloco').hidden = AUTH.papel !== 'admin' || !pd.length;
+  $('pend-bloco').hidden = !pode('gestao') || !pd.length;
   $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  desenharTarefas();
   statusSync();
 }
+function desenharTarefas() {
+  const ts = [];
+  const sep = REQS.filter(q => q.status === 'pendente' || (q.status === 'em_separacao' && q.separadaPor === AUTH.nome));
+  const rec = REQS.filter(q => q.status === 'liberada');
+  const dev = REQS.filter(q => q.status === 'em_separacao' && /Devolvida/.test(q.obs) && q.separadaPor === AUTH.nome);
+  if (pode('separar') && sep.length) ts.push(['requisicoes', '#i-pedido', sep.length === 1 ? '1 requisição para separar' : sep.length + ' requisições para separar', dev.length ? dev.length + ' devolvida(s) pela loja para correção' : 'Pedidos da loja aguardando o estoque', sep.length]);
+  if (pode('receber') && rec.length) ts.push(['requisicoes', '#i-caixa', rec.length === 1 ? '1 entrega para receber' : rec.length + ' entregas para receber', 'Confira o que chegou e confirme', rec.length]);
+  if (pode('gestao') && PENDENTES.length) ts.push(['gestao', '#i-arquivo', PENDENTES.length === 1 ? '1 contagem para aprovar' : PENDENTES.length + ' contagens para aprovar', 'Finalizadas parcialmente pela equipe', PENDENTES.length]);
+  const minhas = ABERTAS.filter(s => !s.requisicao && s.status === 'aberta' && ATUAL && ATUAL.sessao.id === s.id);
+  if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + (TIPOS[minhas[0].tipo] || ['', ''])[1], 0]);
+  $('tarefas').innerHTML = ts.length ? ts.map(x => `<li><button data-ir="${x[0]}"><svg class="ic"><use href="${x[1]}"/></svg><span><strong>${esc(x[2])}</strong><small>${esc(x[3])}</small></span>${x[4] ? `<b class="contador">${x[4]}</b>` : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('') : '<li><div class="linha-info"><span><strong>Tudo em dia</strong><small>Nenhuma tarefa esperando por você.</small></span></div></li>';
+  const badge = (aba, n) => { const b = document.querySelector(`#abas a[data-aba="${aba}"] .badge`); if (b) { b.hidden = !n; b.textContent = n; } };
+  badge('requisicoes', (pode('separar') ? sep.length : 0) + (pode('receber') ? rec.length : 0));
+  badge('gestao', pode('gestao') ? PENDENTES.length : 0);
+}
+$('tarefas').onclick = e => { const b = e.target.closest('button[data-ir]'); if (!b) return; if (b.dataset.ir === 'continuar') location.hash = '#leitura'; else location.hash = '#' + b.dataset.ir; };
 $('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; EXP_ALVO = b.dataset.exp; location.hash = '#exportar'; };
 $('andamento').onclick = e => {
   const b = e.target.closest('button[data-ses]'); if (!b) return;
@@ -111,6 +151,120 @@ $('andamento').onclick = e => {
   location.hash = '#leitura';
 };
 for (const b of document.querySelectorAll('[data-novo]')) b.onclick = () => { location.hash = '#novo-' + b.dataset.novo; };
+
+/* ---------- requisições ---------- */
+let REQS = LS.get('reqs', []), REQ_ID = LS.get('reqId', ''), RQ = [];
+function desenharReqs() {
+  const vis = REQS.filter(q => q.status !== 'cancelada');
+  $('req-bloco').hidden = !vis.length; $('req-vazio').hidden = !!vis.length;
+  const sub = q => q.status === 'pendente' ? 'pedida por ' + q.criadaPor : q.status === 'em_separacao' ? 'separando: ' + q.separadaPor : q.status === 'liberada' ? 'liberada por ' + q.separadaPor : 'recebida por ' + q.recebidaPor;
+  $('reqs').innerHTML = vis.map(q => `<li><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+}
+$('reqs').onclick = e => { const b = e.target.closest('button[data-req]'); if (!b) return; REQ_ID = b.dataset.req; LS.set('reqId', REQ_ID); location.hash = '#req'; };
+
+/* nova requisição */
+function prepReqNova() { RQ = LS.get('rqRascunho', []); $('rq-busca').value = ''; $('rq-res').innerHTML = ''; $('rq-msg').textContent = ''; desenharRQ(); setTimeout(() => $('rq-busca').focus(), 60); }
+function desenharRQ(dest) {
+  LS.set('rqRascunho', RQ);
+  const un = RQ.reduce((a, i) => a + i.q, 0);
+  $('rq-resumo').innerHTML = `<b>${RQ.length}</b> produtos · <b>${un}</b> unidades`;
+  $('rq-itens').innerHTML = RQ.length ? RQ.map((i, k) => `<li class="${i.c === dest ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(i.c))}<small>${esc(i.c)}</small></div><button class="l-qt qt-btn" data-k="${k}" aria-label="Quantidade de ${esc(nomeDe(i.c))}">${i.q}</button><div class="l-aj"><button data-k="${k}" data-q="-1" aria-label="Menos um">−</button><button data-k="${k}" data-q="1" aria-label="Mais um">+</button></div></li>`).join('') : '<li class="vazio">Busque ou bipe os produtos que a loja precisa.</li>';
+  $('rq-enviar').disabled = !RQ.length;
+}
+function addRQ(c) {
+  const i = RQ.find(x => x.c === c);
+  if (i) i.q++; else RQ.unshift({ c, q: 1 });
+  som(true); $('rq-busca').value = ''; $('rq-res').innerHTML = ''; desenharRQ(c);
+  abrirTecladoPara(nomeDe(c), (i || RQ[0]).q, n => { (i || RQ.find(x => x.c === c)).q = n; desenharRQ(c); }, 'Quantas unidades a loja precisa?');
+}
+$('rq-busca').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+  const v = e.target.value.trim(); const p = achar(v.replace(/\s+/g, ''));
+  if (p) addRQ(p.c); else { const b = $('rq-res').querySelector('button[data-c]'); if (b) addRQ(b.dataset.c); else { som(false); $('rq-msg').textContent = 'Nenhum produto com esse código.'; } }
+});
+$('rq-busca').oninput = () => {
+  $('rq-msg').textContent = '';
+  const t = $('rq-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length || /^\d{6,}$/.test(t[0])) { $('rq-res').innerHTML = ''; return; }
+  const r = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 20);
+  $('rq-res').innerHTML = r.map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('');
+};
+$('rq-res').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) addRQ(b.dataset.c); };
+$('rq-itens').onclick = e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const i = RQ[+b.dataset.k];
+  if (b.classList.contains('qt-btn')) { abrirTecladoPara(nomeDe(i.c), i.q, n => { i.q = n; desenharRQ(i.c); }, 'Quantas unidades a loja precisa?'); return; }
+  i.q += +b.dataset.q; if (i.q <= 0) RQ.splice(+b.dataset.k, 1); desenharRQ();
+};
+$('rq-enviar').onclick = async () => {
+  if (!RQ.length) return; $('rq-enviar').disabled = true; $('rq-msg').textContent = 'Enviando…';
+  try {
+    const j = await api('reqCriar', { itens: RQ, obs: $('rq-obs').value });
+    RQ = []; LS.del('rqRascunho'); $('rq-obs').value = '';
+    REQS.unshift(j.requisicao); LS.set('reqs', REQS);
+    toast('Requisição ' + j.requisicao.numero + ' enviada ao estoque.'); location.hash = '#requisicoes';
+  } catch (e) { $('rq-msg').textContent = e.message; $('rq-enviar').disabled = false; }
+};
+
+/* detalhe da requisição */
+async function prepReq() {
+  let q = REQS.find(x => x.id === REQ_ID);
+  if (q) desenharReq(q);
+  try { const j = await api('reqListar'); REQS = j.requisicoes; LS.set('reqs', REQS); q = REQS.find(x => x.id === REQ_ID); if (q) desenharReq(q); else { toast('Requisição não encontrada.'); location.hash = '#inicio'; } } catch (e) { if (!q) $('rd-msg').textContent = e.message; }
+}
+function desenharReq(q) {
+  $('rd-tit').textContent = 'Requisição ' + q.numero; $('rd-sub').textContent = 'Pedida por ' + q.criadaPor + ' · ' + new Date(q.criadaEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const ordem = ['pendente', 'em_separacao', 'liberada', 'recebida'], pos = ordem.indexOf(q.status);
+  for (const li of $('rd-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
+  const env = q.status === 'liberada' || q.status === 'recebida';
+  const falta = {}; for (const f of q.faltas || []) falta[f.c] = f;
+  $('rd-cab').textContent = env ? 'Pedido e enviado' : 'Itens pedidos';
+  const un = q.itens.reduce((a, i) => a + i.q, 0);
+  $('rd-resumo').innerHTML = `<b>${q.itens.length}</b> produtos · <b>${un}</b> unidades`;
+  $('rd-itens').innerHTML = q.itens.map(i => { const f = falta[i.c]; const envd = f ? f.enviado : i.q; return `<li><div class="l-nome">${esc(nomeDe(i.c))}<small>${esc(i.c)}${env ? ' · pedido ' + i.q : ''}</small></div><div class="l-qt ${env && f ? 'neg' : ''}">${env ? envd : i.q}</div><div></div></li>`; }).join('');
+  const fl = q.faltas || [];
+  $('rd-faltas').hidden = !(env && fl.length);
+  $('rd-faltas').innerHTML = fl.length ? '<strong>Faltou no estoque</strong><span>' + fl.map(f => esc(nomeDe(f.c)) + ': pedido ' + f.pedido + ', enviado ' + f.enviado).join('<br>') + '</span>' : '';
+  $('rd-obs').textContent = q.obs ? 'Observação: ' + q.obs : '';
+  const info = { pendente: 'Aguardando o estoque começar a separar.', em_separacao: q.separadaPor + ' está separando.', liberada: 'Liberada por ' + q.separadaPor + '. Confira o que chegou na loja e confirme o recebimento.', recebida: 'Recebida por ' + q.recebidaPor + '. Transferência totalmente finalizada.' };
+  $('rd-info').textContent = info[q.status] || '';
+  const b = $('rd-acao'); b.hidden = true; $('rd-dev').hidden = true; $('rd-devolver').hidden = true; $('rd-msg').textContent = '';
+  if (q.status === 'pendente' && pode('separar')) { b.hidden = false; b.textContent = 'Começar separação'; b.dataset.a = 'iniciar'; }
+  if (q.status === 'em_separacao' && pode('separar')) { b.hidden = false; b.textContent = 'Continuar separação'; b.dataset.a = 'iniciar'; }
+  if (q.status === 'liberada' && pode('receber')) { b.hidden = false; b.textContent = 'Confirmar recebimento'; b.dataset.a = 'receber'; $('rd-dev').hidden = false; }
+  $('rd-cancel').hidden = !((q.status === 'pendente' && q.criadaPor === AUTH.nome) || (pode('gestao') && q.status !== 'recebida' && q.status !== 'cancelada'));
+}
+$('rd-acao').onclick = async () => {
+  const a = $('rd-acao').dataset.a; $('rd-acao').disabled = true;
+  try {
+    if (a === 'iniciar') {
+      const j = await api('reqIniciar', { req: REQ_ID });
+      ATUAL = { sessao: j.sessao, modo: LS.get('modo', 'pistola'), req: j.requisicao }; LS.set('atual', ATUAL);
+      if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
+      location.hash = '#leitura';
+    } else if (a === 'receber') {
+      if (!confirmarDuplo($('rd-acao'), 'Toque de novo para confirmar')) { $('rd-acao').disabled = false; return; }
+      const j = await api('reqReceber', { req: REQ_ID }); atualizarReq(j.requisicao); toast('Recebimento confirmado. Transferência totalmente finalizada.');
+    }
+  } catch (e) { $('rd-msg').textContent = e.message; }
+  $('rd-acao').disabled = false;
+};
+$('rd-dev').onclick = async () => {
+  if ($('rd-devolver').hidden) { $('rd-devolver').hidden = false; $('rd-motivo').focus(); $('rd-dev').textContent = 'Enviar devolução'; return; }
+  const m = $('rd-motivo').value.trim(); if (!m) { $('rd-msg').textContent = 'Escreva o que precisa ser corrigido.'; return; }
+  try { const j = await api('reqDevolver', { req: REQ_ID, motivo: m }); $('rd-motivo').value = ''; $('rd-dev').textContent = 'Devolver para correção'; atualizarReq(j.requisicao); toast('Devolvida ao estoque para correção.'); } catch (e) { $('rd-msg').textContent = e.message; }
+};
+$('rd-cancel').onclick = async () => {
+  if (!confirmarDuplo($('rd-cancel'), 'Toque de novo para cancelar')) return;
+  try { await api('reqCancelar', { req: REQ_ID }); REQS = REQS.filter(x => x.id !== REQ_ID); LS.set('reqs', REQS); toast('Requisição cancelada.'); location.hash = '#requisicoes'; } catch (e) { $('rd-msg').textContent = e.message; }
+};
+function atualizarReq(q) { const k = REQS.findIndex(x => x.id === q.id); if (k >= 0) REQS[k] = q; else REQS.unshift(q); LS.set('reqs', REQS); desenharReq(q); }
+
+/* trocar PIN */
+$('pn-ok').onclick = async () => {
+  const a = $('pn-atual').value, n = $('pn-novo').value, c = $('pn-conf').value;
+  if (!/^\d{4,6}$/.test(n)) { $('pn-msg').textContent = 'O novo PIN precisa ter de 4 a 6 números.'; return; }
+  if (n !== c) { $('pn-msg').textContent = 'A repetição não confere com o novo PIN.'; return; }
+  try { await api('trocarPin', { atual: a, novo: n }); toast('PIN alterado.'); location.hash = '#conta'; } catch (e) { $('pn-msg').textContent = e.message; }
+};
 async function atualizarInicio() {
   try {
     const j = await api('inicio', { versaoCat: CAT.length ? LS.get('versaoCat', '') : '' });
@@ -118,6 +272,7 @@ async function atualizarInicio() {
     LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; LS.set('auth', AUTH);
     ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
     PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES);
+    REQS = j.requisicoes || []; LS.set('reqs', REQS);
     if (!$('v-inicio').hidden) desenharInicio();
   } catch (e) { if (AUTH) toast('Sem conexão. As leituras ficam guardadas no aparelho.'); }
 }
@@ -167,9 +322,13 @@ const fila = () => LS.get('fila', []);
 
 function entrarLeitura() {
   const s = ATUAL.sessao;
-  $('r-tit').textContent = titS(s);
-  $('r-sub').textContent = dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
+  const rq = ATUAL.req;
+  $('r-tit').textContent = rq ? 'Requisição ' + rq.numero : titS(s);
+  $('r-sub').textContent = rq ? 'Separação · pedida por ' + rq.criadaPor : dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
+  $('r-final').textContent = rq ? 'Liberar para a loja' : 'Terminei · Finalizar';
+  const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#requisicoes' : '#estoque'; vl.lastChild.textContent = 'Voltar';
   ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
+  if (rq) { api('reqIniciar', { req: rq.id }).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
   api('abrir', { tipo: s.tipo, data: s.data }).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
@@ -203,7 +362,8 @@ function aplicarTrava() {
     const total = s.status === 'aprovada', adm = AUTH.papel === 'admin';
     $('trava-tit').textContent = ST[s.status][0];
     $('trava-txt').textContent = (total ? 'Aprovada por ' + (s.aprovadaPor || 'administrador') + '. Só o administrador pode reabrir.' : 'Finalizada por ' + (s.finalizadaPor || 'alguém da equipe') + (d && !isNaN(d) ? ' em ' + d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + '. Aguardando a aprovação do administrador. Para corrigir, reabra.') + (bloq ? ' Há ' + bloq + ' leitura(s) deste aparelho guardadas, enviadas ao reabrir.' : '');
-    $('reabrir').hidden = total && !adm;
+    $('reabrir').hidden = (total && !adm) || !!s.requisicao;
+    if (s.requisicao) { $('trava-tit').textContent = total ? 'Recebida na loja' : 'Liberada para a loja'; $('trava-txt').textContent = total ? 'Transferência totalmente finalizada.' : 'Aguardando a loja confirmar o recebimento. Se a loja devolver para correção, a separação reabre aqui.'; }
     $('ultimo').className = 'ultimo'; $('ultimo').innerHTML = '<div class="u-nome">Contagem bloqueada</div><div class="u-det">Abaixo, o que você leu</div><div class="u-qt"></div>';
   } else trocarModo(ATUAL.modo || 'pistola');
 }
@@ -263,7 +423,17 @@ function ler(valor, origem) {
   mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
   return true;
 }
+function painelPedido() {
+  const rq = ATUAL && ATUAL.req; $('pedido').hidden = !rq; if (!rq) return;
+  const m = meus(); let ok = 0;
+  const linhas = rq.itens.map(i => { const l = m[i.c] || 0; const st = l >= i.q ? (l > i.q ? 'mais' : 'ok') : l ? 'parcial' : ''; if (l >= i.q) ok++; return `<li class="pd-${st || 'zero'}"><div class="l-nome">${esc(nomeDe(i.c))}<small>${esc(i.c)}${st === 'mais' ? ' · acima do pedido' : ''}</small></div><div class="l-qt">${l}<small>/${i.q}</small></div><div class="pd-ic">${st === 'ok' ? '✓' : ''}</div></li>`; });
+  const extra = Object.keys(m).filter(c => m[c] > 0 && !rq.itens.some(i => i.c === c));
+  for (const c of extra) linhas.push(`<li class="pd-extra"><div class="l-nome">${esc(nomeDe(c))}<small>${esc(c)} · não foi pedido</small></div><div class="l-qt">${m[c]}</div><div class="pd-ic">!</div></li>`);
+  $('pedido-lista').innerHTML = linhas.join('');
+  $('pedido-prog').innerHTML = `<b>${ok}</b> de <b>${rq.itens.length}</b> completos`;
+}
 function lista(destaque) {
+  painelPedido();
   const m = meus(); const vistos = new Set();
   const ks = ordem().filter(k => m[k] > 0 && !vistos.has(k) && vistos.add(k));
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
@@ -282,23 +452,29 @@ $('lista').onclick = e => {
 };
 /* quantidade de uma leitura: toque no número do último lido */
 let ULT = null, TF = '';
-function abrirTeclado() {
-  if (!ULT || travada()) return;
-  TF = ''; $('tf-nome').textContent = ULT.n; $('tf-visor').textContent = ULT.q;
+let TF_CB = null;
+function abrirTecladoPara(nome, q, cb, rotulo) {
+  TF = ''; TF_CB = cb; $('tf-nome').textContent = nome; $('tf-visor').textContent = q;
+  $('tf-rot').textContent = rotulo || 'Quantas unidades nesta leitura?';
   $('tf').hidden = false; if (document.activeElement) document.activeElement.blur();
 }
-function fecharTeclado() { $('tf').hidden = true; setTimeout(focarPistola, 30); }
+function abrirTeclado() {
+  if (!ULT || travada()) return;
+  abrirTecladoPara(ULT.n, ULT.q, n => {
+    const d = n - ULT.q;
+    if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
+    mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
+  });
+}
+function fecharTeclado() { $('tf').hidden = true; focarPistola(); setTimeout(focarPistola, 30); }
 function tecla(k) {
   if (k === 'C') TF = ''; else if (k === 'B') TF = TF.slice(0, -1); else if (TF.length < 4) TF = (TF === '0' ? '' : TF) + k;
   $('tf-visor').textContent = TF || '0';
 }
 function confirmarQtd() {
-  const n = parseInt(TF || String(ULT.q), 10);
+  const n = parseInt(TF || $('tf-visor').textContent, 10);
   if (!(n >= 1)) { toast('Informe pelo menos 1. Para retirar, use o − na lista.'); return; }
-  const d = n - ULT.q;
-  if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
-  mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
-  fecharTeclado();
+  const cb = TF_CB; fecharTeclado(); if (cb) cb(n);
 }
 $('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
 $('tf-teclas').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) tecla(b.dataset.k); };
@@ -319,7 +495,8 @@ async function prepFinalizar() {
   pararCamera();
   const s = ATUAL.sessao;
   $('f-sub').textContent = nomeS(s) + ' · ' + dataBR(s.data);
-  $('f-tit').textContent = titS(s);
+  $('f-tit').textContent = ATUAL.req ? 'Requisição ' + ATUAL.req.numero : titS(s);
+  $('f-ok').textContent = ATUAL.req ? 'Confirmar e liberar para a loja' : 'Confirmar e finalizar';
   const nr = LS.get('nr_' + s.id, {}), nk = Object.keys(nr);
   $('f-nr').hidden = !nk.length; $('f-nr-ok').checked = false;
   $('f-nr-lista').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', '); $('f-det').textContent = 'Data ' + dataBR(s.data) + ' · carregando resumo…'; $('f-un').textContent = '';
@@ -350,6 +527,13 @@ $('f-ok').onclick = async () => {
   try {
     const nr = LS.get('nr_' + s.id, {});
     if (Object.keys(nr).length) { try { await api('naoCadastrados', { sessao: s.id, codigos: nr }); LS.del('nr_' + s.id); } catch (e) {} }
+    if (ATUAL.req) {
+      const q = await api('reqLiberar', { req: ATUAL.req.id });
+      const k = REQS.findIndex(x => x.id === q.requisicao.id); if (k >= 0) REQS[k] = q.requisicao; LS.set('reqs', REQS);
+      ATUAL = null; LS.del('atual');
+      toast('Requisição ' + q.requisicao.numero + ' liberada para a loja.' + (q.requisicao.faltas.length ? ' Faltaram ' + q.requisicao.faltas.length + ' produtos.' : ''));
+      location.hash = '#inicio'; atualizarInicio(); return;
+    }
     const j = await api('finalizar', { sessao: s.id });
     const ab = ABERTAS.find(x => x.id === s.id); if (ab) Object.assign(ab, j.sessao); LS.set('abertas', ABERTAS);
     ATUAL = null; LS.del('atual');
@@ -430,10 +614,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) parar
 /* ---------- envio em segundo plano ---------- */
 let timer = null, enviando = false;
 function agendarEnvio(ms) { clearTimeout(timer); timer = setTimeout(enviar, ms == null ? 1500 : ms); statusSync(); }
+let SYNC_ERRO = false;
 function statusSync(erro) {
-  const n = fila().length;
-  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (erro ? ' off' : n ? ' pend' : ''); el.textContent = erro ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Tudo enviado'; }
+  if (erro !== undefined) SYNC_ERRO = !!erro;
+  const f = fila(), n = f.length;
+  for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Tudo enviado'; }
+  $('sync-2').hidden = !n;
+  const velha = n ? Math.min(...f.map(l => Date.parse(l.t) || Date.now())) : 0;
+  const min = velha ? Math.floor((Date.now() - velha) / 60000) : 0;
+  $('conta-sync-txt').textContent = n ? n + ' leitura(s) aguardando envio' + (min ? ' há ' + min + ' min' : '') : 'Todas as leituras chegaram ao servidor';
+  const txt = n && min >= 10 ? 'Há ' + n + ' leitura(s) não enviada(s) há ' + min + ' minutos. Verifique a internet e não feche nem limpe o navegador até o envio.' : '';
+  for (const a of [$('alerta-1'), $('alerta-2')]) { a.hidden = !txt; a.textContent = txt; }
+  const b = document.querySelector('#abas a[data-aba="conta"] .badge'); if (b) { b.hidden = !n; b.textContent = n ? '!' : ''; }
 }
+setInterval(() => statusSync(), 60000);
 async function enviar() {
   if (enviando || !AUTH) return; const f = fila(); if (!f.length) { statusSync(); return; }
   enviando = true; let erro = false;
