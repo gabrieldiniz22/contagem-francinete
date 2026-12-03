@@ -78,8 +78,8 @@ textarea{min-height:120px;margin-top:12px;font:14px/1.5 ui-monospace,"SF Mono",M
 .botoes .btn{flex:1 1 140px}
 .arquivo{position:relative;overflow:hidden;width:100%}.arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .aviso-txt{font-size:13px;margin:8px 16px 0;min-height:1em;color:var(--texto-2)}.aviso-txt.erro{color:var(--vermelho)}
-.rodape{position:sticky;bottom:0;z-index:10;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--barra);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep)}
-.rodape .btn{max-width:688px;margin:0 auto;display:flex}
+.rodape{position:sticky;bottom:0;z-index:10;padding:8px 12px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+.rodape .btn{pointer-events:auto;max-width:560px;margin:0 auto;display:flex;border-radius:28px;min-height:54px;box-shadow:0 10px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.25)}
 
 /* entrada */
 .login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:var(--fundo)}
@@ -240,3 +240,28 @@ textarea{min-height:120px;margin-top:12px;font:14px/1.5 ui-monospace,"SF Mono",M
 .tf-teclas button:active{background:var(--celula-2)}
 .tf-teclas .tf-sec{font-size:15px;color:var(--texto-2)}
 .folha .botoes .btn{flex:1}
+
+/* status */
+.st{flex:none!important;display:inline-flex!important;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st-aberta{color:#0063D1;background:rgba(0,122,255,.12)}
+.st-parcial{color:#B25000;background:rgba(255,149,0,.15)}
+.st-total{color:var(--verde);background:rgba(52,199,89,.14)}
+.st-cancelada{color:var(--texto-2);background:var(--trilho)}
+@media (prefers-color-scheme:dark){.st-aberta{color:#409CFF}.st-parcial{color:#FFB340}}
+.lista-linhas span .st{flex-direction:row;align-self:flex-start;margin-top:5px;gap:6px}
+
+/* etapas da revisão */
+.etapas{list-style:none;margin:16px 0 0;padding:16px 12px;background:var(--celula);border-radius:var(--raio);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;counter-reset:e}
+.etapas li{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:12px;color:var(--texto-2);line-height:1.2}
+.etapas li span{width:26px;height:26px;border-radius:50%;background:var(--trilho);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--texto-2);position:relative;z-index:1}
+.etapas li span::before{counter-increment:e;content:counter(e)}
+.etapas li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--trilho)}
+.etapas li.feita span{background:var(--verde-claro);color:#fff}
+.etapas li.feita span::before{content:"✓"}
+.etapas li.feita+li::before,.etapas li.feita+li.feita::before{background:var(--verde-claro)}
+.etapas li.atual{color:var(--texto);font-weight:600}
+.etapas li.atual span{background:var(--acento);color:#fff;box-shadow:0 0 0 4px var(--acento-suave)}
+.cartao-res{margin-top:12px;padding:14px 16px;background:var(--celula);border-radius:var(--raio);font-size:15px}
+.cartao-res p{margin:0}
+.link-cancelar{display:block;margin:14px auto 0;background:none;border:0;color:var(--vermelho);font-size:15px;padding:10px;cursor:pointer}

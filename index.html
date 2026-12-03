@@ -60,14 +60,14 @@
       <ul class="lista-linhas" id="andamento"></ul>
     </div>
     <div id="pend-bloco" hidden>
-      <h2 class="sec">Aguardando importação no Cloudfy</h2>
+      <h2 class="sec">Aguardando sua aprovação</h2>
       <ul class="lista-linhas" id="pendentes"></ul>
     </div>
     <div id="gestao" hidden>
       <h2 class="sec">Gestão</h2>
       <ul class="lista-linhas">
         <li><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-        <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span><strong>Gerar txt</strong><small>Arquivo de importação e fechamento</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+        <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         <li><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
       </ul>
     </div>
@@ -113,7 +113,7 @@
   <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><span class="sync" id="sync-2"></span></header>
   <main class="conteudo leitura">
     <div class="trava" id="trava" hidden>
-      <strong>Finalizada</strong>
+      <strong id="trava-tit">Finalizado parcialmente</strong>
       <span id="trava-txt"></span>
       <button class="btn pri cheio" id="reabrir">Reabrir para alterar</button>
     </div>
@@ -153,6 +153,7 @@
     <div class="lidos-cab"><h2 class="sec">Lidos por você</h2><span id="resumo"></span></div>
     <ul class="lidos" id="lista"></ul>
     <button class="btn cheio finalizar" id="r-final">Terminei · Finalizar</button>
+    <button class="link-cancelar" id="r-cancel" hidden>Cancelar esta contagem</button>
   </main>
   <footer class="rodape" id="rodape-cam" hidden><button class="btn pri cheio grande" id="ler">Ler código</button></footer>
 </section>
@@ -171,7 +172,7 @@
     <h2 class="sec">Confira o que foi lido</h2>
     <p class="ajuda" id="f-pessoas"></p>
     <ul class="lidos" id="f-lista"></ul>
-    <p class="ajuda">Depois de finalizar, a contagem fica bloqueada e o administrador recebe para importar no Cloudfy. Para alterar qualquer coisa, alguém precisa reabrir.</p>
+    <p class="ajuda">A contagem fica como Finalizado parcialmente e bloqueada, aguardando a aprovação do administrador. Até a aprovação, qualquer pessoa da equipe pode reabrir para corrigir.</p>
   </main>
   <footer class="rodape"><button class="btn pri cheio grande" id="f-ok">Confirmar e finalizar</button></footer>
 </section>
@@ -196,24 +197,37 @@
 
 <!-- exportar -->
 <section id="v-exportar" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong>Gerar txt</strong><span>Importação no Cloudfy</span></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong>Revisão</strong><span>Aprovar e gerar o arquivo</span></div></header>
   <main class="conteudo estreito">
     <label class="rot" for="e-ses">Contagem</label>
     <select id="e-ses"></select>
-    <p class="ajuda" id="e-info"></p>
-    <div class="nr" id="e-nc" hidden></div>
-    <div id="e-zeros" hidden>
-      <label class="chave"><input type="checkbox" id="e-zero"> Incluir com zero os produtos não lidos de um grupo</label>
-      <label class="rot" for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
-    </div>
-    <button class="btn pri" id="e-gerar">Gerar arquivo</button>
-    <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
-    <div class="botoes"><button class="btn" id="e-baixar" disabled>Baixar .txt</button><button class="btn" id="e-copiar" disabled>Copiar</button></div>
-    <p class="ajuda" id="e-aviso"></p>
-    <h2 class="sec">Situação</h2>
+    <ol class="etapas" id="e-etapas" aria-label="Situação">
+      <li data-st="aberta"><span></span>Em aberto</li>
+      <li data-st="finalizada"><span></span>Finalizado parcialmente</li>
+      <li data-st="aprovada"><span></span>Totalmente finalizada</li>
+    </ol>
     <p class="ajuda" id="e-status"></p>
-    <div class="botoes"><button class="btn pri" id="e-imp">Marcar como importada</button><button class="btn" id="e-final">Finalizar agora</button><button class="btn perigo" id="e-cancel">Cancelar contagem</button></div>
+    <div class="cartao-res"><p id="e-info"></p></div>
+    <div class="nr" id="e-nc" hidden></div>
+    <div class="botoes">
+      <button class="btn pri" id="e-imp">Aprovar</button>
+      <button class="btn" id="e-final">Finalizar agora</button>
+      <button class="btn" id="e-reabrir">Reabrir</button>
+      <button class="btn perigo" id="e-cancel">Cancelar contagem</button>
+    </div>
     <p class="aviso-txt" id="e-msg" role="status"></p>
+
+    <div id="e-arquivo" hidden>
+      <h2 class="sec">Arquivo para o Cloudfy</h2>
+      <div id="e-zeros" hidden>
+        <label class="chave"><input type="checkbox" id="e-zero"> Incluir com zero os produtos não lidos de um grupo</label>
+        <label class="rot" for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
+      </div>
+      <button class="btn pri cheio" id="e-gerar" style="margin-top:12px">Gerar arquivo</button>
+      <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
+      <div class="botoes"><button class="btn" id="e-baixar" disabled>Baixar .txt</button><button class="btn" id="e-copiar" disabled>Copiar</button></div>
+      <p class="ajuda" id="e-aviso"></p>
+    </div>
   </main>
 </section>
 

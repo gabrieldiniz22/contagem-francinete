@@ -11,6 +11,8 @@ const LS = {
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const TIPOS = { transferencia: ['Transferência', 'Estoque para Loja'], transf_retorno: ['Transferência', 'Loja para Estoque'], inv_loja: ['Contagem', 'Loja'], inv_estoque: ['Contagem', 'Estoque Padrão'] };
 const nomeTipo = t => (TIPOS[t] || [t, ''])[0] + ' · ' + (TIPOS[t] || ['', ''])[1];
+const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'] };
+const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const ehTransf = s => String(s.tipo || '').indexOf('transf') === 0;
 const titS = s => (TIPOS[s.tipo] || [s.tipo])[0] + (ehTransf(s) ? ' ' + (s.lote || 1) : '');
 const nomeS = s => titS(s) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
@@ -95,10 +97,10 @@ function desenharInicio() {
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
   const ab = ABERTAS.filter(s => AUTH.papel !== 'admin' || s.status !== 'finalizada').sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('andamento-bloco').hidden = !ab.length;
-  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'finalizada por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}</small></span>${s.status === 'finalizada' ? '<span class="etq">finalizada</span>' : ATUAL && ATUAL.sessao.id === s.id ? '<span class="etq">em uso aqui</span>' : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('andamento').innerHTML = ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = AUTH.papel !== 'admin' || !pd.length;
-  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small></span><span class="etq">gerar txt</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   statusSync();
 }
 $('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; EXP_ALVO = b.dataset.exp; location.hash = '#exportar'; };
@@ -148,7 +150,7 @@ $('n-ir').onclick = async () => {
     ATUAL = { sessao: j.sessao, modo }; LS.set('atual', ATUAL);
     if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
     if (!ABERTAS.find(s => s.id === j.sessao.id)) { ABERTAS.push(j.sessao); LS.set('abertas', ABERTAS); }
-    if (j.sessao.status === 'finalizada') toast('Já existe uma contagem finalizada nesta data. Reabra para alterar.');
+    if (j.sessao.status === 'finalizada' || j.sessao.status === 'aprovada') toast('Esta contagem já está ' + ST[j.sessao.status][0].toLowerCase() + '. Reabra para alterar.');
     else if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na ' + titS(j.sessao) + ', aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
     else if (ehTransf(j.sessao) && (j.sessao.lote || 1) > 1) toast(titS(j.sessao) + ' de ' + dataBR(j.sessao.data) + ' aberta.');
     location.hash = '#leitura';
@@ -167,16 +169,29 @@ function entrarLeitura() {
   const s = ATUAL.sessao;
   $('r-tit').textContent = titS(s);
   $('r-sub').textContent = dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
-  ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava();
+  ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
   api('abrir', { tipo: s.tipo, data: s.data }).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
     ATUAL.sessao = j.sessao; LS.set('atual', ATUAL);
     const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) { LS.set('meus_' + s.id, j.minhas); lista(); }
-    if (mudou) aplicarTrava();
+    if (mudou) aplicarTrava(); atualizarCancelar();
   }).catch(() => {});
 }
-const travada = () => !!(ATUAL && ATUAL.sessao.status === 'finalizada');
+function atualizarCancelar() {
+  const s = ATUAL && ATUAL.sessao; if (!s) return;
+  const vazio = !Object.keys(meus()).length && !fila().some(l => l.s === s.id);
+  $('r-cancel').hidden = !(s.status === 'aberta' && vazio && (s.abertaPor === AUTH.nome || AUTH.papel === 'admin'));
+}
+$('r-cancel').onclick = async () => {
+  if (!confirmarDuplo($('r-cancel'), 'Toque de novo para cancelar')) return;
+  try {
+    await api('cancelar', { sessao: SID() });
+    ABERTAS = ABERTAS.filter(x => x.id !== SID()); LS.set('abertas', ABERTAS);
+    ATUAL = null; LS.del('atual'); toast('Contagem cancelada.'); location.hash = '#inicio';
+  } catch (e) { toast(e.message); }
+};
+const travada = () => !!(ATUAL && (ATUAL.sessao.status === 'finalizada' || ATUAL.sessao.status === 'aprovada'));
 function aplicarTrava() {
   const t = travada();
   $('v-leitura').classList.toggle('travada', t);
@@ -185,7 +200,10 @@ function aplicarTrava() {
     pararCamera(); $('rodape-cam').hidden = true;
     const s = ATUAL.sessao, d = s.finalizadaEm ? new Date(s.finalizadaEm) : null;
     const bloq = fila().filter(l => l.s === s.id).length;
-    $('trava-txt').textContent = 'Finalizada por ' + (s.finalizadaPor || 'alguém da equipe') + (d && !isNaN(d) ? ' em ' + d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + '. Nenhuma leitura ou ajuste é aceito até alguém reabrir.' + (bloq ? ' Há ' + bloq + ' leitura(s) deste aparelho guardadas, que serão enviadas ao reabrir.' : '');
+    const total = s.status === 'aprovada', adm = AUTH.papel === 'admin';
+    $('trava-tit').textContent = ST[s.status][0];
+    $('trava-txt').textContent = (total ? 'Aprovada por ' + (s.aprovadaPor || 'administrador') + '. Só o administrador pode reabrir.' : 'Finalizada por ' + (s.finalizadaPor || 'alguém da equipe') + (d && !isNaN(d) ? ' em ' + d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + '. Aguardando a aprovação do administrador. Para corrigir, reabra.') + (bloq ? ' Há ' + bloq + ' leitura(s) deste aparelho guardadas, enviadas ao reabrir.' : '');
+    $('reabrir').hidden = total && !adm;
     $('ultimo').className = 'ultimo'; $('ultimo').innerHTML = '<div class="u-nome">Contagem bloqueada</div><div class="u-det">Abaixo, o que você leu</div><div class="u-qt"></div>';
   } else trocarModo(ATUAL.modo || 'pistola');
 }
@@ -229,7 +247,7 @@ function registrar(c, q, lido) {
   const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
   const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
   if (q > 0) { const o = ordem().filter(x => x !== c); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
-  lista(c); agendarEnvio();
+  lista(c); agendarEnvio(); atualizarCancelar();
 }
 function ler(valor, origem) {
   const v = String(valor).replace(/\s+/g, ''); if (!v || !ATUAL) return false;
@@ -335,7 +353,7 @@ $('f-ok').onclick = async () => {
     const j = await api('finalizar', { sessao: s.id });
     const ab = ABERTAS.find(x => x.id === s.id); if (ab) Object.assign(ab, j.sessao); LS.set('abertas', ABERTAS);
     ATUAL = null; LS.del('atual');
-    toast(nomeS(s) + ' de ' + dataBR(s.data) + ' finalizada.');
+    toast(titS(s) + ' de ' + dataBR(s.data) + ': finalizado parcialmente. Aguardando aprovação.');
     location.hash = '#inicio'; atualizarInicio();
   } catch (e) { $('f-pend').textContent = e.message; $('f-ok').disabled = false; }
 };
@@ -450,7 +468,7 @@ setInterval(() => { const b = LS.get('bloq', []); if (fila().some(l => !b.includ
 /* ---------- gestão: conferência ---------- */
 let SESSOES = [];
 async function carregarSessoes() { const j = await api('sessoes'); SESSOES = j.sessoes; }
-const STATUS = { aberta: 'em andamento', finalizada: 'aguardando importação', importada: 'importada' };
+const STATUS = { aberta: 'em aberto', finalizada: 'parcial', aprovada: 'total' };
 const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(nomeS(s))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${STATUS[s.status] || s.status}</option>`).join('');
 const grupos = () => [...new Set(CAT.map(p => p.gr))].sort((a, b) => a.localeCompare(b, 'pt'));
 async function prepConferencia() {
@@ -497,8 +515,12 @@ async function infoExport() {
   const id = $('e-ses').value; $('e-saida').value = ''; TXT = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
   const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma contagem ainda.'; return; }
   const tr = s.tipo.indexOf('transf') === 0;
-  $('e-status').textContent = s.status === 'aberta' ? 'Em andamento. A equipe ainda pode somar leituras.' : s.status === 'finalizada' ? 'Finalizada por ' + s.finalizadaPor + '. Gere o txt, importe no Cloudfy e marque como importada.' : 'Importada no Cloudfy.';
-  $('e-imp').hidden = s.status !== 'finalizada'; $('e-final').hidden = s.status !== 'aberta'; $('e-cancel').hidden = s.status === 'importada';
+  const ordem = ['aberta', 'finalizada', 'aprovada'], pos = ordem.indexOf(s.status);
+  for (const li of $('e-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
+  $('e-status').textContent = s.status === 'aberta' ? 'A equipe ainda está lendo. Aberta por ' + s.abertaPor + '.' : s.status === 'finalizada' ? 'Finalizada por ' + s.finalizadaPor + '. Confira o resumo e aprove para gerar o arquivo.' : 'Aprovada por ' + (s.aprovadaPor || 'administrador') + '. Gere o arquivo e importe no Cloudfy.';
+  $('e-imp').hidden = s.status !== 'finalizada'; $('e-final').hidden = s.status !== 'aberta';
+  $('e-reabrir').hidden = s.status === 'aberta'; $('e-cancel').hidden = s.status === 'aprovada';
+  $('e-arquivo').hidden = s.status !== 'aprovada';
   $('e-zeros').hidden = tr;
   $('e-aviso').textContent = tr ? 'Importe no Cloudfy como transferência ' + (s.tipo === 'transferencia' ? 'do Estoque Padrão para a Loja.' : 'da Loja para o Estoque Padrão.') : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Use a opção de zeros só no grupo contado por inteiro.';
   $('e-info').textContent = 'Carregando…';
@@ -527,10 +549,11 @@ $('e-baixar').onclick = () => { const a = document.createElement('a'); a.href = 
 $('e-copiar').onclick = async () => { try { await navigator.clipboard.writeText(TXT); toast('Copiado.'); } catch (e) { $('e-saida').select(); toast('Texto selecionado para copiar.'); } };
 async function mudarStatus(acao, botao, texto) {
   const id = $('e-ses').value; if (!id || !confirmarDuplo(botao, texto)) return;
-  try { await api(acao, { sessao: id }); toast({ finalizar: 'Contagem finalizada.', cancelar: 'Contagem cancelada.', importada: 'Marcada como importada.' }[acao]); ABERTAS = ABERTAS.filter(s => s.id !== id); PENDENTES = PENDENTES.filter(s => s.id !== id); LS.set('abertas', ABERTAS); LS.set('pendentes', PENDENTES); EXP_ALVO = id; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
+  try { await api(acao, { sessao: id }); toast({ finalizar: 'Finalizado parcialmente.', cancelar: 'Contagem cancelada.', aprovar: 'Totalmente finalizada.', reabrir: 'Contagem reaberta.' }[acao]); ABERTAS = ABERTAS.filter(s => s.id !== id); PENDENTES = PENDENTES.filter(s => s.id !== id); LS.set('abertas', ABERTAS); LS.set('pendentes', PENDENTES); EXP_ALVO = id; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
 }
 $('e-final').onclick = () => mudarStatus('finalizar', $('e-final'), 'Toque de novo para finalizar');
-$('e-imp').onclick = () => mudarStatus('importada', $('e-imp'), 'Toque de novo para confirmar');
+$('e-imp').onclick = () => mudarStatus('aprovar', $('e-imp'), 'Toque de novo para aprovar');
+$('e-reabrir').onclick = () => mudarStatus('reabrir', $('e-reabrir'), 'Toque de novo para reabrir');
 $('e-cancel').onclick = () => mudarStatus('cancelar', $('e-cancel'), 'Toque de novo para cancelar');
 
 /* ---------- gestão: produtos ---------- */
