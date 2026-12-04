@@ -47,13 +47,25 @@
   <div class="login-cartao">
     <img src="icones/icone-192.png" alt="" class="login-icone" width="72" height="72">
     <h1>Ethos Controle</h1>
-    <p class="login-sub">Casa Francinete Diniz</p>
+    <p class="login-sub" id="l-sub">Grupo Cevar</p>
     <label for="l-nome">Quem está usando</label>
     <select id="l-nome"><option value="">Carregando…</option></select>
     <label for="l-pin">PIN</label>
     <input id="l-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6">
     <button class="btn pri cheio" id="l-entrar">Entrar</button>
     <p class="aviso-txt erro" id="l-msg" role="alert"></p>
+  </div>
+</section>
+
+<!-- escolha da unidade, para quem trabalha em mais de uma -->
+<section id="v-unidade" class="login" hidden>
+  <div class="login-cartao un-cartao">
+    <img src="icones/icone-192.png" alt="" class="login-icone" width="72" height="72">
+    <h1 id="un-ola">Olá.</h1>
+    <p class="login-sub">Em qual unidade você vai trabalhar?</p>
+    <ul class="lista-linhas un-lista" id="un-lista"></ul>
+    <p class="aviso-txt" id="un-msg" role="status"></p>
+    <button class="btn neutro cheio" id="un-sair" style="margin-top:14px">Entrar com outro nome</button>
   </div>
 </section>
 
@@ -73,6 +85,10 @@
     <div class="painel-aba" data-aba="inicio">
       <h2 class="sec">Para você agora</h2>
       <ul class="lista-linhas" id="tarefas"></ul>
+      <div id="rcz-bloco" class="so-cozinha" hidden>
+        <h2 class="sec" id="rcz-bloco-tit">Requisições</h2>
+        <ul class="lista-linhas" id="rcz-lista"></ul>
+      </div>
       <div id="req-bloco" hidden>
         <h2 class="sec">Requisições em andamento</h2>
         <ul class="lista-linhas" id="reqs"></ul>
@@ -92,6 +108,8 @@
       <div id="gestao">
         <h2 class="sec">Ferramentas</h2>
         <ul class="lista-linhas">
+          <li class="so-cozinha"><a href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz">Separação, txt do Cloudfy e histórico</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-cozinha" id="li-insumos"><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -123,6 +141,8 @@
       </div>
       <h2 class="sec">Sincronização</h2>
       <ul class="lista-linhas"><li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Envio das leituras</strong><small id="conta-sync-txt"></small></span><span class="sync" id="sync-1"></span></div></li></ul>
+      <div id="conta-uni-b" hidden><h2 class="sec">Unidade</h2>
+      <ul class="lista-linhas"><li><button id="conta-trocar"><svg class="ic"><use href="#i-casa"/></svg><span class="txt"><strong id="conta-uni"></strong><small>Trocar de unidade</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li></ul></div>
       <h2 class="sec">Segurança</h2>
       <ul class="lista-linhas">
         <li><a href="#pin"><svg class="ic"><use href="#i-chave"/></svg><span class="txt"><strong>Trocar meu PIN</strong></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -148,18 +168,14 @@
     <input type="date" id="n-data" required>
     <p class="ajuda">Informe a data a que este lançamento se refere.</p>
 
-    <fieldset id="n-dir-bloco"><legend class="rot">Origem e destino</legend>
-      <div class="opcoes">
-        <label class="opcao"><input type="radio" name="dir" value="transferencia"><svg><use href="#i-transf"/></svg><span><strong>Estoque Padrão → Loja</strong><small>Reposição da loja</small></span></label>
-        <label class="opcao"><input type="radio" name="dir" value="transf_retorno"><svg style="transform:scaleX(-1)"><use href="#i-transf"/></svg><span><strong>Loja → Estoque Padrão</strong><small>Retorno de produtos ao estoque</small></span></label>
-      </div>
+    <fieldset id="n-dir-bloco"><legend class="rot">De onde sai</legend>
+      <div class="opcoes sem-ic" id="n-de"></div>
+      <p class="rot">Para onde vai</p>
+      <div class="opcoes sem-ic" id="n-para"></div>
     </fieldset>
 
     <fieldset id="n-local-bloco"><legend class="rot">Local</legend>
-      <div class="opcoes dois">
-        <label class="opcao"><input type="radio" name="local" value="inv_loja"><span><strong>Loja</strong></span></label>
-        <label class="opcao"><input type="radio" name="local" value="inv_estoque"><span><strong>Estoque Padrão</strong></span></label>
-      </div>
+      <div class="opcoes sem-ic" id="n-local"></div>
     </fieldset>
 
     <fieldset><legend class="rot">Como vai ler os produtos</legend>
@@ -315,8 +331,7 @@
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Conferência</strong><span>Contado contra o saldo do Cloudfy</span></div></header>
   <main class="conteudo">
     <div class="grade2">
-      <div><label class="rot" for="c-loja">Contagem da Loja</label><select id="c-loja"></select></div>
-      <div><label class="rot" for="c-est">Contagem do Estoque</label><select id="c-est"></select></div>
+      <div id="c-contagens" class="grade2" style="grid-column:1/-1;margin:0"></div>
       <div style="grid-column:1/-1"><label class="rot" for="c-posicao">Saldo do sistema</label><select id="c-posicao"></select></div>
       <div><label class="rot" for="c-grupo">Grupo</label><select id="c-grupo"></select></div>
       <div><label class="rot" for="c-ver">Mostrar</label><select id="c-ver"><option value="div">Só divergências</option><option value="todos">Todos</option></select></div>
@@ -325,7 +340,7 @@
     <button class="btn pri" id="c-ir">Conferir</button>
     <p class="ajuda" id="c-pos"></p>
     <div class="kpis" id="c-kpis"></div>
-    <table class="tab stack"><thead><tr><th>Produto</th><th class="n">Loja</th><th class="n">Estoque</th><th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th></tr></thead><tbody id="c-tab"></tbody></table>
+    <table class="tab stack"><thead><tr id="c-cab"><th>Produto</th><th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th></tr></thead><tbody id="c-tab"></tbody></table>
   </main>
 </section>
 
@@ -441,7 +456,7 @@
       <p class="sobre" id="psv-arq" style="overflow-wrap:anywhere"></p>
       <p class="alerta" id="psv-aviso" hidden></p>
       <label class="rot" for="psv-local">De qual estoque é este relatório?</label>
-      <select id="psv-local"><option value="">Escolha o local</option><option>Loja</option><option>Estoque Padrão</option><option>Loja e Estoque Padrão (somados)</option></select>
+      <select id="psv-local"><option value="">Escolha o local</option></select>
       <div class="kpis" id="psv-kpis"></div>
       <h2 class="sec">Colunas reconhecidas</h2>
       <ul class="lista-linhas" id="psv-mapa"></ul>
@@ -541,12 +556,12 @@
 
 <!-- pessoas e acessos -->
 <section id="v-usuarios" class="tela" hidden>
-  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Pessoas e acessos</strong></div></header>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Pessoas e acessos</strong><span id="us-uni"></span></div></header>
   <main class="conteudo estreito">
     <button class="btn neutro cheio" id="us-novo" style="margin-top:12px"><svg><use href="#i-mais"/></svg>Adicionar pessoa</button>
-    <h2 class="sec">Com acesso</h2>
+    <h2 class="sec">Nesta unidade</h2>
     <ul class="lista-linhas" id="us-ativos"></ul>
-    <div id="us-inativos-bloco" hidden><h2 class="sec">Sem acesso</h2><ul class="lista-linhas" id="us-inativos"></ul></div>
+    <div id="us-inativos-bloco" hidden><h2 class="sec">Outras pessoas</h2><p class="ajuda" style="margin:-4px 16px 8px">Sem acesso a esta unidade ou desativadas. Toque para dar acesso.</p><ul class="lista-linhas" id="us-inativos"></ul></div>
     <p class="aviso-txt erro" id="us-msg" role="alert"></p>
   </main>
 </section>
@@ -556,13 +571,16 @@
   <main class="conteudo estreito">
     <label class="rot" for="uz-nome">Nome</label>
     <input id="uz-nome" autocomplete="off" maxlength="40" placeholder="Como vai aparecer no app">
-    <fieldset><legend class="rot">Perfil</legend>
+    <fieldset><legend class="rot" id="uz-uni">Perfil</legend>
       <div class="opcoes sem-ic" id="uz-papeis"></div>
     </fieldset>
+    <p class="ajuda" id="uz-outras"></p>
     <label class="chave" id="uz-ativo-c"><input type="checkbox" id="uz-ativo"> Acesso ativo <small>Desligado, a pessoa sai de todos os aparelhos e some da tela de entrada.</small></label>
+    <div id="uz-pin-b">
     <label class="rot" for="uz-pin" id="uz-pin-rot">PIN</label>
     <div class="campo-pin"><input id="uz-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 a 6 números"><button class="btn" id="uz-gerar" type="button">Gerar</button></div>
     <p class="ajuda" id="uz-pin-ajuda"></p>
+    </div>
     <p class="aviso-txt erro" id="uz-msg" role="alert"></p>
   </main>
   <footer class="rodape"><button class="btn pri cheio grande" id="uz-salvar">Salvar</button></footer>
@@ -578,6 +596,94 @@
   </div>
 </div>
 
+<!-- cozinha: nova requisição de insumos -->
+<section id="v-rcznova" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Nova requisição</strong><span id="rn-sub">Insumos para o estoque separar</span></div></header>
+  <main class="conteudo estreito rn">
+    <p class="rot" style="margin-top:0" id="rn-setor-rot">Para onde vai</p>
+    <div class="modos" id="rn-setor" role="tablist" aria-label="Para onde vai"></div>
+    <button class="btn neutro cheio" id="rn-repetir" hidden>Repetir a última requisição</button>
+    <input type="search" id="rn-busca" placeholder="Buscar insumo" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="rn-cats" id="rn-cats" role="tablist" aria-label="Categorias"></div>
+    <div id="rn-lista"></div>
+    <p class="aviso-txt erro" id="rn-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="rn-carrinho" disabled>Revisar e enviar</button></footer>
+</section>
+
+<!-- cozinha: requisição -->
+<section id="v-rcz" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rz-tit">Requisição</strong><span id="rz-sub"></span></div><div class="barra-dir"><button class="ger" id="rz-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <ol class="etapas quatro" id="rz-etapas" aria-label="Situação">
+      <li data-st="enviada"><span></span>Enviada</li>
+      <li data-st="em_separacao"><span></span>Em separação</li>
+      <li data-st="atendida"><span></span>Atendida</li>
+      <li data-st="lancada"><span></span>No Cloudfy</li>
+    </ol>
+    <p class="ajuda" id="rz-info"></p>
+    <div class="lidos-cab"><h2 class="sec" id="rz-cab">Itens</h2><button class="link-btn" id="rz-tudo" hidden>Liberar tudo como pedido</button></div>
+    <ul class="lista-linhas rz-itens" id="rz-itens"></ul>
+    <p class="ajuda" id="rz-obs"></p>
+    <p class="aviso-txt erro" id="rz-msg" role="alert"></p>
+  </main>
+  <footer class="rodape" id="rz-rodape" hidden><div class="botoes" style="margin:0"><button class="btn pri" id="rz-acao"></button><button class="btn" id="rz-acao2" hidden></button></div></footer>
+</section>
+
+<!-- cozinha: requisições (gestão e estoque) -->
+<section id="v-rczs" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Requisições</strong><span id="rs-sub"></span></div></header>
+  <main class="conteudo">
+    <div class="modos quatro" id="rs-filtro" role="tablist" aria-label="Situação"><button data-f="separar" role="tab">A separar</button><button data-f="lancar" role="tab">Para lançar</button><button data-f="lancada" role="tab">No Cloudfy</button><button data-f="" role="tab">Todas</button></div>
+    <div class="hist-filtros"><select id="rs-per" aria-label="Período"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select><input type="search" id="rs-busca" placeholder="Número, pessoa ou insumo" autocomplete="off" style="margin:0;min-height:44px;font-size:15px"></div>
+    <div class="kpis" id="rs-kpis"></div>
+    <div id="rs-lista"></div>
+    <p class="aviso-txt" id="rs-msg" role="status"></p>
+  </main>
+  <footer class="rodape" id="rs-rodape" hidden><button class="btn pri cheio grande" id="rs-lancar">Gerar txt</button></footer>
+</section>
+
+<!-- cozinha: insumos -->
+<section id="v-insumos" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Insumos</strong><span id="in-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <ul class="lista-linhas">
+      <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Enviar lista de insumos</strong><small>CSV ou Excel com código do Cloudfy, nome, categoria e unidade</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="in-arq"></label></li>
+      <li id="in-desf-li" hidden><button id="in-desfazer"><svg class="ic"><use href="#i-voltar"/></svg><span class="txt"><strong>Desfazer o último envio</strong><small>Volta a lista anterior</small></span></button></li>
+    </ul>
+    <p class="aviso-txt" id="in-msg" role="status"></p>
+    <input type="search" id="in-busca" placeholder="Buscar insumo ou código" autocomplete="off" style="margin-top:18px">
+    <div id="in-lista"></div>
+  </main>
+</section>
+
+<div class="folha" id="rcar" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="rcar-tit">
+    <p class="folha-tit" id="rcar-tit">Sua requisição</p>
+    <p class="folha-sub" id="rcar-sub"></p>
+    <ul class="lista-linhas" id="rcar-itens"></ul>
+    <label class="rot" for="rcar-obs">Observação</label>
+    <textarea id="rcar-obs" class="obs" placeholder="Opcional. Ex.: para o almoço de sábado"></textarea>
+    <button class="btn pri cheio grande" id="rcar-enviar" style="margin-top:12px">Enviar requisição</button>
+    <p class="aviso-txt erro" id="rcar-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="rcar-fechar" style="margin-top:8px">Continuar escolhendo</button>
+  </div>
+</div>
+
+<div class="folha" id="insf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insf-tit">
+    <p class="folha-tit" id="insf-tit">Insumo</p>
+    <p class="folha-sub" id="insf-sub"></p>
+    <label class="rot" for="insf-n" style="margin-top:0">Nome</label><input id="insf-n" autocomplete="off">
+    <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
+    <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
+    <p class="ajuda">Quantas unidades do Cloudfy há em uma unidade do pedido. Ex.: garrafa de vodka com 20 doses: 20. O txt multiplica.</p>
+    <label class="chk"><input type="checkbox" id="insf-ativo"> Pode ser pedido</label>
+    <button class="btn pri cheio" id="insf-ok" style="margin-top:12px">Salvar</button>
+    <p class="aviso-txt erro" id="insf-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="insf-fechar" style="margin-top:8px">Fechar</button>
+  </div>
+</div>
 <div class="folha" id="mv" hidden>
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="mv-tit">
     <p class="folha-tit" id="mv-tit">Movimentar</p>
@@ -612,6 +718,7 @@
 <script src="js/posicao.js"></script>
 <script src="js/acessos.js"></script>
 <script src="js/compras.js"></script>
+<script src="js/cozinha.js"></script>
 <script src="js/iniciar.js"></script>
 </body>
 </html>

@@ -126,15 +126,26 @@ $('pn-ok').onclick = async () => {
   try { await api('trocarPin', { atual: a, novo: n }); toast('PIN alterado.'); location.hash = '#conta'; } catch (e) { $('pn-msg').textContent = e.message; }
   ocupado($('pn-ok'), false);
 };
+let ULT_ATUAL = 0;
 async function atualizarInicio() {
+  ULT_ATUAL = Date.now();
   try {
     const j = await api('inicio', { versaoCat: CAT.length ? LS.get('versaoCat', '') : '' });
     if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
-    LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; LS.set('auth', AUTH);
+    LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; guardarAuth();
     ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
     PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES);
     REQS = j.requisicoes || []; LS.set('reqs', REQS);
+    if (j.unidade) definirUnidade(j.unidade);
+    if (j.insumos) { INS = j.insumos; LS.set('ins', INS); }
+    if (j.rcz) { RCZ = j.rcz; LS.set('rcz', RCZ); }
     CARREGADO = true;
     if (!$('v-inicio').hidden) desenharInicio();
   } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast('Sem conexão. As leituras ficam guardadas no aparelho.'); } }
 }
+
+// volta ao Início, app reaberto ou um minuto parado no Início: busca novidades (novas requisições, separações)
+function talvezAtualizar(ms) { if (AUTH && AUTH.token && Date.now() - ULT_ATUAL > ms) atualizarInicio(); }
+window.addEventListener('hashchange', () => { if (TELA === 'inicio') talvezAtualizar(15000); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') talvezAtualizar(5000); });
+setInterval(() => { if (document.visibilityState === 'visible' && TELA === 'inicio') talvezAtualizar(55000); }, 60000);

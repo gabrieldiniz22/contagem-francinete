@@ -16,8 +16,8 @@ async function prepConferencia() {
   if (!DADOS_CONF) $('c-tab').innerHTML = '<tr><td colspan="6" class="vazio">Escolha as contagens e toque em Conferir.</td></tr>';
   try {
     await carregarSessoes();
-    $('c-loja').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_loja'), 'Não usar');
-    $('c-est').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_estoque'), 'Não usar');
+    // uma escolha de contagem por local de estoque da unidade
+    $('c-contagens').innerHTML = UNI.locais.map(l => `<div><label class="rot" for="c-l-${esc(l.id)}">Contagem de ${esc(l.nome)}</label><select id="c-l-${esc(l.id)}" data-local="${esc(l.id)}">${optSes(SESSOES.filter(s => { const i = tipoInfo(s.tipo); return !i.tr && i.local === l.id; }), 'Não usar')}</select></div>`).join('');
     POSICOES = (await api('posicoes', {}, true)).posicoes;
     $('c-posicao').innerHTML = POSICOES.map((p, i) => `<option value="${esc(p.id)}">Posição de ${esc(quandoBR(p.quando))}${i ? '' : ' (mais recente)'} · ${esc(p.arquivo || '')}</option>`).join('') + '<option value="cadastro">Estoque da lista de produtos</option>';
     if (POS_ALVO) { $('c-posicao').value = POS_ALVO; POS_ALVO = ''; }
@@ -25,27 +25,30 @@ async function prepConferencia() {
 }
 let DADOS_CONF = null;
 $('c-ir').onclick = async () => {
-  const loja = $('c-loja').value, est = $('c-est').value;
-  if (!loja && !est) { $('c-pos').textContent = 'Escolha pelo menos uma contagem.'; return; }
+  const contagens = {}; for (const sel of document.querySelectorAll('#c-contagens select')) if (sel.value) contagens[sel.dataset.local] = sel.value;
+  if (!Object.keys(contagens).length) { $('c-pos').textContent = 'Escolha pelo menos uma contagem.'; return; }
   $('c-pos').textContent = ''; ocupado($('c-ir'), true);
   $('c-tab').innerHTML = Array.from({ length: 4 }, () => '<tr class="esq"><td colspan="6"><span class="esq-l t"></span></td></tr>').join('');
-  try { DADOS_CONF = await api('conferencia', { loja, estoque: est, posicao: $('c-posicao').value }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; $('c-tab').innerHTML = ''; }
+  try { DADOS_CONF = await api('conferencia', { contagens, posicao: $('c-posicao').value }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; $('c-tab').innerHTML = ''; }
   ocupado($('c-ir'), false);
 };
 for (const id of ['c-grupo', 'c-ver', 'c-zero']) $(id).onchange = () => DADOS_CONF && desenharConf();
 function desenharConf() {
   const j = DADOS_CONF, g = $('c-grupo').value, todos = $('c-ver').value === 'todos', inc = $('c-zero').checked;
   const P = {}; for (const p of j.produtos) { p.gr = grupo(p.g); P[p.c] = p; }
-  const ks = new Set([...Object.keys(j.loja), ...Object.keys(j.estoque)]);
+  // colunas: um contado por local escolhido, o total, o saldo do sistema e a diferença
+  const locs = UNI.locais.filter(l => j.contagens[l.id]);
+  $('c-cab').innerHTML = '<th>Produto</th>' + locs.map(l => `<th class="n">${esc(l.nome)}</th>`).join('') + '<th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th>';
+  const ks = new Set(); for (const l of locs) for (const k of Object.keys(j.contagens[l.id])) ks.add(k);
   if (inc) for (const p of j.produtos) if (!g || p.gr === g) ks.add(p.c);
-  let rows = [...ks].map(k => { const p = P[k], l = j.loja[k] || 0, e = j.estoque[k] || 0, sis = p && p.e != null ? p.e : 0; return { k, p, l, e, t: l + e, sis, d: l + e - sis }; }).filter(r => !g || (r.p && r.p.gr === g));
+  let rows = [...ks].map(k => { const p = P[k], q = locs.map(l => j.contagens[l.id][k] || 0), t = arred(q.reduce((a, x) => a + x, 0)), sis = p && p.e != null ? p.e : 0; return { k, p, q, t, sis, d: arred(t - sis) }; }).filter(r => !g || (r.p && r.p.gr === g));
   const n = rows.length, bat = rows.filter(r => !r.d).length, fal = rows.filter(r => r.d < 0).length, sob = rows.filter(r => r.d > 0).length;
   $('c-kpis').innerHTML = `<div><b>${n}</b><span>conferidos</span></div><div><b class="pos">${bat}</b><span>bateram</span></div><div><b class="neg">${fal}</b><span>com falta</span></div><div><b>${sob}</b><span>com sobra</span></div>`;
   if (!todos) rows = rows.filter(r => r.d);
   rows.sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || (a.p ? a.p.n : '').localeCompare(b.p ? b.p.n : '', 'pt'));
-  const f = x => x > 0 ? `<span class="pos">+${x}</span>` : x < 0 ? `<span class="neg">${x}</span>` : '0';
-  $('c-tab').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.p ? r.p.n : 'Produto ' + r.k)} <small>${esc(r.k)}${r.sis < 0 ? ' · saldo negativo no sistema' : ''}</small></td><td class="n">${r.l}</td><td class="n">${r.e}</td><td class="n"><b>${r.t}</b></td><td class="n">${r.sis}</td><td class="n">${f(r.d)}</td></tr>`).join('')
-    : `<tr><td colspan="6" class="vazio">${n ? 'Nenhuma divergência.' : 'Nada contado neste grupo.'}</td></tr>`;
+  const f = x => x > 0 ? `<span class="pos">+${fq(x)}</span>` : x < 0 ? `<span class="neg">${fq(x)}</span>` : '0';
+  $('c-tab').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.p ? r.p.n : 'Produto ' + r.k)} <small>${esc(r.k)}${r.sis < 0 ? ' · saldo negativo no sistema' : ''}</small></td>${r.q.map(x => `<td class="n">${fq(x)}</td>`).join('')}<td class="n"><b>${fq(r.t)}</b></td><td class="n">${fq(r.sis)}</td><td class="n">${f(r.d)}</td></tr>`).join('')
+    : `<tr><td colspan="${locs.length + 4}" class="vazio">${n ? 'Nenhuma divergência.' : 'Nada contado neste grupo.'}</td></tr>`;
   if (j.posicao) { $('c-pos').textContent = 'Saldo da posição de estoque de ' + quandoBR(j.posicao.quando) + (j.posicao.arquivo ? ' (' + j.posicao.arquivo + ')' : '') + '. Vendas posteriores aparecem como falta.'; return; }
   const d = j.posicaoEm ? new Date(j.posicaoEm) : null;
   $('c-pos').textContent = 'Saldo da lista de produtos, carregada em ' + (d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida') + '. Vendas posteriores aparecem como falta.';
@@ -59,7 +62,7 @@ async function prepExportar() {
 async function infoExport() {
   const id = $('e-ses').value; $('e-saida').value = ''; TXT = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
   const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma operação ainda.'; return; }
-  const tr = s.tipo.indexOf('transf') === 0;
+  const tr = ehTransf(s), ti = tipoInfo(s.tipo);
   const ordem = ['aberta', 'finalizada', 'aprovada'], pos = ordem.indexOf(s.status);
   for (const li of $('e-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
   $('e-status').textContent = s.status === 'aberta' ? 'A equipe ainda está lendo. Aberta por ' + s.abertaPor + '.' : s.status === 'finalizada' ? 'Finalizada por ' + s.finalizadaPor + '. Confira o resumo e aprove para gerar o arquivo.' : 'Aprovada por ' + (s.aprovadaPor || 'administrador') + '. Gere o arquivo e importe no Cloudfy.';
@@ -67,11 +70,11 @@ async function infoExport() {
   $('e-reabrir').hidden = s.status === 'aberta'; $('e-cancel').hidden = s.status === 'aprovada';
   $('e-arquivo').hidden = s.status !== 'aprovada';
   $('e-zeros').hidden = tr;
-  $('e-aviso').textContent = tr ? 'Importe no Cloudfy como transferência ' + (s.tipo === 'transferencia' ? 'do Estoque Padrão para a Loja.' : 'da Loja para o Estoque Padrão.') : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Use a opção de zeros só no grupo contado por inteiro.';
+  $('e-aviso').textContent = tr ? 'Importe no Cloudfy como transferência de ' + nomeLocal(ti.de) + ' para ' + nomeLocal(ti.para) + '.' : 'No inventário, produtos fora do arquivo mantêm o saldo atual no Cloudfy. Use a opção de zeros só no grupo contado por inteiro.';
   $('e-info').innerHTML = '<span class="esq-l t" style="display:block"></span><span class="esq-l s" style="display:block"></span>';
   try {
     const r = await api('resumo', { sessao: id });
-    const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = ks.reduce((a, k) => a + r.totais[k], 0);
+    const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = fq(ks.reduce((a, k) => a + r.totais[k], 0));
     const pu = Object.entries(r.porUsuario).filter(x => x[1]).map(([u, q]) => `${u} ${q}`).join(', ');
     $('e-info').textContent = `${ks.length} produtos, ${un} unidades, ${r.leituras} leituras.` + (pu ? ' Por pessoa: ' + pu + '.' : '');
   } catch (e) { $('e-info').textContent = e.message; }

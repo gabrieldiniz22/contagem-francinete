@@ -2,24 +2,32 @@
 'use strict';
 /* ---------- nova contagem ---------- */
 let NOVO = 'transferencia';
+// origem, destino e local vêm dos locais de estoque da unidade
+const opcoesLocais = (nome, marcado, sem) => UNI.locais.filter(l => l.id !== sem).map(l => `<label class="opcao"><input type="radio" name="${nome}" value="${esc(l.id)}"${l.id === marcado ? ' checked' : ''}><span><strong>${esc(l.nome)}</strong></span></label>`).join('');
+function desenharDestinos() {
+  const de = (document.querySelector('input[name=de]:checked') || {}).value;
+  const atual = (document.querySelector('input[name=para]:checked') || {}).value;
+  const outros = UNI.locais.filter(l => l.id !== de);
+  $('n-para').innerHTML = opcoesLocais('para', outros.some(l => l.id === atual) ? atual : (outros[0] || {}).id, de);
+}
 function prepNovo(qual) {
   NOVO = qual; const t = qual === 'transferencia';
   $('n-tit').textContent = t ? 'Nova transferência' : 'Nova contagem';
-  $('n-sub').textContent = t ? 'Entre Estoque e Loja' : 'Inventário';
+  $('n-sub').textContent = t ? 'Entre locais de estoque' : 'Inventário';
   $('n-local-bloco').hidden = t; $('n-dir-bloco').hidden = !t;
-  for (const r of document.querySelectorAll('input[name=dir]')) r.checked = r.value === 'transferencia';
+  $('n-de').innerHTML = opcoesLocais('de', (UNI.locais[0] || {}).id); desenharDestinos();
+  $('n-local').innerHTML = opcoesLocais('local', UNI.locais.length === 1 ? UNI.locais[0].id : '');
   $('n-data').value = ''; $('n-msg').textContent = '';
-  for (const r of document.querySelectorAll('input[name=local]')) r.checked = false;
   const m = LS.get('modo', ''); for (const r of document.querySelectorAll('input[name=modo]')) r.checked = r.value === m;
 }
 $('n-ir').onclick = async () => {
   const data = $('n-data').value;
   const local = (document.querySelector('input[name=local]:checked') || {}).value;
   const modo = (document.querySelector('input[name=modo]:checked') || {}).value;
-  const dir = (document.querySelector('input[name=dir]:checked') || {}).value;
-  const tipo = NOVO === 'transferencia' ? dir : local;
+  const de = (document.querySelector('input[name=de]:checked') || {}).value, para = (document.querySelector('input[name=para]:checked') || {}).value;
+  const tipo = NOVO === 'transferencia' ? (de && para ? 'tr:' + de + '>' + para : '') : local ? 'inv:' + local : '';
   if (!data) { $('n-msg').textContent = 'Informe a data.'; $('n-data').focus(); return; }
-  if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: Loja ou Estoque Padrão.'; return; }
+  if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: ' + UNI.locais.map(l => l.nome).join(', ') + '.'; return; }
   if (!modo) { $('n-msg').textContent = 'Escolha como vai ler os produtos.'; return; }
   ocupado($('n-ir'), true); $('n-msg').textContent = '';
   try {
@@ -47,7 +55,7 @@ function entrarLeitura() {
   const s = ATUAL.sessao;
   const rq = ATUAL.req;
   $('r-tit').textContent = rq ? 'Requisição ' + rq.numero : titS(s);
-  $('r-sub').textContent = rq ? 'Separação · pedida por ' + rq.criadaPor : dataBR(s.data).slice(0, 5) + ' · ' + (TIPOS[s.tipo] || ['', ''])[1];
+  $('r-sub').textContent = rq ? 'Separação · pedida por ' + rq.criadaPor : dataBR(s.data).slice(0, 5) + ' · ' + subTipo(s.tipo);
   $('r-final').textContent = rq ? 'Liberar para a loja' : 'Terminei · Finalizar';
   const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#inicio' : '#inicio'; vl.lastChild.textContent = 'Voltar';
   ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
@@ -131,7 +139,7 @@ async function totaisEquipe() {
     const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0).sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt'));
     const un = ks.reduce((a, k) => a + r.totais[k], 0);
     $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
-    $('lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${r.totais[k]}</div></li>`).join('') : '<li class="vazio">Nenhum produto lido.</li>';
+    $('lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${fq(r.totais[k])}</div></li>`).join('') : '<li class="vazio">Nenhum produto lido.</li>';
   } catch (e) { $('lista').innerHTML = '<li class="vazio">' + esc(e.message) + '</li>'; }
 }
 function ultimoVazio() { const u = $('ultimo'); u.className = 'ultimo'; u.innerHTML = '<div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div>'; }
@@ -159,7 +167,7 @@ function mostrar(cls, nome, det, qt) {
 }
 function registrar(c, q, lido) {
   const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
-  const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
+  const m = meus(); m[c] = arred((m[c] || 0) + q); if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
   // só produto lido pela primeira vez entra no topo; somar, tirar ou informar quantidade não muda a posição
   if (q > 0 && !ordem().includes(c)) { const o = ordem(); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
   lista(c); agendarEnvio(); atualizarCancelar();
@@ -195,7 +203,7 @@ function lista(destaque) {
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
   const un = ks.reduce((a, k) => a + m[k], 0);
   $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
-  $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${m[k]}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
+  $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${fq(m[k])}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
     : '<li class="vazio">Os produtos lidos aparecem aqui. Cada produto novo entra no topo e depois fica no lugar.</li>';
   const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
   $('nr-bloco').hidden = !nk.length; $('nr').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', ');
@@ -210,7 +218,9 @@ $('lista').onclick = e => {
 let ULT = null, TF = '';
 let TF_CB = null, TF_MIN = 1;
 function abrirTecladoPara(nome, q, cb, rotulo, minimo) {
-  TF = ''; TF_CB = cb; TF_MIN = minimo === 0 ? 0 : 1; $('tf-nome').textContent = nome; $('tf-visor').textContent = q;
+  TF = ''; TF_CB = cb; TF_MIN = minimo === 0 ? 0 : 1; $('tf-nome').textContent = nome; $('tf-visor').textContent = fq(q);
+  // vírgula para quantidades em kg nas unidades de cozinha; na loja tudo é unidade
+  const vir = $('tf-teclas').querySelector('[data-k="C"],[data-k=","]'); if (vir) { vir.dataset.k = cozinha() ? ',' : 'C'; vir.textContent = cozinha() ? ',' : 'Limpar'; }
   $('tf-rot').textContent = rotulo || 'Quantas unidades nesta leitura?';
   abrirFolha('tf'); if (document.activeElement) document.activeElement.blur();
 }
@@ -219,7 +229,7 @@ function abrirTeclado() {
   abrirTecladoPara(ULT.n, ULT.q, n => {
     const d = n - ULT.q;
     if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
-    mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
+    mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + fq(n) + (n === 1 ? ' unidade' : ' unidades'), meus()[ULT.c] || 0);
   });
 }
 function fecharTeclado() {
@@ -228,12 +238,15 @@ function fecharTeclado() {
   focarPistola(); setTimeout(focarPistola, 30);
 }
 function tecla(k) {
-  if (k === 'C') TF = ''; else if (k === 'B') TF = TF.slice(0, -1); else if (TF.length < 4) TF = (TF === '0' ? '' : TF) + k;
+  if (k === 'C') TF = '';
+  else if (k === 'B') TF = TF.slice(0, -1);
+  else if (k === ',') { if (!TF.includes(',')) TF = (TF || '0') + ','; }
+  else if (TF.includes(',') ? TF.split(',')[1].length < 3 : TF.length < 5) TF = (TF === '0' ? '' : TF) + k;
   $('tf-visor').textContent = TF || '0';
 }
 function confirmarQtd() {
-  const n = parseInt(TF || $('tf-visor').textContent, 10);
-  if (!(n >= TF_MIN)) { toast(TF_MIN ? 'Informe pelo menos 1. Para retirar, use o − na lista.' : 'Informe a quantidade.'); return; }
+  const n = arred(parseFloat(String(TF || $('tf-visor').textContent).replace(',', '.')));
+  if (!(n >= TF_MIN) && !(TF_MIN === 1 && n > 0 && cozinha())) { toast(TF_MIN ? 'Informe pelo menos 1. Para retirar, use o − na lista.' : 'Informe a quantidade.'); return; }
   const cb = TF_CB; fecharTeclado(); if (cb) cb(n);
 }
 $('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
@@ -275,7 +288,7 @@ async function prepFinalizar() {
     $('f-det').textContent = `Data ${dataBR(s.data)} · ${ks.length} produtos`; $('f-un').textContent = un;
     const pu = Object.entries(r.porUsuario).filter(x => x[1] > 0);
     $('f-pessoas').textContent = pu.length > 1 ? 'Leituras de toda a equipe: ' + pu.map(([u, q]) => `${u} ${q}`).join(', ') + '.' : '';
-    $('f-lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${r.totais[k]}</div><div></div></li>`).join('') : '<li class="vazio">Nenhum produto lido nesta contagem.</li>';
+    $('f-lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${fq(r.totais[k])}</div><div></div></li>`).join('') : '<li class="vazio">Nenhum produto lido nesta contagem.</li>';
     F_PRONTO = ks.length > 0; liberarFinalizar();
   } catch (e) { $('f-pend').textContent = e.message; }
 }
@@ -446,3 +459,4 @@ async function enviar() {
 }
 window.addEventListener('online', () => agendarEnvio(0));
 setInterval(() => { const b = LS.get('bloq', []); if (fila().some(l => !b.includes(l.s))) agendarEnvio(0); }, 20000);
+$('n-de').addEventListener('change', desenharDestinos);

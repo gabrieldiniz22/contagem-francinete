@@ -23,8 +23,9 @@ $('ger-lista').onclick = async e => {
   li.classList.remove('indo', 'armada'); $('ger-lista').classList.remove('ocupada');
 };
 function baixarTxt(nome, texto) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain' })); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
-const ARQ = { transferencia: 'transferencia_estoque_loja', transf_retorno: 'transferencia_loja_estoque', inv_loja: 'inventario_loja', inv_estoque: 'inventario_estoque' };
-const arqSessao = s => (ARQ[s.tipo] || s.tipo) + (ehTransf(s) ? '_lote' + (s.lote || 1) : '') + '_' + (s.data || s.id) + '.txt';
+// nomes dos arquivos: transferencia_estoque_loja_lote2_2026-12-03.txt, inventario_bar_2026-12-03.txt
+const arqTipo = t => { const i = tipoInfo(t); return i.tr ? 'transferencia_' + i.de + '_' + i.para : 'inventario_' + i.local; };
+const arqSessao = s => (UNI_ID !== 'francinete' ? UNI_ID + '_' : '') + arqTipo(s.tipo) + (ehTransf(s) ? '_lote' + (s.lote || 1) : '') + '_' + (s.data || s.id) + '.txt';
 async function txtSessao(s, nome) {
   const j = await api('exportar', { sessao: s.id });
   if (!j.texto) throw new Error('Nada para exportar: nenhum produto lido.');

@@ -17,17 +17,19 @@ function desenharInicio() {
   for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba) || foraDaBarra(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
   $('avatar-ini').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
   $('avatar').hidden = ABA === 'conta';
-  $('conta-nome').textContent = AUTH.nome; $('quem').textContent = nomePapel(AUTH.papel) + ' · Casa Francinete';
+  $('conta-nome').textContent = AUTH.nome; $('quem').textContent = nomePapel(AUTH.papel) + ' · ' + UNI.nome;
+  $('unidade').textContent = UNI.nome; $('unidade').classList.toggle('trocavel', UNIS.length > 1);
+  $('conta-uni-b').hidden = UNIS.length < 2; $('conta-uni').textContent = UNI.nome;
   $('li-produtos').hidden = !pode('produtos'); $('li-pessoas').hidden = !pode('acessos');
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
-  desenharReqs();
+  if (cozinha()) desenharInicioCozinha(); else desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const esperando = !CARREGADO && !ab.length;
   $('andamento-bloco').hidden = !ab.length && !esperando;
-  $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li class="${pode('gestao') ? 'com-mais' : ''}"><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span>${pode('gestao') ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${botoesLinha('ses', s)}</li>`).join('');
+  $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li class="${pode('gestao') ? 'com-mais' : ''}"><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span>${pode('gestao') ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${botoesLinha('ses', s)}</li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = !pode('gestao') || !pd.length;
-  $('pendentes').innerHTML = pd.map(s => `<li class="com-mais"><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span></button>${botoesLinha('ses', s)}</li>`).join('');
+  $('pendentes').innerHTML = pd.map(s => `<li class="com-mais"><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span></button>${botoesLinha('ses', s)}</li>`).join('');
   desenharTarefas();
   statusSync();
   if (ABA === 'gestao') carregarHistorico();
@@ -101,7 +103,8 @@ function desenharTarefas() {
   if (pode('receber') && rec.length) ts.push([irReq(rec), '#i-caixa', rec.length === 1 ? '1 entrega para receber' : rec.length + ' entregas para receber', 'Confira o que chegou e confirme', rec.length]);
   if (pode('gestao') && PENDENTES.length) ts.push(['gestao', '#i-arquivo', PENDENTES.length === 1 ? '1 contagem para aprovar' : PENDENTES.length + ' contagens para aprovar', 'Finalizadas parcialmente pela equipe', PENDENTES.length]);
   const minhas = ABERTAS.filter(s => !s.requisicao && s.status === 'aberta' && ATUAL && ATUAL.sessao.id === s.id);
-  if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + (TIPOS[minhas[0].tipo] || ['', ''])[1], 0]);
+  if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + subTipo(minhas[0].tipo), 0]);
+  if (cozinha()) ts.unshift(...tarefasCozinha());
   $('tarefas').innerHTML = ts.length ? ts.map(x => `<li><button data-ir="${x[0]}"><svg class="ic"><use href="${x[1]}"/></svg><span class="txt"><strong>${esc(x[2])}</strong><small>${esc(x[3])}</small></span>${x[4] ? `<b class="contador">${x[4]}</b>` : ''}<svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
     : !CARREGADO ? esqueleto(2)
     : '<li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Tudo em dia</strong><small>Nada esperando por você. Para começar algo, toque em Movimentar.</small></span></div></li>';
@@ -126,10 +129,12 @@ $('andamento').onclick = e => {
 /* Movimentar: o botão do centro abre as três ações, filtradas pelo perfil */
 function abrirMov() {
   const ops = [];
+  const locais = UNI.locais.map(l => l.nome);
+  const lista = locais.length > 2 ? locais.slice(0, -1).join(', ') + ' ou ' + locais[locais.length - 1] : locais.join(' ou ');
   if (ATUAL && ATUAL.sessao && ATUAL.sessao.status === 'aberta') ops.push(['continuar', '#i-contar', 'Continuar ' + (ATUAL.req ? 'requisição ' + ATUAL.req.numero : titS(ATUAL.sessao).toLowerCase()), 'Voltar para a leitura em andamento']);
-  if (pode('requisitar')) ops.push(['requisicao', '#i-pedido', 'Requisição', 'Pedir produtos ao estoque']);
-  if (pode('separar')) ops.push(['transferencia', '#i-transf', 'Transferência', 'Entre Estoque Padrão e Loja']);
-  if (pode('contar')) ops.push(['contagem', '#i-contar', 'Contagem', 'Loja ou Estoque Padrão']);
+  if (pode('requisitar')) ops.push(cozinha() ? ['#rcz-nova', '#i-pedido', 'Requisição', 'Pedir insumos a ' + locais[0]] : ['requisicao', '#i-pedido', 'Requisição', 'Pedir produtos ao estoque']);
+  if (pode('separar') && locais.length > 1) ops.push(['transferencia', '#i-transf', 'Transferência', locais.length > 2 ? 'Entre os locais de estoque' : 'Entre ' + locais.join(' e ')]);
+  if (pode('contar')) ops.push(['contagem', '#i-contar', 'Contagem', lista]);
   $('mv-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-mv="${o[0]}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   $('mov').setAttribute('aria-expanded', 'true'); abrirFolha('mv');
 }
@@ -137,5 +142,7 @@ function fecharMov() { $('mov').setAttribute('aria-expanded', 'false'); fecharFo
 $('mov').onclick = () => (folhaAberta('mv') ? fecharMov() : abrirMov());
 $('mv-fechar').onclick = fecharMov;
 $('mv').onclick = e => { if (e.target === $('mv')) fecharMov(); };
-$('mv-lista').onclick = e => { const b = e.target.closest('button[data-mv]'); if (!b) return; fecharMov(); location.hash = b.dataset.mv === 'continuar' ? '#leitura' : '#novo-' + b.dataset.mv; };
+$('mv-lista').onclick = e => { const b = e.target.closest('button[data-mv]'); if (!b) return; fecharMov(); location.hash = b.dataset.mv === 'continuar' ? '#leitura' : b.dataset.mv[0] === '#' ? b.dataset.mv : '#novo-' + b.dataset.mv; };
+$('unidade').onclick = () => { if (UNIS.length > 1) $('conta-trocar').click(); };
+$('conta-trocar').onclick = () => { if (fila().length) { toast('Há leituras de ' + UNI.nome + ' ainda não enviadas. Aguarde o envio antes de trocar de unidade.'); agendarEnvio(0); return; } telaUnidades(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && folhaAberta('mv')) fecharMov(); });

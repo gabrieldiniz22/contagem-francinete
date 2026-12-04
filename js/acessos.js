@@ -3,12 +3,12 @@
 /* ---------- gestão: pessoas e acessos (administrador) ---------- */
 let USUARIOS = [], USU_ALVO = null; // USU_ALVO: nome em edição; '' para nova pessoa
 async function prepUsuarios() {
-  $('us-msg').textContent = '';
-  const linha = u => `<li class="pessoa${u.ativo ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${esc(nomePapel(u.papel))}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+  $('us-msg').textContent = ''; $('us-uni').textContent = UNI.nome;
+  const linha = u => `<li class="pessoa${u.ativo && u.papel ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${u.papel ? esc(nomePapel(u.papel)) : 'Sem acesso a ' + esc(UNI.nome)}${u.outras && u.outras.length ? ' · também em ' + esc(u.outras.join(', ')) : ''}${u.ativo ? '' : ' · desativada'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
   const desenhar = () => {
-    const at = USUARIOS.filter(u => u.ativo), ina = USUARIOS.filter(u => !u.ativo);
-    $('us-ativos').innerHTML = at.map(linha).join('');
-    $('us-inativos-bloco').hidden = !ina.length; $('us-inativos').innerHTML = ina.map(linha).join('');
+    const aqui = USUARIOS.filter(u => u.ativo && u.papel), outros = USUARIOS.filter(u => !u.ativo || !u.papel);
+    $('us-ativos').innerHTML = aqui.map(linha).join('') || '<li><div class="linha-info"><span class="txt"><small>Ninguém com acesso ainda.</small></span></div></li>';
+    $('us-inativos-bloco').hidden = !outros.length; $('us-inativos').innerHTML = outros.map(linha).join('');
   };
   if (USUARIOS.length) desenhar(); else { $('us-ativos').innerHTML = esqueleto(4); $('us-inativos-bloco').hidden = true; }
   try { USUARIOS = (await api('usuListar')).usuarios; desenhar(); }
@@ -17,13 +17,19 @@ async function prepUsuarios() {
 $('us-ativos').onclick = $('us-inativos').onclick = e => { const b = e.target.closest('button[data-us]'); if (!b) return; USU_ALVO = b.dataset.us; location.hash = '#usuario'; };
 $('us-novo').onclick = () => { USU_ALVO = ''; location.hash = '#usuario'; };
 function prepUsuario() {
-  const novo = !USU_ALVO, u = novo ? { nome: '', papel: 'vendedora', ativo: true } : USUARIOS.find(x => x.nome === USU_ALVO);
+  const novo = !USU_ALVO, u = novo ? { nome: '', papel: cozinha() ? 'requisitante' : 'vendedora', ativo: true, outras: [], gerivel: true } : USUARIOS.find(x => x.nome === USU_ALVO);
   if (!u) { location.hash = '#usuarios'; return; }
   const eu = !novo && u.nome === AUTH.nome;
   $('uz-tit').textContent = novo ? 'Nova pessoa' : u.nome;
   $('uz-nome').value = u.nome; $('uz-nome').disabled = !novo;
-  $('uz-papeis').innerHTML = PAPEIS.map(p => `<label class="opcao"><input type="radio" name="uz-papel" value="${p[0]}"${p[0] === u.papel ? ' checked' : ''}${eu && p[0] !== 'admin' ? ' disabled' : ''}><span><strong>${p[1]}</strong><small>${p[2]}</small></span></label>`).join('');
-  $('uz-ativo').checked = u.ativo; $('uz-ativo').disabled = eu; $('uz-ativo-c').hidden = novo;
+  $('uz-uni').textContent = 'Perfil em ' + UNI.nome;
+  const ops = PAPEIS.map(p => [p[0], p[1], p[2]]); if (!novo && !eu) ops.push(['', 'Sem acesso a ' + UNI.nome, 'Continua com o acesso que tiver nas outras unidades']);
+  $('uz-papeis').innerHTML = ops.map(p => `<label class="opcao"><input type="radio" name="uz-papel" value="${p[0]}"${p[0] === u.papel ? ' checked' : ''}${eu && p[0] !== 'admin' ? ' disabled' : ''}><span><strong>${p[1]}</strong><small>${p[2]}</small></span></label>`).join('');
+  $('uz-outras').textContent = u.outras && u.outras.length ? 'Também trabalha em ' + u.outras.join(', ') + '. O PIN e o acesso ativo valem para todas as unidades.' : '';
+  // PIN e acesso ativo valem em todas as unidades da pessoa: só aparecem para quem administra todas elas
+  const global = novo || eu || u.gerivel;
+  $('uz-ativo').checked = u.ativo; $('uz-ativo').disabled = eu; $('uz-ativo-c').hidden = novo || !global;
+  $('uz-pin-b').hidden = !global;
   $('uz-pin').value = '';
   $('uz-pin-rot').textContent = novo ? 'PIN de acesso' : 'Redefinir PIN';
   $('uz-pin').placeholder = novo ? '4 a 6 números' : 'Em branco, mantém o atual';
@@ -35,15 +41,15 @@ $('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomVa
 $('uz-pin').oninput = () => { $('uz-pin').value = $('uz-pin').value.replace(/\D/g, '').slice(0, 6); };
 $('uz-salvar').onclick = async () => {
   const novo = !USU_ALVO, nome = novo ? $('uz-nome').value.trim() : USU_ALVO;
-  const papel = (document.querySelector('input[name=uz-papel]:checked') || {}).value, pin = $('uz-pin').value.trim();
-  const erro = !nome ? 'Informe o nome.' : !papel ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : '';
+  const r = document.querySelector('input[name=uz-papel]:checked'), papel = r ? r.value : null, pin = $('uz-pin').value.trim();
+  const erro = !nome ? 'Informe o nome.' : papel === null || (novo && !papel) ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : '';
   if (erro) { $('uz-msg').textContent = erro; return; }
   ocupado($('uz-salvar'), true); $('uz-msg').textContent = '';
   try {
     const j = await api('usuSalvar', { novo, nome, papel, ativo: novo ? true : $('uz-ativo').checked, pin });
-    USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; LS.set('auth', AUTH); }
+    USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; guardarAuth(); }
     ocupado($('uz-salvar'), false);
-    toast(novo ? nome + ' adicionada com o PIN ' + pin + '.' : pin ? 'PIN de ' + nome + ' redefinido para ' + pin + '.' : 'Alterações de ' + nome + ' salvas.', pin ? 7000 : 3400);
+    toast(novo ? nome + ' adicionada com o PIN ' + pin + '.' : pin ? 'PIN de ' + nome + ' redefinido para ' + pin + '.' : !papel ? nome + ' não tem mais acesso a ' + UNI.nome + '.' : 'Alterações de ' + nome + ' salvas.', pin ? 7000 : 3400);
     location.hash = '#usuarios';
   } catch (e) { $('uz-msg').textContent = e.message; ocupado($('uz-salvar'), false); }
 };

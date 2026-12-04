@@ -64,7 +64,9 @@ $('ps-arq').onchange = async e => {
   try {
     if (f.size > 15e6) throw new Error('Arquivo grande demais (máximo 15 MB).');
     const d = Planilha.detectar(await lerArquivo(f), Planilha.CAMPOS_POSICAO);
-    PSV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa, { local: -1 }) }; $('psv-local').value = '';
+    PSV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa, { local: -1 }) };
+    $('psv-local').innerHTML = '<option value="">Escolha o local</option>' + UNI.locais.map(l => `<option>${esc(l.nome)}</option>`).join('') + (UNI.locais.length > 1 ? `<option>Todos os locais (somados)</option>` : '');
+    $('psv-local').value = UNI.locais.length === 1 ? UNI.locais[0].nome : '';
     $('ps-msg').textContent = ''; mostrarPreviaPos(true); desenharPreviaPos();
   } catch (err) { $('ps-msg').className = 'aviso-txt erro'; $('ps-msg').textContent = err.message; }
 };

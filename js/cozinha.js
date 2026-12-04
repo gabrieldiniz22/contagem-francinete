@@ -1,0 +1,405 @@
+/* Ethos Controle · Cozinha: requisição de insumos pela lista (Micale e outros restaurantes).
+   Quem pede escolhe por categoria, com mais e menos; o estoque confere item a item e informa a quantidade liberada;
+   o txt do Cloudfy sai pela quantidade liberada e marca a requisição como lançada. */
+'use strict';
+
+let INS = LS.get('ins', []), RCZ = LS.get('rcz', []), RZ_ID = LS.get('rzId', ''), RZ = null;
+// destino da requisição: os locais da unidade que recebem a transferência do primeiro (no Micale, da Central)
+const SETORES = () => UNI.locais.slice(1).map(l => l.nome);
+let RN = LS.get('rnRasc', {}), RN_CAT = '', RN_SETOR = LS.get('rnSetor', '');
+let RS_F = LS.get('rsF', 'separar'), RS_LISTA = null, RS_SEL = new Set(), INS_ALVO = null;
+
+const RZST = { enviada: ['Enviada', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], atendida: ['Atendida', 'st-roxo'], lancada: ['No Cloudfy', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };
+const parcial = q => (q.status === 'atendida' || q.status === 'lancada') && q.itens.some(i => Number(i.l) < Number(i.q));
+const rzPill = q => { const x = RZST[q.status] || [q.status, '']; return `<span class="st ${x[1]}">${x[0]}${parcial(q) && q.status === 'atendida' ? ' em parte' : ''}</span>`; };
+const qtdBR = fq;
+const lerQtd = t => { const s = String(t == null ? '' : t).trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return isFinite(n) && n >= 0 ? Math.round(n * 1000) / 1000 : NaN; };
+const horaBR = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const porIns = () => { const m = {}; for (const x of INS) m[x.c] = x; return m; };
+const abrirRz = id => { RZ_ID = id; LS.set('rzId', id); location.hash = '#rcz'; };
+const guardarRcz = q => { const k = RCZ.findIndex(x => x.id === q.id); if (k >= 0) RCZ[k] = q; else RCZ.unshift(q); LS.set('rcz', RCZ); };
+
+/* ---------- início da cozinha ---------- */
+function tarefasCozinha() {
+  const ts = [], separar = RCZ.filter(q => q.status === 'enviada' || q.status === 'em_separacao'), lancar = RCZ.filter(q => q.status === 'atendida');
+  if (pode('separar') && separar.length) ts.push([separar.length === 1 ? 'rz:' + separar[0].id : 'rs:separar', '#i-pedido', separar.length === 1 ? '1 requisição para separar' : separar.length + ' requisições para separar', 'Confira e informe o que foi liberado', separar.length]);
+  if (pode('lancar') && lancar.length) ts.push(['rs:lancar', '#i-arquivo', lancar.length === 1 ? '1 requisição para lançar no Cloudfy' : lancar.length + ' requisições para lançar no Cloudfy', 'Gere o txt com as quantidades liberadas', lancar.length]);
+  if (!INS.length && pode('produtos')) ts.push(['insumos', '#i-caixa', 'Cadastre os insumos', 'Envie a lista com os códigos do Cloudfy', 0]);
+  return ts;
+}
+function desenharInicioCozinha() {
+  $('req-bloco').hidden = true;
+  // quem pede vê as próprias dos últimos dias; o estoque e a gestão veem as abertas
+  const semana = Date.now() - 7 * 864e5;
+  const minhas = !pode('separar') && !pode('lancar');
+  const vis = minhas ? RCZ.filter(q => q.criadaPor === AUTH.nome && q.status !== 'cancelada' && Date.parse(q.criadaEm) > semana)
+    : RCZ.filter(q => q.status === 'enviada' || q.status === 'em_separacao' || q.status === 'atendida');
+  $('rcz-bloco-tit').textContent = minhas ? 'Suas requisições' : 'Requisições abertas';
+  $('rcz-bloco').hidden = !vis.length;
+  $('rcz-lista').innerHTML = vis.slice(0, 20).map(q => linhaRz(q)).join('');
+  $('g-ins').textContent = INS.length ? INS.length + ' insumos' + (INS.some(x => !x.ativo) ? ' · ' + INS.filter(x => !x.ativo).length + ' fora da lista' : '') : 'O que pode ser pedido, com o código do Cloudfy';
+}
+function linhaRz(q, sel) {
+  const n = q.itens.length;
+  return `<li${sel !== undefined ? ' class="com-sel"' : ''}>${sel !== undefined ? `<label class="sel"><input type="checkbox" data-sel="${esc(q.id)}"${sel ? ' checked' : ''} aria-label="Incluir requisição ${q.numero}"></label>` : ''}<button data-rz="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}${q.setor ? ' · ' + esc(q.setor) : ''}</strong><small>${n} ${n === 1 ? 'insumo' : 'insumos'} · ${esc(q.criadaPor)} · ${esc(horaBR(q.criadaEm))}${q.separadaPor && q.status !== 'enviada' ? ' · estoque: ' + esc(q.separadaPor) : ''}</small>${rzPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+}
+$('rcz-lista').onclick = e => { const b = e.target.closest('button[data-rz]'); if (b) abrirRz(b.dataset.rz); };
+$('tarefas').addEventListener('click', e => {
+  const b = e.target.closest('button[data-ir]'); if (!b) return;
+  const ir = b.dataset.ir;
+  if (!/^(rz:|rs:|insumos$)/.test(ir)) return;
+  e.stopImmediatePropagation();
+  if (ir.indexOf('rz:') === 0) abrirRz(ir.slice(3));
+  else if (ir.indexOf('rs:') === 0) { RS_F = ir.slice(3); LS.set('rsF', RS_F); location.hash = '#rczs'; }
+  else location.hash = '#' + ir;
+}, true);
+
+/* ---------- nova requisição ---------- */
+function prepRczNova() {
+  $('rn-msg').textContent = ''; $('rn-busca').value = '';
+  const st = SETORES(); if (!st.includes(RN_SETOR)) RN_SETOR = st[0] || '';
+  $('rn-setor').hidden = !st.length; $('rn-setor-rot').hidden = !st.length;
+  $('rn-setor').className = 'modos ' + (['', 'um', 'dois', 'tres', 'quatro', 'cinco'][st.length] || 'cinco');
+  $('rn-setor').innerHTML = st.map(s => `<button data-s="${esc(s)}" role="tab" aria-selected="${s === RN_SETOR}">${esc(s.replace(/^Cozinha de /, ''))}</button>`).join('');
+  $('rn-sub').textContent = 'Insumos de ' + (UNI.locais[0] || { nome: 'estoque' }).nome;
+  const ult = RCZ.find(q => q.criadaPor === AUTH.nome && q.status !== 'cancelada');
+  $('rn-repetir').hidden = !ult; $('rn-repetir').dataset.id = ult ? ult.id : '';
+  if (ult) $('rn-repetir').textContent = `Repetir a última requisição (nº ${ult.numero}, ${ult.itens.length} ${ult.itens.length === 1 ? 'insumo' : 'insumos'})`;
+  if (!INS.length) { $('rn-cats').innerHTML = ''; $('rn-lista').innerHTML = '<div class="vazio-aba"><strong>Nenhum insumo cadastrado</strong><span>Peça ao administrador para enviar a lista de insumos.</span></div>'; desenharRnTotal(); return; }
+  desenharRn();
+}
+function desenharRn() {
+  const cats = [...new Set(INS.map(x => x.cat))].sort((a, b) => a.localeCompare(b, 'pt'));
+  if (RN_CAT && !cats.includes(RN_CAT)) RN_CAT = '';
+  const noCarrinho = c => INS.filter(x => x.cat === c && RN[x.c] > 0).length;
+  const buscando = !!$('rn-busca').value.trim();
+  $('rn-cats').innerHTML = ['', ...cats].map(c => `<button data-cat="${esc(c)}" role="tab" aria-selected="${!buscando && c === RN_CAT}">${esc(c || 'Todas')}${c && noCarrinho(c) ? `<b>${noCarrinho(c)}</b>` : ''}</button>`).join('');
+  const termos = semAcentoTxt($('rn-busca').value).split(/\s+/).filter(Boolean);
+  const vis = INS.filter(x => (termos.length || !RN_CAT || x.cat === RN_CAT) && termos.every(t => semAcentoTxt(x.n).includes(t) || x.c === t));
+  if (!vis.length) { $('rn-lista').innerHTML = '<div class="vazio-aba"><strong>Nada encontrado</strong><span>Tente outro nome ou escolha Todas.</span></div>'; desenharRnTotal(); return; }
+  const grupos = {}; for (const x of vis) (grupos[x.cat] = grupos[x.cat] || []).push(x);
+  $('rn-lista').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)}</h3><ul class="lista-linhas rn-itens">${grupos[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(linhaRn).join('')}</ul>`).join('');
+  desenharRnTotal();
+}
+function linhaRn(x) {
+  const q = RN[x.c] || 0;
+  return `<li class="rn-item${q > 0 ? ' tem' : ''}" data-c="${esc(x.c)}"><div class="rn-nome"><strong>${esc(x.n)}</strong><small>${esc(x.u || 'unidade')}${x.f && x.f !== 1 ? ' · ' + fq(x.f) + ' doses' : ''}</small></div><div class="passo"><button class="menos" data-d="-1" aria-label="Menos ${esc(x.n)}"${q > 0 ? '' : ' disabled'}>−</button><input class="rn-q" inputmode="decimal" value="${q > 0 ? qtdBR(q) : ''}" placeholder="0" aria-label="Quantidade de ${esc(x.n)}"><button class="mais" data-d="1" aria-label="Mais ${esc(x.n)}">+</button></div></li>`;
+}
+function desenharRnTotal() {
+  LS.set('rnRasc', RN);
+  const n = Object.keys(RN).filter(c => RN[c] > 0).length;
+  $('rn-carrinho').disabled = !n;
+  $('rn-carrinho').textContent = n ? `Revisar e enviar · ${n} ${n === 1 ? 'insumo' : 'insumos'}` : 'Escolha os insumos';
+}
+function mudarRn(c, q, li) {
+  if (q > 0) RN[c] = q; else delete RN[c];
+  if (li) { li.classList.toggle('tem', q > 0); li.querySelector('.menos').disabled = !(q > 0); }
+  desenharRnTotal();
+  const cat = (porIns()[c] || {}).cat, b = [...$('rn-cats').children].find(x => x.dataset.cat === cat);
+  if (b) { const k = INS.filter(x => x.cat === cat && RN[x.c] > 0).length; let s = b.querySelector('b'); if (k) { if (!s) { s = document.createElement('b'); b.appendChild(s); } s.textContent = k; } else if (s) s.remove(); }
+}
+$('rn-lista').addEventListener('click', e => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  const li = b.closest('li'), c = li.dataset.c, i = li.querySelector('.rn-q');
+  const q = Math.max(0, Math.round(((RN[c] || 0) + Number(b.dataset.d)) * 1000) / 1000);
+  i.value = q > 0 ? qtdBR(q) : ''; mudarRn(c, q, li);
+});
+$('rn-lista').addEventListener('input', e => {
+  const i = e.target.closest('.rn-q'); if (!i) return;
+  i.value = i.value.replace(/[^\d,.]/g, '').slice(0, 8);
+  const q = lerQtd(i.value), li = i.closest('li');
+  mudarRn(li.dataset.c, q > 0 ? q : 0, li);
+});
+$('rn-lista').addEventListener('focusin', e => { const i = e.target.closest('.rn-q'); if (i) setTimeout(() => i.select(), 0); });
+$('rn-lista').addEventListener('keydown', e => { const i = e.target.closest('.rn-q'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+$('rn-cats').onclick = e => { const b = e.target.closest('button[data-cat]'); if (!b) return; RN_CAT = b.dataset.cat; $('rn-busca').value = ''; desenharRn(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('rn-busca').oninput = desenharRn;
+$('rn-setor').onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; RN_SETOR = b.dataset.s; LS.set('rnSetor', RN_SETOR); for (const x of $('rn-setor').children) x.setAttribute('aria-selected', x === b); };
+$('rn-repetir').onclick = () => {
+  const q = RCZ.find(x => x.id === $('rn-repetir').dataset.id); if (!q) return;
+  repetirRz(q); desenharRn();
+};
+function repetirRz(q) {
+  const cad = porIns(); let fora = 0; RN = {};
+  for (const i of q.itens) { if (cad[i.c]) RN[i.c] = Number(i.q); else fora++; }
+  if (SETORES().includes(q.setor)) { RN_SETOR = q.setor; LS.set('rnSetor', RN_SETOR); }
+  LS.set('rnRasc', RN);
+  toast(`Itens da requisição ${q.numero} carregados.${fora ? ' ' + fora + ' não estão mais na lista.' : ''} Ajuste e envie.`, 4500);
+}
+
+/* carrinho */
+$('rn-carrinho').onclick = () => { desenharCarrinho(); $('rcar-msg').textContent = ''; abrirFolha('rcar'); };
+function desenharCarrinho() {
+  const cad = porIns(), itens = Object.keys(RN).filter(c => RN[c] > 0 && cad[c]).map(c => cad[c]).sort((a, b) => a.cat.localeCompare(b.cat, 'pt') || a.n.localeCompare(b.n, 'pt'));
+  $('rcar-sub').textContent = `${RN_SETOR} · ${itens.length} ${itens.length === 1 ? 'insumo' : 'insumos'}`;
+  $('rcar-itens').innerHTML = itens.map(x => `<li><div class="linha-info"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.cat)}</small></span><b class="rcar-q">${qtdBR(RN[x.c])} ${esc(x.u)}</b><button class="ic-btn" data-tirar="${esc(x.c)}" aria-label="Tirar ${esc(x.n)}"><svg><use href="#i-x"/></svg></button></div></li>`).join('');
+  $('rcar-enviar').disabled = !itens.length;
+}
+$('rcar-itens').onclick = e => { const b = e.target.closest('[data-tirar]'); if (!b) return; delete RN[b.dataset.tirar]; desenharCarrinho(); desenharRn(); };
+$('rcar-fechar').onclick = () => fecharFolha('rcar');
+$('rcar').onclick = e => { if (e.target === $('rcar')) fecharFolha('rcar'); };
+$('rcar-enviar').onclick = async () => {
+  const itens = Object.keys(RN).filter(c => RN[c] > 0).map(c => ({ c, q: RN[c] }));
+  ocupado($('rcar-enviar'), true); $('rcar-msg').textContent = '';
+  try {
+    const j = await api('rczCriar', { itens, obs: $('rcar-obs').value.trim(), setor: RN_SETOR });
+    RN = {}; LS.set('rnRasc', RN); $('rcar-obs').value = '';
+    guardarRcz(j.requisicao); fecharFolha('rcar');
+    toast(`Requisição ${j.requisicao.numero} enviada ao estoque.`);
+    abrirRz(j.requisicao.id);
+  } catch (err) { $('rcar-msg').textContent = err.message; }
+  ocupado($('rcar-enviar'), false);
+};
+
+/* ---------- requisição: acompanhar, separar, lançar ---------- */
+const chaveLib = id => 'rzLib_' + id;
+async function prepRcz() {
+  RZ = RCZ.find(q => q.id === RZ_ID) || RZ;
+  if (RZ && RZ.id === RZ_ID) desenharRz(); else { $('rz-itens').innerHTML = esqueleto(4); $('rz-rodape').hidden = true; }
+  try { const j = await api('rczObter', { req: RZ_ID }, !!RZ); RZ = j.requisicao; guardarRcz(RZ); if (TELA === 'rcz') desenharRz(); }
+  catch (e) { $('rz-msg').textContent = e.message; }
+}
+const separando = q => pode('separar') && (q.status === 'enviada' || q.status === 'em_separacao');
+function desenharRz() {
+  const q = RZ; $('rz-msg').textContent = '';
+  $('rz-tit').textContent = 'Requisição ' + q.numero; $('rz-sub').textContent = [q.setor, q.criadaPor].filter(Boolean).join(' · ');
+  const ordem = ['enviada', 'em_separacao', 'atendida', 'lancada'], k = ordem.indexOf(q.status);
+  for (const li of $('rz-etapas').children) { const i = ordem.indexOf(li.dataset.st); li.className = k < 0 ? '' : i < k || (i === k && q.status === 'lancada') ? 'feita' : i === k ? 'atual' : ''; }
+  $('rz-etapas').hidden = q.status === 'cancelada';
+  const info = [`Pedida por ${q.criadaPor} em ${horaBR(q.criadaEm)}.`];
+  if (q.separadaPor) info.push(`${q.status === 'em_separacao' ? 'Separando' : 'Separada por'}: ${q.separadaPor}.`);
+  if (q.atendidaEm && (q.status === 'atendida' || q.status === 'lancada')) info.push(`Atendida em ${horaBR(q.atendidaEm)}${parcial(q) ? ', com itens a menos' : ''}.`);
+  if (q.status === 'lancada') info.push(`Lançada no Cloudfy por ${q.lancadaPor} em ${horaBR(q.lancadaEm)}.`);
+  if (q.status === 'cancelada') info.push(`Cancelada por ${q.canceladaPor}.`);
+  $('rz-info').textContent = info.join(' ');
+  $('rz-obs').textContent = q.obs ? 'Observação: ' + q.obs : '';
+  const sep = separando(q), lib = LS.get(chaveLib(q.id), {});
+  const atendida = q.status === 'atendida' || q.status === 'lancada';
+  $('rz-cab').textContent = sep ? 'Conferência' : 'Itens';
+  $('rz-tudo').hidden = !sep || q.status !== 'em_separacao';
+  $('rz-itens').innerHTML = q.itens.map(i => {
+    const ped = `${qtdBR(i.q)} ${esc(i.u)}`;
+    if (sep && q.status === 'em_separacao') {
+      const v = lib[i.c] || {}, l = lerQtd(v.l), menos = l !== null && l < i.q;
+      return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>pediu <b>${ped}</b></small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade liberada de ${esc(i.n)}"></div><input class="rz-m" placeholder="Motivo de liberar menos (ex.: acabou no estoque)" value="${esc(v.m || '')}"${menos ? '' : ' hidden'} aria-label="Motivo em ${esc(i.n)}"></li>`;
+    }
+    const l = Number(i.l), menos = atendida && l < i.q;
+    return `<li><div class="linha-info"><span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' doses no Cloudfy' : ''}</small></span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
+  }).join('');
+  // ações
+  const ac = $('rz-acao'), ac2 = $('rz-acao2'); ac2.hidden = true; ac.hidden = false; ac2.className = 'btn';
+  let tem = true;
+  if (sep && q.status === 'enviada') { ac.textContent = 'Começar separação'; ac.dataset.a = 'iniciar'; }
+  else if (sep) { ac.textContent = 'Concluir separação'; ac.dataset.a = 'atender'; }
+  else if (q.status === 'atendida' && pode('lancar')) { ac.textContent = 'Gerar txt e marcar como lançada'; ac.dataset.a = 'lancar'; }
+  else if (q.status === 'lancada' && pode('lancar')) { ac.textContent = 'Baixar o txt de novo'; ac.dataset.a = 'txt'; }
+  else if (pode('requisitar') && q.status !== 'enviada') { ac.textContent = 'Repetir este pedido'; ac.dataset.a = 'repetir'; }
+  else { ac.hidden = true; tem = false; }
+  if (q.status === 'enviada' && q.criadaPor === AUTH.nome && !pode('gestao')) { ac2.hidden = false; ac2.textContent = 'Cancelar requisição'; ac2.className = 'btn perigo'; ac2.dataset.a = 'cancelar'; tem = true; }
+  $('rz-rodape').hidden = !tem;
+  $('rz-ger').hidden = !pode('gestao');
+  validarRz();
+}
+function validarRz() {
+  if (!RZ || $('rz-acao').dataset.a !== 'atender') return;
+  const lib = LS.get(chaveLib(RZ.id), {});
+  const falta = RZ.itens.filter(i => lerQtd((lib[i.c] || {}).l) === null).length;
+  $('rz-acao').textContent = falta ? `Concluir separação · faltam ${falta}` : 'Concluir separação';
+}
+$('rz-itens').addEventListener('input', e => {
+  const li = e.target.closest('.rz-item'); if (!li) return;
+  const lib = LS.get(chaveLib(RZ.id), {}), c = li.dataset.c, v = lib[c] = lib[c] || {};
+  if (e.target.classList.contains('rz-l')) {
+    e.target.value = e.target.value.replace(/[^\d,.]/g, '').slice(0, 8); v.l = e.target.value;
+    const i = RZ.itens.find(x => x.c === c), l = lerQtd(v.l);
+    li.querySelector('.rz-m').hidden = !(l !== null && l < i.q);
+  } else v.m = e.target.value;
+  LS.set(chaveLib(RZ.id), lib); validarRz();
+});
+$('rz-itens').addEventListener('keydown', e => {
+  const i = e.target.closest('.rz-l'); if (!i || e.key !== 'Enter') return; e.preventDefault();
+  const m = i.closest('li').querySelector('.rz-m');
+  if (!m.hidden && !m.value) { m.focus(); return; }
+  const todos = [...document.querySelectorAll('#rz-itens .rz-l')], k = todos.indexOf(i);
+  if (todos[k + 1]) todos[k + 1].focus(); else i.blur();
+});
+$('rz-tudo').onclick = () => {
+  const lib = LS.get(chaveLib(RZ.id), {});
+  for (const i of RZ.itens) { const v = lib[i.c] = lib[i.c] || {}; if (lerQtd(v.l) === null) v.l = qtdBR(i.q); }
+  LS.set(chaveLib(RZ.id), lib); desenharRz();
+};
+async function lancarTxt(ids, nome) {
+  const j = await api('rczLancar', { ids });
+  if (!j.txt) throw new Error('Nada liberado para lançar.');
+  baixarTxt(nome, j.txt);
+  for (const q of j.requisicoes) guardarRcz(q);
+  return j;
+}
+const slugSetor = s => semAcentoTxt(s || 'sem destino').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const arqRz = q => `requisicao_${UNI_ID}_${q.numero}_${slugSetor(q.setor)}_${isoLocal(q.criadaEm)}.txt`;
+$('rz-acao').onclick = async () => {
+  const a = $('rz-acao').dataset.a, q = RZ, btn = $('rz-acao');
+  $('rz-msg').textContent = '';
+  if (a === 'repetir') { repetirRz(q); location.hash = '#rcz-nova'; return; }
+  ocupado(btn, true);
+  try {
+    if (a === 'iniciar') { RZ = (await api('rczIniciar', { req: q.id })).requisicao; guardarRcz(RZ); }
+    else if (a === 'atender') {
+      const lib = LS.get(chaveLib(q.id), {}), itens = [];
+      for (const i of q.itens) {
+        const v = lib[i.c] || {}, l = lerQtd(v.l);
+        if (l === null || isNaN(l)) throw new Error('Informe a quantidade liberada de ' + i.n + '. Zero quando não houver.');
+        if (l < i.q && !String(v.m || '').trim()) throw new Error('Diga o motivo de liberar menos em ' + i.n + '.');
+        itens.push({ c: i.c, l, m: v.m || '' });
+      }
+      RZ = (await api('rczAtender', { req: q.id, itens })).requisicao; guardarRcz(RZ); LS.del(chaveLib(q.id));
+      toast(`Requisição ${RZ.numero} atendida.`);
+    } else if (a === 'lancar') { await lancarTxt([q.id], arqRz(q)); RZ = RCZ.find(x => x.id === q.id); toast('Txt baixado. Importe no Cloudfy.'); }
+    else if (a === 'txt') { baixarTxt(arqRz(q), (await api('rczTxt', { ids: [q.id] })).txt); }
+    desenharRz();
+  } catch (err) { $('rz-msg').textContent = err.message; }
+  ocupado(btn, false);
+};
+$('rz-acao2').onclick = async () => {
+  if ($('rz-acao2').dataset.a !== 'cancelar' || !confirmarDuplo($('rz-acao2'), 'Toque de novo para cancelar')) return;
+  try { RZ = (await api('rczCancelar', { req: RZ.id })).requisicao; guardarRcz(RZ); desenharRz(); toast('Requisição cancelada.'); } catch (err) { $('rz-msg').textContent = err.message; }
+};
+$('rz-ger').onclick = () => {
+  const q = RZ, ops = [], feito = r => { RZ = r.requisicao; guardarRcz(RZ); desenharRz(); };
+  if (q.status === 'atendida' || q.status === 'lancada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir separação', s: 'Volta para o estoque corrigir as quantidades' + (q.status === 'lancada' ? '. O txt já importado não é desfeito no Cloudfy' : ''), confirmar: 'Toque de novo para reabrir', fn: async () => feito(await api('rczReabrir', { req: q.id })) });
+  if (q.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: 'Volta para Enviada', fn: async () => feito(await api('rczReabrir', { req: q.id })) });
+  if (q.status !== 'lancada' && q.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => feito(await api('rczCancelar', { req: q.id })) });
+  if (pode('requisitar')) ops.push({ ic: '#i-pedido', t: 'Repetir este pedido', s: 'Abre uma requisição nova com os mesmos itens', fn: async () => { repetirRz(q); location.hash = '#rcz-nova'; } });
+  if (pode('acessos')) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app; a linha fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir', fn: async () => { await api('rczExcluir', { req: q.id }); RCZ = RCZ.filter(x => x.id !== q.id); LS.set('rcz', RCZ); history.back(); } });
+  abrirGer('Requisição ' + q.numero, (RZST[q.status] || [q.status])[0], ops);
+};
+
+/* ---------- lista de requisições (estoque e gestão) ---------- */
+async function prepRczs() {
+  desenharRczs();
+  try { RS_LISTA = (await api('rczListar', { dias: Number($('rs-per').value) || 30 }, !!RS_LISTA)).requisicoes; RCZ = RS_LISTA.slice(0, 200); LS.set('rcz', RCZ); desenharRczs(); }
+  catch (e) { $('rs-msg').textContent = e.message; }
+}
+function desenharRczs() {
+  const L = RS_LISTA || RCZ;
+  for (const b of $('rs-filtro').children) b.setAttribute('aria-selected', b.dataset.f === RS_F);
+  const dias = Number($('rs-per').value) || 30, limite = Date.now() - dias * 864e5;
+  const termos = semAcentoTxt($('rs-busca').value).split(/\s+/).filter(Boolean);
+  const casa = q => RS_F === 'separar' ? q.status === 'enviada' || q.status === 'em_separacao' : RS_F === 'lancar' ? q.status === 'atendida' : RS_F === 'lancada' ? q.status === 'lancada' : true;
+  const vis = L.filter(q => casa(q) && (q.status === 'enviada' || q.status === 'em_separacao' || q.status === 'atendida' || Date.parse(q.criadaEm) > limite)
+    && termos.every(t => semAcentoTxt(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.setor, ...q.itens.map(i => i.n)].join(' ')).includes(t)));
+  const n = s => L.filter(q => s.includes(q.status)).length;
+  $('rs-kpis').innerHTML = `<div><b>${n(['enviada', 'em_separacao'])}</b><span>a separar</span></div><div><b>${n(['atendida'])}</b><span>para lançar</span></div><div><b>${L.filter(q => q.status === 'lancada' && Date.parse(q.criadaEm) > limite).length}</b><span>no Cloudfy no período</span></div><div><b>${L.filter(q => parcial(q) && Date.parse(q.criadaEm) > limite).length}</b><span>atendidas em parte</span></div>`;
+  $('rs-sub').textContent = UNI.nome;
+  const comSel = RS_F === 'lancar' && pode('lancar');
+  if (comSel) for (const q of vis) if (!RS_SEL.has('x' + q.id)) { RS_SEL.add(q.id); RS_SEL.add('x' + q.id); }
+  if (!RS_LISTA && !RCZ.length) { $('rs-lista').innerHTML = '<ul class="lista-linhas">' + esqueleto(4) + '</ul>'; }
+  else if (!vis.length) $('rs-lista').innerHTML = `<div class="vazio-aba"><strong>${RS_F === 'separar' ? 'Nada para separar' : RS_F === 'lancar' ? 'Nada para lançar' : 'Nada com esses filtros'}</strong><span>${RS_F === 'lancar' ? 'As requisições atendidas aparecem aqui até o txt ser gerado.' : 'Mude o período ou a busca.'}</span></div>`;
+  else {
+    let html = '', dia = null;
+    for (const q of vis) {
+      const d = isoLocal(q.criadaEm);
+      if (d !== dia) { if (dia !== null) html += '</ul>'; html += `<h3 class="dia">${rotuloDia(d)}</h3><ul class="lista-linhas">`; dia = d; }
+      html += linhaRz(q, comSel ? RS_SEL.has(q.id) : undefined);
+    }
+    $('rs-lista').innerHTML = html + '</ul>';
+  }
+  const sel = comSel ? vis.filter(q => RS_SEL.has(q.id)) : [];
+  $('rs-rodape').hidden = !comSel || !vis.length;
+  $('rs-lancar').disabled = !sel.length;
+  $('rs-lancar').textContent = sel.length ? `Gerar txt de ${sel.length} ${sel.length === 1 ? 'requisição' : 'requisições'}` : 'Escolha as requisições';
+  $('rs-lancar').dataset.ids = sel.map(q => q.id).join(',');
+}
+$('rs-filtro').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; RS_F = b.dataset.f; LS.set('rsF', RS_F); desenharRczs(); };
+$('rs-per').onchange = () => { RS_LISTA = null; prepRczs(); };
+$('rs-busca').oninput = desenharRczs;
+$('rs-lista').addEventListener('change', e => { const c = e.target.closest('[data-sel]'); if (!c) return; c.checked ? RS_SEL.add(c.dataset.sel) : RS_SEL.delete(c.dataset.sel); desenharRczs(); });
+$('rs-lista').addEventListener('click', e => { const b = e.target.closest('button[data-rz]'); if (b) abrirRz(b.dataset.rz); });
+$('rs-lancar').onclick = async () => {
+  const ids = $('rs-lancar').dataset.ids.split(',').filter(Boolean); if (!ids.length) return;
+  ocupado($('rs-lancar'), true); $('rs-msg').textContent = '';
+  try {
+    // um txt por destino: cada um vira uma transferência da Central para aquele centro no Cloudfy
+    const L = RS_LISTA || RCZ, porSetor = {};
+    for (const id of ids) { const q = L.find(x => x.id === id); const s = (q && q.setor) || 'Sem destino'; (porSetor[s] = porSetor[s] || []).push(id); }
+    const feitos = [];
+    for (const [s, grupo] of Object.entries(porSetor)) {
+      const j = await lancarTxt(grupo, `requisicoes_${UNI_ID}_${slugSetor(s)}_${isoLocal(new Date())}.txt`);
+      RS_LISTA = RS_LISTA ? RS_LISTA.map(q => j.requisicoes.find(x => x.id === q.id) || q) : null;
+      const nl = j.txt.split('\n').length;
+      feitos.push(`${s}: ${grupo.length} ${grupo.length === 1 ? 'requisição' : 'requisições'}, ${nl} ${nl === 1 ? 'linha' : 'linhas'}`);
+    }
+    $('rs-msg').textContent = `${feitos.length === 1 ? 'Txt baixado' : feitos.length + ' txt baixados, um por destino'}. ${feitos.join(' · ')}. Importe cada um no Cloudfy como transferência de ${(UNI.locais[0] || { nome: 'estoque' }).nome} para o destino.`;
+    desenharRczs();
+  } catch (err) { $('rs-msg').textContent = err.message; }
+  ocupado($('rs-lancar'), false);
+};
+
+/* ---------- insumos (administrador) ---------- */
+async function prepInsumos() {
+  desenharInsumos();
+  try { const j = await api('insumos', {}, !!INS.length); INS = j.insumos; LS.set('ins', INS); desenharInsumos(); } catch (e) { $('in-msg').textContent = e.message; }
+}
+function desenharInsumos() {
+  const fora = INS.filter(x => !x.ativo).length;
+  $('in-sub').textContent = INS.length ? `${INS.length} insumos${fora ? ' · ' + fora + ' fora da lista' : ''}` : 'Nenhum insumo';
+  const termos = semAcentoTxt($('in-busca').value).split(/\s+/).filter(Boolean);
+  const vis = INS.filter(x => termos.every(t => semAcentoTxt(x.n + ' ' + x.cat).includes(t) || x.c === t));
+  if (!INS.length) { $('in-lista').innerHTML = '<div class="vazio-aba"><strong>Envie a lista de insumos</strong><span>Um CSV ou Excel com código do Cloudfy, nome, categoria e unidade. Linhas sem código ficam de fora.</span></div>'; return; }
+  const g = {}; for (const x of vis) (g[x.cat] = g[x.cat] || []).push(x);
+  $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(x => `<li><button data-ins="${esc(x.c)}"><span class="txt"><strong>${esc(x.n)}</strong><small>Código ${esc(x.c)}${x.u ? ' · ' + esc(x.u) : ''}${x.ativo ? '' : ' · fora da lista'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
+}
+$('in-busca').oninput = desenharInsumos;
+$('in-lista').onclick = e => {
+  const b = e.target.closest('button[data-ins]'); if (!b) return; const x = INS.find(i => i.c === b.dataset.ins); if (!x) return;
+  INS_ALVO = x; $('insf-tit').textContent = x.n; $('insf-sub').textContent = 'Código do Cloudfy ' + x.c;
+  $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = x.ativo; $('insf-msg').textContent = '';
+  $('insf-cats').innerHTML = [...new Set(INS.map(i => i.cat))].map(c => `<option value="${esc(c)}">`).join('');
+  abrirFolha('insf');
+};
+$('insf-ok').onclick = async () => {
+  const f = lerQtd($('insf-f').value);
+  if (Number.isNaN(f) || f === 0) { $('insf-msg').textContent = 'Fator inválido. Deixe em branco quando a unidade for a mesma do Cloudfy.'; return; }
+  const x = Object.assign({}, INS_ALVO, { n: $('insf-n').value.trim(), cat: $('insf-cat').value.trim() || 'Outros', u: $('insf-u').value.trim().toUpperCase(), f: f || 1, ativo: $('insf-ativo').checked });
+  if (!x.n) { $('insf-msg').textContent = 'O nome não pode ficar vazio.'; return; }
+  ocupado($('insf-ok'), true);
+  try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast('Insumo salvo.'); } catch (e) { $('insf-msg').textContent = e.message; }
+  ocupado($('insf-ok'), false);
+};
+$('insf-fechar').onclick = () => fecharFolha('insf');
+$('insf').onclick = e => { if (e.target === $('insf')) fecharFolha('insf'); };
+// lê a planilha: acha a linha de títulos com código e nome, em qualquer ordem de colunas
+function lerInsumos(linhas) {
+  const norm = t => semAcentoTxt(String(t)).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const iCab = linhas.slice(0, 30).findIndex(l => l.some(c => /cod/.test(norm(c))) && l.some(c => /^(produto|nome|insumo|descricao)/.test(norm(c))));
+  if (iCab < 0) throw new Error('Não encontrei as colunas de código e nome. A primeira linha precisa ter títulos como codigo_cloudfy e produto.');
+  const cab = linhas[iCab].map(norm), col = re => cab.findIndex(t => re.test(t));
+  const k = { c: col(/cod/), n: col(/^(produto|nome|insumo|descricao)/), cat: col(/^(categoria|grupo|setor)/), u: col(/^(unidade|un|und)\b/), t: col(/^tipo/), a: col(/^ativo/), f: col(/^fator/) };
+  const itens = [], semCodigo = [];
+  for (const l of linhas.slice(iCab + 1)) {
+    const n = String(l[k.n] || '').trim(); if (!n) continue;
+    const c = Planilha.limparCodigo(l[k.c]);
+    if (!c || !/^[A-Za-z0-9._-]{1,30}$/.test(c)) { semCodigo.push(n); continue; }
+    const a = k.a >= 0 ? norm(l[k.a]) : '';
+    const f = k.f >= 0 ? lerQtd(l[k.f]) : null;
+    itens.push({ c, n, cat: k.cat >= 0 ? String(l[k.cat] || '').trim() || 'Outros' : 'Outros', u: k.u >= 0 ? String(l[k.u] || '').trim().toUpperCase() : '', t: k.t >= 0 ? String(l[k.t] || '').trim() : '', ativo: !/^(nao|n|false|0|inativo)$/.test(a), f: f > 0 ? f : 1 });
+  }
+  return { itens, semCodigo };
+}
+$('in-arq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('in-msg').className = 'aviso-txt'; $('in-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    const { itens, semCodigo } = lerInsumos(await lerArquivo(f));
+    if (!itens.length) throw new Error(`Nenhuma linha com código do Cloudfy${semCodigo.length ? ` (${semCodigo.length} sem código)` : ''}. Preencha a coluna de código e envie de novo.`);
+    const ja = new Set(INS.map(x => x.c)), novos = itens.filter(x => !ja.has(x.c)).length;
+    if (!confirm(`${itens.length} insumos com código: ${novos} novos e ${itens.length - novos} já cadastrados (serão atualizados).${semCodigo.length ? `\n${semCodigo.length} linhas sem código ficam de fora.` : ''}\nNenhum insumo atual é apagado. Continuar?`)) { $('in-msg').textContent = ''; return; }
+    const j = await api('insumosSalvar', { itens, substituir: !INS.length });
+    INS = j.insumos; LS.set('ins', INS); desenharInsumos(); $('in-desf-li').hidden = false;
+    $('in-msg').textContent = `${j.novos} novos, ${j.atualizados} atualizados${j.repetidos.length ? `, ${j.repetidos.length} códigos repetidos no arquivo (valeu a primeira linha)` : ''}${semCodigo.length ? `. Sem código: ${semCodigo.slice(0, 8).join(', ')}${semCodigo.length > 8 ? '…' : ''}` : ''}.`;
+  } catch (err) { $('in-msg').className = 'aviso-txt erro'; $('in-msg').textContent = err.message; }
+};
+$('in-desfazer').onclick = async () => {
+  if (!confirmarDuplo($('in-desfazer').querySelector('strong'), 'Toque de novo para desfazer')) return;
+  try { INS = (await api('insumosDesfazer')).insumos; LS.set('ins', INS); desenharInsumos(); $('in-desf-li').hidden = true; toast('Lista anterior restaurada.'); } catch (e) { $('in-msg').textContent = e.message; }
+};
