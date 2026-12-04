@@ -33,8 +33,20 @@ function cpEstoques() {
 const SEM_F = 'SEM FORNECEDOR';
 const semForn = f => !f || /^(SEM FORNECEDOR|A CONFIRMAR|N[AÃ]O ENCONTRADO)$/i.test(String(f).trim());
 const rotuloForn = f => semForn(f) ? 'Sem fornecedor vinculado' : f;
-// todos os produtos entram: os do cadastro de compras e qualquer outro que apareça na posição de estoque
+// "FRANCINETE LOJA - FRANCINETE BARRO", "FRANCINETE BARRO" e "Barro" viram "BARRO"
+const grupoChave = g => String(g || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()
+  .replace(/^FRANCINETE LOJA - /, '').replace(/^FRANCINETE /, '').replace(/ - CASA FRANCINETE$/, '').trim();
+let CP_GPOS = { pos: null, m: new Map() };
+function cpGrupo(x) {
+  if (CP_GPOS.pos !== CP_POS) CP_GPOS = { pos: CP_POS, m: new Map(CP_POS ? CP_POS.itens.map(i => [i.c, i.g]) : []) };
+  return grupoChave((porCod[x.c] && porCod[x.c].gr) || CP_GPOS.m.get(x.c) || x.g) || 'SEM GRUPO';
+}
+// todos os produtos entram (os do cadastro de compras e qualquer outro da posição de estoque), menos os grupos deixados de fora
 function cpItensAnalise() {
+  const fora = new Set((CP.parametros.fora || []).map(grupoChave));
+  return cpTodosItens().filter(x => !fora.has(cpGrupo(x)));
+}
+function cpTodosItens() {
   const tem = new Set(CP.itens.map(x => x.c)), extra = [];
   if (CP_POS) for (const i of CP_POS.itens) if (!tem.has(i.c)) {
     tem.add(i.c);
@@ -68,19 +80,18 @@ async function prepCompras() {
   $('cp-forn').innerHTML = '<option value="">Todos os fornecedores</option>' + fs.map(f => `<option>${esc(f)}</option>`).join('') + `<option value="${SEM_F}">Sem fornecedor vinculado</option>`;
   if (fs.includes(atualF) || atualF === SEM_F) $('cp-forn').value = atualF;
   $('cif-fl').innerHTML = [...new Set(fs.concat(CP.itens.flatMap(x => x.fa || [])))].map(f => `<option value="${esc(f)}">`).join('');
-  const ativos = CP.itens.filter(x => x.ativo);
-  $('cp-total-itens').textContent = ativos.length + ' produtos na análise · ' + ativos.filter(x => semForn(x.f)).length + ' sem fornecedor';
+  cpDesenharGrupos();
   $('cp-vendas-info').textContent = CP.parametros.vendas ? 'Consumo atual: vendas de ' + CP.parametros.vendas : 'Envie o Relatório de vendas por data do Cloudfy';
   $('cp-peds-b').hidden = !CP.pedidos.length;
   $('cp-peds').innerHTML = CP.pedidos.slice(0, 8).map(p => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.fornecedor)}</strong><small>${esc(quandoBR(p.quando))} · ${p.unidades} unidades · por ${esc(p.quem)}</small></span></div></li>`).join('');
   await cpAbrirPosicao(CP_POS && CP.posicoes.some(p => p.id === CP_POS.posicao.id) ? CP_POS.posicao.id : (CP.posicoes[0] || {}).id);
 }
 async function cpAbrirPosicao(id) {
-  if (!id) { CP_POS = null; CP_QTD = {}; cpDesenhar(); return; }
+  if (!id) { CP_POS = null; CP_QTD = {}; cpDesenharGrupos(); cpDesenhar(); return; }
   $('cp-pos').value = id;
   try { CP_POS = await api('posicao', { id }); CP_QTD = LS.get(cpChaveQtd(), {}); }
   catch (e) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = e.message; }
-  cpDesenhar();
+  cpDesenharGrupos(); cpDesenhar();
 }
 function cpDesenhar() {
   const P = CP.parametros;
@@ -141,7 +152,26 @@ for (const id of ['cp-cob', 'cp-lead']) $(id).oninput = () => {
   if (!(cob >= 1 && cob <= 180) || !(lead >= 0 && lead <= 60)) return;
   CP.parametros.cobertura = cob; CP.parametros.lead = lead; cpDesenhar();
   clearTimeout(CP_PARAM_T);
-  CP_PARAM_T = setTimeout(() => api('comprasParametros', { cobertura: cob, lead, z: CP.parametros.z }, true).catch(e => toast(e.message)), 800);
+  cpSalvarParametros();
+};
+function cpSalvarParametros() {
+  clearTimeout(CP_PARAM_T);
+  CP_PARAM_T = setTimeout(() => api('comprasParametros', { cobertura: CP.parametros.cobertura, lead: CP.parametros.lead, z: CP.parametros.z, fora: CP.parametros.fora || [] }, true).catch(e => toast(e.message)), 800);
+}
+// grupos: tocar tira ou devolve o grupo inteiro da análise
+function cpDesenharGrupos() {
+  const todos = cpTodosItens(), cont = {};
+  for (const x of todos) { const g = cpGrupo(x); cont[g] = (cont[g] || 0) + 1; }
+  const fora = new Set((CP.parametros.fora || []).map(grupoChave));
+  $('cp-grupos').innerHTML = Object.keys(cont).sort((a, b) => a.localeCompare(b, 'pt')).map(g => `<button type="button" data-g="${esc(g)}" aria-pressed="${!fora.has(g)}">${esc(g.charAt(0) + g.slice(1).toLowerCase())}<small>${cont[g]}</small></button>`).join('');
+  const an = cpItensAnalise();
+  $('cp-total-itens').textContent = an.length + ' produtos na análise · ' + an.filter(x => semForn(x.f)).length + ' sem fornecedor';
+}
+$('cp-grupos').onclick = e => {
+  const b = e.target.closest('button[data-g]'); if (!b) return;
+  const g = b.dataset.g, fora = new Set((CP.parametros.fora || []).map(grupoChave));
+  fora.has(g) ? fora.delete(g) : fora.add(g);
+  CP.parametros.fora = [...fora]; cpDesenharGrupos(); cpDesenhar(); cpSalvarParametros();
 };
 // quantidade do pedido: Enter vai para o próximo item
 $('cp-lista').addEventListener('input', e => {
