@@ -472,17 +472,19 @@
       <p class="ajuda" id="cp-formula"></p>
       <div class="kpis" id="cp-kpis"></div>
       <div class="modos" id="cp-ver" role="tablist" aria-label="Mostrar">
-        <button data-v="comprar" role="tab" aria-selected="true">A comprar</button><button data-v="minimo" role="tab">Abaixo do mínimo</button><button data-v="todos" role="tab">Todos</button>
+        <button data-v="todos" role="tab" aria-selected="true">Todos</button><button data-v="comprar" role="tab">A comprar</button><button data-v="minimo" role="tab">Abaixo do mínimo</button>
       </div>
       <div class="hist-filtros"><select id="cp-forn" aria-label="Fornecedor"></select><input type="search" id="cp-busca" placeholder="Buscar produto" autocomplete="off" style="margin:0;min-height:44px;font-size:15px"></div>
       <div id="cp-lista"></div>
-      <h2 class="sec">Cadastro de compras</h2>
+      <details class="cp-ajustes"><summary>Ajustes da base de cálculo</summary>
+      <p class="ajuda">A base já vem pronta: 117 itens com fornecedor, lote e consumo pelas vendas. Use estas opções só para incluir um produto novo, atualizar o consumo com vendas mais recentes ou trocar a base inteira.</p>
       <ul class="lista-linhas">
         <li><button id="cp-add"><svg class="ic"><use href="#i-mais"/></svg><span class="txt"><strong>Adicionar produto ao controle</strong><small id="cp-total-itens"></small></span></button></li>
         <li><label class="cp-imp"><svg class="ic"><use href="#i-contar"/></svg><span class="txt"><strong>Atualizar consumo pelas vendas</strong><small id="cp-vendas-info">Envie o Relatório de vendas por data do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vendas"></label></li>
         <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Importar cadastro</strong><small>Substitui o cadastro inteiro; o anterior fica guardado na planilha</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp"></label></li>
       </ul>
       <div id="cp-busca-add" hidden><input id="cp-add-q" type="search" placeholder="Nome, código ou código de barras" autocomplete="off" style="margin-top:12px"><ul class="res" id="cp-add-res"></ul></div>
+      </details>
       <div id="cp-peds-b" hidden><h2 class="sec">Pedidos registrados</h2><ul class="lista-linhas" id="cp-peds"></ul></div>
     </div>
   </main>

@@ -4,7 +4,7 @@
 
 let CP = null;                  // { itens, fornecedores, parametros, pedidos, posicoes }
 let CP_POS = null;              // posição escolhida: { posicao, itens }
-let CP_VER = 'comprar';
+let CP_VER = 'todos';
 let CP_QTD = {};                // quantidade do pedido por código, editada à mão (guardada por posição)
 let CP_ITEM = null;             // item aberto na folha de edição
 let CP_FORN = null;             // fornecedor aberto na folha de pedido
@@ -73,6 +73,11 @@ function cpDesenhar() {
   $('cp-sub').textContent = CP_POS ? 'Estoque de ' + quandoBR(CP_POS.posicao.quando) : 'Sem posição de estoque';
   $('cp-formula').textContent = (P.vendas ? 'Consumo pelas vendas de ' + P.vendas + '. ' : '') + `Máximo = consumo × ${P.cobertura} dias + ${String(P.z).replace('.', ',')} × desvio × √${P.cobertura}. Mínimo pelo mesmo cálculo com ${P.lead} dias. Pedido = máximo menos estoque, arredondado ao lote.`;
   for (const b of $('cp-ver').children) b.setAttribute('aria-selected', b.dataset.v === CP_VER);
+  if (!CP_POS) {
+    $('cp-kpis').innerHTML = '';
+    $('cp-lista').innerHTML = '<div class="vazio-aba"><strong>Envie a Posição Geral de Estoque</strong><span>Exporte do Cloudfy e toque em Enviar Posição Geral, no alto da tela. A sugestão sai na hora, por fornecedor.</span></div>';
+    return;
+  }
   const todas = cpLinhas();
   const f = $('cp-forn').value, termos = $('cp-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean);
   const vis = todas.filter(l => (CP_VER === 'todos' || (CP_VER === 'comprar' ? l.q > 0 || l.sugestao > 0 : l.abaixo || l.semPosicao)) && (!f || l.x.f === f) && termos.every(t => l.nome.toUpperCase().includes(t) || l.x.c === t));
@@ -81,10 +86,18 @@ function cpDesenhar() {
   const nomesF = Object.keys(porF).sort((a, b) => a.localeCompare(b, 'pt'));
   if (!nomesF.length) { $('cp-lista').innerHTML = `<div class="vazio-aba"><strong>${CP_VER === 'comprar' ? 'Nada a comprar' : 'Nada com esse filtro'}</strong><span>${CP_POS ? 'Todos os itens estão acima do ponto de pedido.' : 'Envie a Posição Geral de Estoque para calcular.'}</span></div>`; return; }
   $('cp-lista').innerHTML = nomesF.map(nf => {
-    const ls = porF[nf].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-    return `<section class="cp-forn" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(nf)}</strong><small class="cp-resumo"></small></span><button class="btn pri" data-gerar="${esc(nf)}">Pedido</button></div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b> · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small></div><span class="cp-sug">sugestão<b>${l.sugestao}</b></span><input class="cp-qt${CP_QTD[l.x.c] != null && CP_QTD[l.x.c] !== l.sugestao ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade a pedir de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
+    // primeiro o que precisa de pedido, depois o resto; dentro de cada parte, por nome
+    const ls = porF[nf].sort((a, b) => (b.sugestao > 0) - (a.sugestao > 0) || a.nome.localeCompare(b.nome, 'pt'));
+    return `<section class="cp-forn" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(nf)}</strong><small class="cp-resumo"></small></span><button class="btn pri" data-gerar="${esc(nf)}">Pedido</button></div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b>${cpDura(l)} · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small></div><span class="cp-sug${l.sugestao ? '' : ' zero'}">sugestão<b>${l.sugestao || '0'}</b></span><input class="cp-qt${CP_QTD[l.x.c] != null && CP_QTD[l.x.c] !== l.sugestao ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade a pedir de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
   }).join('');
   cpTotais(todas);
+}
+// para quantos dias o estoque atual dá, pelo consumo médio
+function cpDura(l) {
+  if (l.semPosicao || l.est <= 0) return ' · <b>em falta</b>';
+  if (!(l.x.cd > 0)) return '';
+  const d = Math.floor(l.est / l.x.cd);
+  return ' · dura ' + (d > 365 ? 'mais de 1 ano' : d + (d === 1 ? ' dia' : ' dias'));
 }
 // indicadores e resumo de cada fornecedor, sem mexer nos campos
 function cpTotais(todas) {
