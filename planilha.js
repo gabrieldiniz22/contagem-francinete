@@ -44,21 +44,27 @@
   function dividir(l, s) { return l.split(s); }
 
   const soDigitos = v => /^\d+$/.test(v);
-  const numero = v => { const t = String(v).replace(/\s/g, ''); if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(t)) return null; const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? null : n; };
+  // número em formato brasileiro, com ou sem unidade no fim (ex.: "2,0000 UND", "1.250,5 KG", "-3 UN")
+  const UNIDADE = /\s*(und|unid|unidades?|un|pc|pcs|pç|cx|kg|g|l|lt|ml|m|mt|par|dz|fd|sc)\.?$/i;
+  const numero = v => { const t = String(v == null ? '' : v).trim().replace(UNIDADE, '').replace(/^R\$\s*/i, '').replace(/\s/g, ''); if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(t)) return null; const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? null : n; };
   const temLetra = v => /[a-zA-ZÀ-ÿ]/.test(v);
   // código vindo de planilha às vezes chega como 575.0 ou com apóstrofo
   const limparCodigo = v => String(v || '').replace(/^'+/, '').trim().replace(/^(\d+)\.0+$/, '$1');
 
   function pontuar(dados, j) {
-    const vals = dados.map(l => limparCodigo(l[j])).filter(v => v !== '');
+    // célula de preenchimento ("_________  UND", "---") conta como vazia
+    const vals = dados.map(l => limparCodigo(l[j])).filter(v => v !== '' && v.replace(UNIDADE, '').replace(/[_\-\s.]/g, '') !== '');
     const n = dados.length || 1, f = vals.length / n;
     if (!vals.length) return { f: 0, nota: {} };
     const dist = new Set(vals).size / vals.length;
     const dig = vals.filter(soDigitos).length / vals.length;
     const longos = vals.filter(v => soDigitos(v) && v.length >= 8).length / vals.length;
-    const curtos = vals.filter(v => v.length <= 10 && /^[A-Za-z0-9._-]+$/.test(v)).length / vals.length;
+    const curtos = vals.filter(v => v.length <= 10 && /^[A-Za-z0-9._-]+$/.test(v) && !/,/.test(v)).length / vals.length;
     const num = vals.filter(v => numero(v) !== null).length / vals.length;
-    const decim = vals.filter(v => /[.,]\d/.test(v)).length / vals.length;
+    const comUnidade = vals.filter(v => UNIDADE.test(String(v).trim()) && /\d/.test(v)).length / vals.length;
+    // casa decimal só conta quando não é zero (2,0000 é inteiro)
+    const decim = vals.filter(v => { const n = numero(v); return n !== null && Math.round(n) !== n; }).length / vals.length;
+    const variados = new Set(vals.map(v => numero(v) === null ? v : numero(v))).size;
     const letra = vals.filter(temLetra).length / vals.length;
     const compr = vals.reduce((a, v) => a + v.length, 0) / vals.length;
     return {
@@ -67,11 +73,12 @@
         barras: dig * longos * (0.5 + 0.5 * dist),
         codigo: f * curtos * (1 - longos) * (1 - decim) * Math.pow(dist, 2) * (1 - letra * 0.5),
         nome: letra * dist * Math.min(compr / 18, 1),
-        grupo: letra * (1 - dist) * (f > 0.5 ? 1 : 0.5),
-        estoque: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9),
-        saldo: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6),
-        local: letra * (new Set(vals).size <= 6 ? 0.3 : 0),
-        custo: num * decim * 0.5
+        grupo: (variados > 1 ? 1 : 0.05) * letra * (1 - dist) * (f > 0.5 ? 1 : 0.5) * (1 - comUnidade),
+        estoque: (variados > 1 ? 1 : 0.05) * num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 + comUnidade * 0.3),
+        // coluna com um valor só (tudo zero, ou "_____ UND") não diz nada: fica fora
+        saldo: (variados > 1 ? 1 : 0.05) * num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6) * (1 + comUnidade * 0.3),
+        local: (variados > 1 ? 1 : 0.05) * letra * (1 - comUnidade) * (new Set(vals).size <= 6 ? 0.3 : 0),
+        custo: (variados > 1 ? 1 : 0.05) * num * decim * 0.5
       }
     };
   }
