@@ -96,7 +96,7 @@ function rota() {
   const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
   if (folhaAberta('mv')) fecharMov();
-  for (const f of ['pdf', 'cif']) if (folhaAberta(f)) fecharFolha(f);
+  for (const f of ['pdf', 'cif', 'vdf']) if (folhaAberta(f)) fecharFolha(f);
   if (h === 'novo-requisicao' && pode('requisitar')) { mostrarTela('reqnova'); prepReqNova(); return; }
   if (h === 'req' && REQ_ID) { mostrarTela('req'); prepReq(); return; }
   if (h === 'pin') { mostrarTela('pin'); for (const k of ['pn-atual', 'pn-novo', 'pn-conf']) $(k).value = ''; $('pn-msg').textContent = ''; return; }

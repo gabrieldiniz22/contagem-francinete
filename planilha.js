@@ -191,5 +191,48 @@
     return { itens: [...porChave.values()], recusadas };
   }
 
-  raiz.Planilha = { lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
+  /* Relatório de vendas por data (Cloudfy): uma linha por dia e produto.
+     Calcula, por código, o consumo médio diário e o desvio padrão diário no período, contando os dias sem venda como zero.
+     Produto que começou a vender depois do início do período (mais de 14 dias) usa como base os dias desde a primeira venda. */
+  function lerVendas(linhas) {
+    const iCab = linhas.findIndex(l => l.some(c => /qtde|quantidade/i.test(c)));
+    if (iCab < 0) throw new Error('Não encontrei a coluna de quantidade (Qtde. total) no relatório.');
+    const cab = linhas[iCab], dados = linhas.slice(iCab + 1).filter(l => l.filter(Boolean).length >= 3);
+    if (!dados.length) throw new Error('O relatório não tem linhas de venda.');
+    const grudado = t => /[a-zà-ú.)][A-ZÀ-Ú][a-zà-ú]/.test(t || '');
+    const al = []; let d = 0; cab.forEach((t, i) => { al[i + d] = t; if (grudado(t)) { d++; al[i + d] = t; } });
+    const tit = al.map(t => semAcento(t || ''));
+    const larg = Math.max(...dados.slice(0, 200).map(l => l.length));
+    const reData = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+    let jData = -1; for (let j = 0; j < larg; j++) if (dados.slice(0, 100).filter(l => reData.test(l[j] || '')).length >= Math.min(90, dados.length * 0.9)) { jData = j; break; }
+    const jCod = tit.findIndex(t => /^(cod|codigo|cod ref)$/.test(t) || /^cod ref/.test(t));
+    let jQtd = tit.findIndex(t => /(qtde|quantidade) total/.test(t)); if (jQtd < 0) jQtd = tit.findIndex(t => /qtde|quantidade/.test(t));
+    const jNome = tit.findIndex(t => /^(produto|nome|descricao)$/.test(t));
+    if (jData < 0) throw new Error('Não encontrei a coluna de data (dd/mm/aaaa) no relatório.');
+    if (jCod < 0) throw new Error('Não encontrei a coluna do código do produto no relatório.');
+    const iso = v => { const m = reData.exec(v || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    const porCod = {}; let ini = '', fim = '';
+    for (const l of dados) {
+      const dia = iso(l[jData]), c = limparCodigo(l[jCod]), q = numero(l[jQtd]);
+      if (!dia || !c || q === null) continue;
+      if (!ini || dia < ini) ini = dia; if (!fim || dia > fim) fim = dia;
+      const x = porCod[c] = porCod[c] || { n: jNome >= 0 ? l[jNome] : '', dias: {} };
+      x.dias[dia] = (x.dias[dia] || 0) + q;
+    }
+    if (!ini) throw new Error('Nenhuma linha de venda válida no relatório.');
+    const ms = 864e5, diaN = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / ms;
+    const dias = diaN(fim) - diaN(ini) + 1;
+    const itens = {};
+    for (const c of Object.keys(porCod)) {
+      const x = porCod[c], datas = Object.keys(x.dias).sort();
+      const desdePrimeira = diaN(fim) - diaN(datas[0]) + 1;
+      const base = diaN(datas[0]) - diaN(ini) > 14 ? Math.max(desdePrimeira, 14) : dias;
+      const total = datas.reduce((a, k) => a + x.dias[k], 0), media = total / base;
+      let soma = 0; for (let k = 0; k < base; k++) { const dd = new Date((diaN(fim) - k) * ms).toISOString().slice(0, 10); const v = x.dias[dd] || 0; soma += (v - media) * (v - media); }
+      itens[c] = { n: x.n, cd: media, dp: base > 1 ? Math.sqrt(soma / (base - 1)) : 0, total, diasVenda: datas.length, base, curta: base < dias };
+    }
+    return { inicio: ini, fim, dias, itens };
+  }
+
+  raiz.Planilha = { lerVendas, lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
 })(typeof window !== 'undefined' ? window : globalThis);

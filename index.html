@@ -479,6 +479,7 @@
       <h2 class="sec">Cadastro de compras</h2>
       <ul class="lista-linhas">
         <li><button id="cp-add"><svg class="ic"><use href="#i-mais"/></svg><span class="txt"><strong>Adicionar produto ao controle</strong><small id="cp-total-itens"></small></span></button></li>
+        <li><label class="cp-imp"><svg class="ic"><use href="#i-contar"/></svg><span class="txt"><strong>Atualizar consumo pelas vendas</strong><small id="cp-vendas-info">Envie o Relatório de vendas por data do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vendas"></label></li>
         <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Importar cadastro</strong><small>Substitui o cadastro inteiro; o anterior fica guardado na planilha</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp"></label></li>
       </ul>
       <div id="cp-busca-add" hidden><input id="cp-add-q" type="search" placeholder="Nome, código ou código de barras" autocomplete="off" style="margin-top:12px"><ul class="res" id="cp-add-res"></ul></div>
@@ -496,6 +497,20 @@
     <div class="botoes"><button class="btn pri" id="pdf-copiar">Copiar texto</button><button class="btn" id="pdf-wa">Abrir no WhatsApp</button></div>
     <p class="aviso-txt" id="pdf-msg" role="status"></p>
     <button class="btn neutro cheio" id="pdf-fechar" style="margin-top:8px">Fechar</button>
+  </div>
+</div>
+
+<div class="folha" id="vdf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="vdf-tit">
+    <p class="folha-tit" id="vdf-tit">Atualizar consumo</p>
+    <p class="folha-sub" id="vdf-sub"></p>
+    <div class="kpis" id="vdf-kpis"></div>
+    <p class="ajuda" style="margin:0 4px 8px">Maiores mudanças no máximo (com a cobertura atual):</p>
+    <ul class="lista-linhas" id="vdf-lista"></ul>
+    <p class="ajuda" id="vdf-nota"></p>
+    <button class="btn pri cheio" id="vdf-ok" style="margin-top:12px">Atualizar o cadastro</button>
+    <p class="aviso-txt erro" id="vdf-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="vdf-fechar" style="margin-top:8px">Cancelar</button>
   </div>
 </div>
 

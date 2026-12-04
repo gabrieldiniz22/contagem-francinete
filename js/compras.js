@@ -56,6 +56,7 @@ async function prepCompras() {
   if (fs.includes(atualF)) $('cp-forn').value = atualF;
   $('cif-fl').innerHTML = fs.map(f => `<option value="${esc(f)}">`).join('');
   $('cp-total-itens').textContent = CP.itens.filter(x => x.ativo).length + ' itens controlados';
+  $('cp-vendas-info').textContent = CP.parametros.vendas ? 'Consumo atual: vendas de ' + CP.parametros.vendas : 'Envie o Relatório de vendas por data do Cloudfy';
   $('cp-peds-b').hidden = !CP.pedidos.length;
   $('cp-peds').innerHTML = CP.pedidos.slice(0, 8).map(p => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.fornecedor)}</strong><small>${esc(quandoBR(p.quando))} · ${p.unidades} unidades · por ${esc(p.quem)}</small></span></div></li>`).join('');
   await cpAbrirPosicao(CP_POS && CP.posicoes.some(p => p.id === CP_POS.posicao.id) ? CP_POS.posicao.id : (CP.posicoes[0] || {}).id);
@@ -70,7 +71,7 @@ async function cpAbrirPosicao(id) {
 function cpDesenhar() {
   const P = CP.parametros;
   $('cp-sub').textContent = CP_POS ? 'Estoque de ' + quandoBR(CP_POS.posicao.quando) : 'Sem posição de estoque';
-  $('cp-formula').textContent = `Máximo = consumo × ${P.cobertura} dias + ${String(P.z).replace('.', ',')} × desvio × √${P.cobertura}. Mínimo pelo mesmo cálculo com ${P.lead} dias. Pedido = máximo menos estoque, arredondado ao lote.`;
+  $('cp-formula').textContent = (P.vendas ? 'Consumo pelas vendas de ' + P.vendas + '. ' : '') + `Máximo = consumo × ${P.cobertura} dias + ${String(P.z).replace('.', ',')} × desvio × √${P.cobertura}. Mínimo pelo mesmo cálculo com ${P.lead} dias. Pedido = máximo menos estoque, arredondado ao lote.`;
   for (const b of $('cp-ver').children) b.setAttribute('aria-selected', b.dataset.v === CP_VER);
   const todas = cpLinhas();
   const f = $('cp-forn').value, termos = $('cp-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean);
@@ -264,3 +265,55 @@ async function cpImportar(e) {
 }
 $('cp-imp').onchange = cpImportar;
 $('cp-imp-1').onchange = cpImportar;
+
+/* ---------- opção B: consumo e desvio recalculados pelo Relatório de vendas por data ---------- */
+let VD = null;
+$('cp-vendas').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cp-msg').className = 'aviso-txt'; $('cp-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    const v = Planilha.lerVendas(await lerArquivo(f));
+    const { e: est } = cpEstoques(), P = CP.parametros, mudancas = [], novos = [];
+    let comVenda = 0, semVenda = 0;
+    for (const x of CP.itens) {
+      const s = v.itens[x.c], antes = cpCalcular(x, null).max;
+      const autoFixo = /^Sem venda/.test(x.obs || '');
+      let n;
+      if (s) {
+        comVenda++;
+        const obs = s.curta ? `Base curta: ${s.base} dias desde a primeira venda.` : '';
+        // fixos que vieram da regra "sem venda" saem; fixos postos à mão continuam
+        n = { c: x.c, cd: s.cd, dp: s.dp, minF: autoFixo ? '' : (x.minF == null ? '' : x.minF), maxF: autoFixo ? '' : (x.maxF == null ? '' : x.maxF), obs: obs || (autoFixo ? '' : x.obs) };
+      } else {
+        semVenda++;
+        const e0 = est[x.c] === undefined ? null : est[x.c];
+        // sem venda e sem estoque: possível ruptura, mantém o mínimo e o máximo que tinha; sem venda com estoque: não repõe
+        const ruptura = e0 === null || e0 <= 0;
+        const atual = cpCalcular(x, null);
+        n = { c: x.c, cd: 0, dp: 0, minF: ruptura ? (x.minF != null ? x.minF : atual.min) : (x.minF != null && !autoFixo ? x.minF : ''), maxF: ruptura ? (x.maxF != null ? x.maxF : atual.max) : (x.maxF != null && !autoFixo ? x.maxF : ''), obs: ruptura ? `Sem venda no período e estoque zerado ou sem registro: mínimo e máximo anteriores mantidos (possível ruptura).` : (autoFixo ? 'Sem venda no período, com estoque: não repor.' : x.obs) };
+      }
+      const depois = cpCalcular({ cd: n.cd, dp: n.dp, minF: n.minF === '' ? null : n.minF, maxF: n.maxF === '' ? null : n.maxF }, null).max;
+      if (depois !== antes) mudancas.push({ nome: porCod[x.c] ? porCod[x.c].n : x.n, antes, depois });
+      novos.push(n);
+    }
+    const fora = Object.keys(v.itens).filter(c => !CP.itens.some(x => x.c === c) && v.itens[c].total >= 10).sort((a, b) => v.itens[b].total - v.itens[a].total);
+    const foraControle = fora.length;
+    const br = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+    VD = { itens: novos, periodo: `${br(v.inicio)} a ${br(v.fim)} (${v.dias} dias)` };
+    $('vdf-sub').textContent = f.name.replace(/^[0-9a-f]{8}-/, '') + ' · ' + VD.periodo;
+    $('vdf-kpis').innerHTML = `<div><b>${comVenda}</b><span>itens com venda</span></div><div><b>${semVenda}</b><span>sem venda no período</span></div><div><b>${mudancas.length}</b><span>máximos mudam</span></div><div><b>${foraControle}</b><span>vendidos fora do controle</span></div>`;
+    mudancas.sort((a, b) => Math.abs(b.depois - b.antes) - Math.abs(a.depois - a.antes));
+    $('vdf-lista').innerHTML = mudancas.slice(0, 12).map(m => `<li><div class="linha-info"><span class="txt"><strong>${esc(m.nome)}</strong><small>máximo ${m.antes} → <b class="${m.depois > m.antes ? 'pos' : 'neg'}">${m.depois}</b></small></span></div></li>`).join('') || '<li><div class="linha-info"><span class="txt"><small>Nenhum máximo muda.</small></span></div></li>';
+    $('vdf-nota').textContent = foraControle ? `${foraControle} produto(s) venderam 10 ou mais unidades no período e não estão no controle de compras. Os que mais venderam: ${fora.slice(0, 6).map(c => nomeParaPedido(porCod[c] ? porCod[c].n : v.itens[c].n) + ' (' + v.itens[c].total + ')').join(', ')}. Se forem de reposição, use "Adicionar produto ao controle"; o consumo deles entra na próxima atualização de vendas.` : '';
+    $('vdf-msg').textContent = ''; $('cp-msg').textContent = '';
+    abrirFolha('vdf');
+  } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
+};
+$('vdf-ok').onclick = async () => {
+  if (!VD) return; ocupado($('vdf-ok'), true);
+  try { const j = await api('comprasConsumo', VD); CP.itens = j.itens; CP.parametros = j.parametros; fecharFolha('vdf'); toast(j.atualizados + ' itens atualizados com as vendas de ' + VD.periodo + '.', 5000); VD = null; await prepCompras(); }
+  catch (e) { $('vdf-msg').textContent = e.message; }
+  ocupado($('vdf-ok'), false);
+};
+$('vdf-fechar').onclick = () => fecharFolha('vdf');
+$('vdf').onclick = e => { if (e.target === $('vdf')) fecharFolha('vdf'); };
