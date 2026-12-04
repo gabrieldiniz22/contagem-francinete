@@ -983,6 +983,11 @@ async function prepProdutos() {
   PV = null; mostrarPrevia(false);
   $('p-info').textContent = CAT.length + ' produtos no app';
   $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td data-l="Produto">${esc(p.n)}</td><td data-l="Código">${esc(p.c)}</td><td data-l="Barras"><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
+  // cadastros suspeitos: código com espaço ou código que é código de barras (envio antigo com colunas trocadas)
+  const barrasDe = {}; for (const p of CAT) for (const b of p.b) barrasDe[b] = p.c;
+  const susp = CAT.filter(p => /\s/.test(p.c) || (/^\d{8,}$/.test(p.c) && ((barrasDe[p.c] && barrasDe[p.c] !== p.c) || CAT.some(o => o !== p && o.n === p.n))));
+  $('p-suspeitos').hidden = !susp.length;
+  $('p-suspeitos').innerHTML = susp.length ? `<b>${susp.length} cadastro(s) com cara de erro</b>, provavelmente de um envio antigo com as colunas trocadas (código de barras no lugar do código). Ex.: ${susp.slice(0, 3).map(p => esc(p.n) + ' (' + esc(p.c.length > 20 ? p.c.slice(0, 20) + '…' : p.c) + ')').join('; ')}. Para limpar, envie a exportação completa de produtos do Cloudfy e marque Lista completa na prévia.` : '';
   $('p-ultima').innerHTML = '<span class="esq-l s" style="display:block;width:70%;margin:4px 0"></span>';
   try {
     const u = (await api('produtosInfo', {}, true)).ultima;
@@ -1009,7 +1014,7 @@ $('p-arq').onchange = async e => {
     if (f.size > 15e6) throw new Error('Arquivo grande demais (máximo 15 MB).');
     const d = Planilha.detectar(await lerArquivo(f));
     if (d.dados.length < 1) throw new Error('Não encontrei linhas de produtos no arquivo.');
-    PV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) };
+    PV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) }; $('pv-subst').checked = false;
     $('p-msg').textContent = ''; mostrarPrevia(true); desenharPrevia();
   } catch (err) { $('p-msg').className = 'aviso-txt erro'; $('p-msg').textContent = err.message; }
 };
@@ -1024,7 +1029,8 @@ function desenharPrevia() {
   $('pv-msg').textContent = erro; $('pv-ok').disabled = !!erro || !m || !m.itens.length;
   if (erro) { $('pv-kpis').innerHTML = ''; $('pv-alertas').innerHTML = ''; $('pv-novos-b').hidden = $('pv-alt-b').hidden = true; return; }
   PV.m = m;
-  $('pv-kpis').innerHTML = `<div><b>${m.itens.length}</b><span>na lista</span></div><div><b>${c.novos.length}</b><span>novos</span></div><div><b>${c.alterados.length}</b><span>atualizados</span></div><div><b>${c.mantidos}</b><span>ficam como estão</span></div>`;
+  const subst = $('pv-subst').checked;
+  $('pv-kpis').innerHTML = `<div><b>${m.itens.length}</b><span>na lista</span></div><div><b>${c.novos.length}</b><span>novos</span></div><div><b>${c.alterados.length}</b><span>atualizados</span></div>` + (subst ? `<div><b class="${c.mantidos ? 'neg' : ''}">${c.mantidos}</b><span>saem do app</span></div>` : `<div><b>${c.mantidos}</b><span>ficam como estão</span></div>`);
   const al = [];
   if (m.recusadas.length) al.push(`<p class="alerta"><b>${m.recusadas.length} linha(s) ignorada(s)</b> por falta de código ou nome válido. Ex.: ${m.recusadas.slice(0, 3).map(r => 'linha ' + r.linha + ' (' + esc(r.motivo) + ')').join('; ')}.</p>`);
   if (m.conflitos.length) al.push(`<p class="alerta"><b>${m.conflitos.length} código(s) de barras repetido(s)</b> em produtos diferentes. Ficou com o primeiro. Ex.: ${m.conflitos.slice(0, 3).map(x => esc(x.b) + ' em ' + esc(x.a) + ' e ' + esc(x.d)).join('; ')}.</p>`);
@@ -1042,13 +1048,17 @@ $('pv-mapa').onchange = e => {
   for (const x of Planilha.CAMPOS) if (x !== k && PV.mapa[x] === v && v >= 0) PV.mapa[x] = -1; // uma coluna, um campo
   PV.mapa[k] = v; desenharPrevia();
 };
+$('pv-subst').onchange = () => PV && desenharPrevia();
 $('pv-cancel').onclick = () => { PV = null; mostrarPrevia(false); };
 $('pv-ok').onclick = async () => {
-  if (!PV || !PV.m) return; ocupado($('pv-ok'), true); $('pv-msg').textContent = '';
+  if (!PV || !PV.m) return;
+  const subst = $('pv-subst').checked;
+  if (subst && !confirmarDuplo($('pv-ok'), 'Toque de novo: o que não está na lista sai do app')) return;
+  ocupado($('pv-ok'), true); $('pv-msg').textContent = '';
   try {
-    const j = await api('produtosAtualizar', { itens: PV.m.itens, temEstoque: PV.mapa.estoque >= 0, arquivo: PV.arquivo });
+    const j = await api('produtosAtualizar', { itens: PV.m.itens, temEstoque: PV.mapa.estoque >= 0, arquivo: PV.arquivo, substituir: subst });
     LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos);
-    ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados, ${j.mantidos} mantidos.`, 5000);
+    ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados` + (j.removidos ? `, ${j.removidos} removidos.` : `, ${j.mantidos} mantidos.`), 5000);
     await prepProdutos();
   } catch (err) { ocupado($('pv-ok'), false); $('pv-msg').textContent = err.message; }
 };

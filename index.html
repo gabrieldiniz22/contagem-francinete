@@ -369,6 +369,7 @@
       <ul class="lista-linhas" style="margin-top:12px"><li><div class="linha-info"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong id="p-info"></strong><small id="p-ultima"></small></span></div></li></ul>
       <label class="btn pri cheio arquivo" style="margin-top:12px">Enviar lista de produtos<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="p-arq"></label>
       <p class="ajuda">Aceita a exportação do Cloudfy ou qualquer planilha (CSV, TXT ou Excel), com as colunas em qualquer ordem. O app reconhece código, nome, grupo, código de barras e estoque, mostra o que vai mudar e só grava quando você confirmar. Produtos que não estão na lista continuam como estão.</p>
+      <div class="alerta" id="p-suspeitos" hidden></div>
       <button class="link-cancelar" id="p-desfazer" hidden>Desfazer a última atualização</button>
       <p class="aviso-txt" id="p-msg" role="status"></p>
       <h2 class="sec">Mais de um código de barras</h2>
@@ -382,6 +383,7 @@
       <h2 class="sec">Colunas reconhecidas</h2>
       <ul class="lista-linhas" id="pv-mapa"></ul>
       <p class="ajuda">Se alguma estiver errada, escolha a coluna certa. A prévia se atualiza na hora.</p>
+      <label class="chave"><input type="checkbox" id="pv-subst"> Lista completa: tirar do app o que não está nela <small>Use com a exportação completa de produtos ativos do Cloudfy para limpar cadastros antigos ou errados. A lista atual fica guardada e dá para desfazer.</small></label>
       <div id="pv-alertas"></div>
       <div id="pv-novos-b" hidden><h2 class="sec" id="pv-novos-t">Novos</h2><ul class="lista-linhas" id="pv-novos"></ul></div>
       <div id="pv-alt-b" hidden><h2 class="sec" id="pv-alt-t">Atualizados</h2><ul class="lista-linhas" id="pv-alt"></ul></div>
