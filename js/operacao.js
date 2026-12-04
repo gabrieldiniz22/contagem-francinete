@@ -81,7 +81,7 @@ $('r-cancel').onclick = async () => {
     await api('cancelar', { sessao: SID() });
     ABERTAS = ABERTAS.filter(x => x.id !== SID()); LS.set('abertas', ABERTAS);
     ATUAL = null; LS.del('atual'); toast('Contagem cancelada.'); location.hash = '#inicio';
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, { tipo: 'erro' }); }
 };
 const travada = () => !!(ATUAL && ['finalizada', 'aprovada', 'cancelada', 'excluida'].includes(ATUAL.sessao.status));
 function aplicarTrava() {
@@ -113,7 +113,7 @@ $('t-txt').onclick = async () => {
   try {
     if (s.status === 'finalizada') { const j = await api('aprovar', { sessao: s.id }); atualizarCaches(j.sessao); ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); }
     await txtSessao(ATUAL.sessao, ATUAL.sessao.requisicao && ATUAL.req ? arqReq(ATUAL.req) : '');
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, { tipo: 'erro' }); }
   ocupado($('t-txt'), false); aplicarTrava();
 };
 $('t-rev').onclick = () => abrirRevisao({ tipo: 'ses', s: ATUAL.sessao, volta: '#leitura' });
@@ -127,7 +127,7 @@ $('reabrir').onclick = async () => {
     PENDENTES = PENDENTES.filter(x => x.id !== j.sessao.id); LS.set('pendentes', PENDENTES);
     LS.set('bloq', LS.get('bloq', []).filter(x => x !== j.sessao.id));
     toast('Contagem reaberta. Lembre de finalizar de novo ao terminar.'); aplicarTrava(); agendarEnvio(0);
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message, { tipo: 'erro' }); }
   ocupado($('reabrir'), false);
 };
 // bloqueada: mostra o total de toda a equipe, não só o deste aparelho

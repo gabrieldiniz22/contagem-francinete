@@ -49,7 +49,9 @@ $('uz-salvar').onclick = async () => {
     const j = await api('usuSalvar', { novo, nome, papel, ativo: novo ? true : $('uz-ativo').checked, pin });
     USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; guardarAuth(); }
     ocupado($('uz-salvar'), false);
-    toast(novo ? nome + ' adicionada com o PIN ' + pin + '.' : pin ? 'PIN de ' + nome + ' redefinido para ' + pin + '.' : !papel ? nome + ' não tem mais acesso a ' + UNI.nome + '.' : 'Alterações de ' + nome + ' salvas.', pin ? 7000 : 3400);
     location.hash = '#usuarios';
+    // o PIN aparece uma vez só: fica num aviso para anotar ou copiar, não num toast que some
+    if (pin) setTimeout(() => dialogo({ titulo: novo ? nome + ' adicionada' : 'PIN de ' + nome + ' redefinido', texto: 'Entregue o PIN pessoalmente. Ele não aparece de novo; se perder, redefina.' + (novo ? '' : ' ' + nome + ' sai de todos os aparelhos e entra com o PIN novo.'), itens: [['PIN', pin], ['Unidade', UNI.nome]], copiar: pin, copiarRotulo: 'PIN', ok: 'Pronto', cancelar: false }), 50);
+    else toast(!papel ? nome + ' não tem mais acesso a ' + UNI.nome + '.' : 'Alterações de ' + nome + ' salvas.', { tipo: 'ok' });
   } catch (e) { $('uz-msg').textContent = e.message; ocupado($('uz-salvar'), false); }
 };

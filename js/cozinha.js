@@ -65,6 +65,7 @@ function prepRczNova() {
   const ult = RCZ.find(q => q.criadaPor === AUTH.nome && q.status !== 'cancelada');
   $('rn-repetir').hidden = !ult; $('rn-repetir').dataset.id = ult ? ult.id : '';
   if (ult) $('rn-repetir').textContent = `Repetir a última requisição (nº ${ult.numero}, ${ult.itens.length} ${ult.itens.length === 1 ? 'insumo' : 'insumos'})`;
+  if (!INS.length && !CARREGADO) { $('rn-cats').innerHTML = ''; $('rn-lista').innerHTML = '<ul class="lista-linhas">' + esqueleto(6) + '</ul>'; desenharRnTotal(); return; }
   if (!INS.length) { $('rn-cats').innerHTML = ''; $('rn-lista').innerHTML = '<div class="vazio-aba"><strong>Nenhum insumo cadastrado</strong><span>Peça ao administrador para enviar a lista de insumos.</span></div>'; desenharRnTotal(); return; }
   desenharRn();
 }
@@ -135,7 +136,11 @@ function desenharCarrinho() {
   $('rcar-itens').innerHTML = itens.map(x => `<li><div class="linha-info"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.cat)}</small></span><b class="rcar-q">${qtdBR(RN[x.c])} ${esc(x.u)}</b><button class="ic-btn" data-tirar="${esc(x.c)}" aria-label="Tirar ${esc(x.n)}"><svg><use href="#i-x"/></svg></button></div></li>`).join('');
   $('rcar-enviar').disabled = !itens.length;
 }
-$('rcar-itens').onclick = e => { const b = e.target.closest('[data-tirar]'); if (!b) return; delete RN[b.dataset.tirar]; desenharCarrinho(); desenharRn(); };
+$('rcar-itens').onclick = e => {
+  const b = e.target.closest('[data-tirar]'); if (!b) return; const c = b.dataset.tirar, q = RN[c], nome = (porIns()[c] || {}).n || c;
+  delete RN[c]; desenharCarrinho(); desenharRn();
+  toast(nome + ' saiu da requisição.', { acao: { texto: 'Desfazer', fn: () => { RN[c] = q; desenharCarrinho(); desenharRn(); } } });
+};
 $('rcar-fechar').onclick = () => fecharFolha('rcar');
 $('rcar').onclick = e => { if (e.target === $('rcar')) fecharFolha('rcar'); };
 $('rcar-enviar').onclick = async () => {
@@ -317,11 +322,13 @@ $('rs-lista').addEventListener('change', e => { const c = e.target.closest('[dat
 $('rs-lista').addEventListener('click', e => { const b = e.target.closest('button[data-rz]'); if (b) abrirRz(b.dataset.rz); });
 $('rs-lancar').onclick = async () => {
   const ids = $('rs-lancar').dataset.ids.split(',').filter(Boolean); if (!ids.length) return;
+  // um txt por destino: cada um vira uma transferência do estoque principal para o destino no Cloudfy
+  const L = RS_LISTA || RCZ, porSetor = {};
+  for (const id of ids) { const q = L.find(x => x.id === id); const s = (q && q.setor) || 'Sem destino'; (porSetor[s] = porSetor[s] || []).push(id); }
+  const nd = Object.keys(porSetor).length;
+  if (!(await dialogo({ titulo: nd === 1 ? 'Gerar o txt?' : 'Gerar ' + nd + ' txt, um por destino?', texto: 'As requisições passam para No Cloudfy e não entram em outro txt, a menos que a gestão reabra. Importe cada arquivo no Cloudfy logo em seguida.', itens: Object.entries(porSetor).map(([s, g]) => [s, g.length + (g.length === 1 ? ' requisição' : ' requisições')]), ok: nd === 1 ? 'Gerar txt' : 'Gerar ' + nd + ' txt' }))) return;
   ocupado($('rs-lancar'), true); $('rs-msg').textContent = '';
   try {
-    // um txt por destino: cada um vira uma transferência da Central para aquele centro no Cloudfy
-    const L = RS_LISTA || RCZ, porSetor = {};
-    for (const id of ids) { const q = L.find(x => x.id === id); const s = (q && q.setor) || 'Sem destino'; (porSetor[s] = porSetor[s] || []).push(id); }
     const feitos = [];
     for (const [s, grupo] of Object.entries(porSetor)) {
       const j = await lancarTxt(grupo, `requisicoes_${UNI_ID}_${slugSetor(s)}_${isoLocal(new Date())}.txt`);
@@ -337,7 +344,7 @@ $('rs-lancar').onclick = async () => {
 
 /* ---------- insumos (administrador) ---------- */
 async function prepInsumos() {
-  desenharInsumos();
+  if (!INS.length) $('in-lista').innerHTML = '<ul class="lista-linhas" style="margin-top:12px">' + esqueleto(6) + '</ul>'; else desenharInsumos();
   try { const j = await api('insumos', {}, !!INS.length); INS = j.insumos; LS.set('ins', INS); desenharInsumos(); } catch (e) { $('in-msg').textContent = e.message; }
 }
 function desenharInsumos() {
@@ -393,7 +400,7 @@ $('in-arq').onchange = async e => {
     const { itens, semCodigo } = lerInsumos(await lerArquivo(f));
     if (!itens.length) throw new Error(`Nenhuma linha com código do Cloudfy${semCodigo.length ? ` (${semCodigo.length} sem código)` : ''}. Preencha a coluna de código e envie de novo.`);
     const ja = new Set(INS.map(x => x.c)), novos = itens.filter(x => !ja.has(x.c)).length;
-    if (!confirm(`${itens.length} insumos com código: ${novos} novos e ${itens.length - novos} já cadastrados (serão atualizados).${semCodigo.length ? `\n${semCodigo.length} linhas sem código ficam de fora.` : ''}\nNenhum insumo atual é apagado. Continuar?`)) { $('in-msg').textContent = ''; return; }
+    if (!(await dialogo({ titulo: 'Gravar a lista de insumos?', texto: 'Nenhum insumo atual é apagado. A lista anterior fica guardada e pode ser restaurada.', itens: [['Novos', String(novos)], ['Já cadastrados (atualizados)', String(itens.length - novos)]].concat(semCodigo.length ? [['Sem código (ficam de fora)', String(semCodigo.length)]] : []), ok: 'Gravar' }))) { $('in-msg').textContent = ''; return; }
     const j = await api('insumosSalvar', { itens, substituir: !INS.length });
     INS = j.insumos; LS.set('ins', INS); desenharInsumos(); $('in-desf-li').hidden = false;
     $('in-msg').textContent = `${j.novos} novos, ${j.atualizados} atualizados${j.repetidos.length ? `, ${j.repetidos.length} códigos repetidos no arquivo (valeu a primeira linha)` : ''}${semCodigo.length ? `. Sem código: ${semCodigo.slice(0, 8).join(', ')}${semCodigo.length > 8 ? '…' : ''}` : ''}.`;

@@ -71,12 +71,75 @@ const grupo = g => {
   const t = String(g || '').split(' - ').pop().replace(/^\(\d+\)\s*/, '').trim().toLowerCase();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Outros';
 };
+/* toast: aviso curto que some sozinho, para confirmar o que acabou de acontecer.
+   toast(texto) | toast(texto, ms) | toast(texto, { tipo: 'ok' | 'erro' | 'aviso', ms, acao: { texto: 'Desfazer', fn } })
+   Erros ficam mais tempo e são anunciados na hora para leitor de tela; com ação, o toast aceita toque. */
 let toastT = null;
-function toast(t, ms) {
-  const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT);
+function toast(t, op) {
+  if (typeof op === 'number') op = { ms: op };
+  op = op || {};
+  const el = $('toast'), tipo = op.tipo || '';
+  el.className = 'toast' + (tipo ? ' t-' + tipo : '') + (op.acao ? ' com-acao' : '');
+  el.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+  el.innerHTML = (tipo ? `<svg class="t-ic" aria-hidden="true"><use href="${tipo === 'erro' ? '#i-x' : tipo === 'aviso' ? '#i-alerta' : '#i-ok'}"/></svg>` : '') + `<span>${esc(t)}</span>` + (op.acao ? `<button type="button">${esc(op.acao.texto)}</button>` : '');
+  if (op.acao) el.querySelector('button').onclick = () => { esconderToast(); op.acao.fn(); };
+  el.hidden = false; clearTimeout(toastT);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
-  toastT = setTimeout(() => { el.classList.remove('on'); toastT = setTimeout(() => { el.hidden = true; }, 350); }, ms || 3400);
+  toastT = setTimeout(esconderToast, op.ms || (tipo === 'erro' ? 6000 : op.acao ? 5500 : 3400));
 }
+function esconderToast() { const el = $('toast'); clearTimeout(toastT); el.classList.remove('on'); toastT = setTimeout(() => { el.hidden = true; }, 350); }
+
+/* modal: decisão que não pode passar despercebida (apaga, substitui, marca como lançado) ou informação para guardar (PIN).
+   dialogo({ titulo, texto, itens: [[rótulo, valor]], ok, cancelar, perigo, copiar }) devolve true quando a pessoa confirma.
+   Sem 'cancelar', vira aviso com um botão só. */
+let DLG = null;
+function dialogo(o) {
+  return new Promise(ok => {
+    const d = $('dlg'), antes = document.activeElement;
+    $('dlg-tit').textContent = o.titulo || '';
+    $('dlg-txt').textContent = o.texto || ''; $('dlg-txt').hidden = !o.texto;
+    $('dlg-itens').innerHTML = (o.itens || []).map(([r, v]) => `<li><span>${esc(r)}</span><b>${esc(v)}</b></li>`).join(''); $('dlg-itens').hidden = !(o.itens || []).length;
+    $('dlg-copiar').hidden = !o.copiar; $('dlg-copiar').textContent = 'Copiar ' + (o.copiarRotulo || '');
+    $('dlg-ok').textContent = o.ok || 'Confirmar'; $('dlg-ok').className = 'btn ' + (o.perigo ? 'perigo-cheio' : 'pri');
+    $('dlg-cancel').textContent = o.cancelar || 'Cancelar'; $('dlg-cancel').hidden = o.cancelar === false;
+    const fechar = v => { if (!DLG) return; DLG = null; fecharFolha('dlg'); document.removeEventListener('keydown', tecla, true); if (antes && antes.focus) setTimeout(() => antes.focus({ preventScroll: true }), 50); ok(v); };
+    const tecla = e => {
+      if (e.key === 'Escape') { e.preventDefault(); fechar(false); }
+      else if (e.key === 'Tab') { const f = [...d.querySelectorAll('button:not([hidden])')]; const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+    };
+    DLG = fechar;
+    $('dlg-ok').onclick = () => fechar(true); $('dlg-cancel').onclick = () => fechar(false);
+    $('dlg-copiar').onclick = async () => { try { await navigator.clipboard.writeText(o.copiar); $('dlg-copiar').textContent = 'Copiado'; } catch (e) { $('dlg-copiar').textContent = 'Não foi possível copiar'; } };
+    d.onclick = e => { if (e.target === d) fechar(false); };
+    document.addEventListener('keydown', tecla, true);
+    // em ação perigosa o foco começa em Cancelar: Enter sem pensar não apaga nada
+    abrirFolha('dlg'); setTimeout(() => $(o.perigo && o.cancelar !== false ? 'dlg-cancel' : 'dlg-ok').focus({ preventScroll: true }), 60);
+  });
+}
+
+/* dica (tooltip): só em computador, ao passar o mouse ou chegar pelo teclado em botões só de ícone
+   e em elementos com data-dica. No celular não aparece: os botões têm texto ou aria-label. */
+const COM_MOUSE = matchMedia('(hover: hover) and (pointer: fine)');
+let DICA_T = null, DICA_EL = null;
+function mostrarDica(alvo) {
+  const t = alvo.dataset.dica || alvo.getAttribute('aria-label'); if (!t) return;
+  const d = $('dica'); d.textContent = t; d.hidden = false; DICA_EL = alvo;
+  const r = alvo.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;
+  const cima = r.top > h + 14;
+  d.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  d.style.top = (cima ? r.top - h - 8 : r.bottom + 8) + 'px';
+  d.classList.add('on');
+}
+function esconderDica() { clearTimeout(DICA_T); DICA_EL = null; $('dica').classList.remove('on'); $('dica').hidden = true; }
+const ALVO_DICA = '[data-dica],.ger,.linha-mais,.ic-btn,.avatar[aria-label],#tf-teclas [aria-label]';
+document.addEventListener('mouseover', e => {
+  if (!COM_MOUSE.matches) return;
+  const a = e.target.closest(ALVO_DICA); if (a === DICA_EL) return;
+  esconderDica(); if (a) DICA_T = setTimeout(() => mostrarDica(a), 450);
+});
+document.addEventListener('focusin', e => { const a = e.target.closest && e.target.closest(ALVO_DICA); if (a && a.matches(':focus-visible')) mostrarDica(a); });
+for (const ev of ['focusout', 'scroll', 'pointerdown', 'keydown']) document.addEventListener(ev, () => DICA_EL && esconderDica(), true);
+
 /* carregamento: barra no topo enquanto espera o servidor, anel dentro do botão tocado, esqueletos nas listas */
 let EMVOO = 0, progT = null;
 function progresso(d) {
@@ -148,6 +211,7 @@ function rota() {
   if (h !== 'leitura') pararCamera();
   if (folhaAberta('mv')) fecharMov();
   for (const f of ['pdf', 'cif', 'vdf', 'rcar', 'insf']) if (folhaAberta(f)) fecharFolha(f);
+  if (DLG) DLG(false); esconderDica();
   if (cozinha()) {
     if (h === 'rcz-nova' && pode('requisitar')) { mostrarTela('rcznova'); prepRczNova(); return; }
     if (h === 'rcz' && RZ_ID) { mostrarTela('rcz'); prepRcz(); return; }
@@ -212,9 +276,9 @@ function semAcessoUnidade() {
   UNIS = UNIS.filter(u => u.id !== UNI_ID); LSG.set('unidades', UNIS); LSG.del('unidade');
   if (UNIS.length) telaUnidades('Seu acesso a ' + UNI.nome + ' foi retirado. Escolha outra unidade.'); else sair('Seu usuário não tem acesso a nenhuma unidade.');
 }
-function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LSG.del('auth'); LSG.del('unidades'); LSG.del('unidade'); try { localStorage.removeItem('cf_auth'); } catch (e) {} LS.del('atual'); telaLogin(msg); }
+function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; if (DLG) DLG(false); pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LSG.del('auth'); LSG.del('unidades'); LSG.del('unidade'); try { localStorage.removeItem('cf_auth'); } catch (e) {} LS.del('atual'); telaLogin(msg); }
 $('sair').onclick = () => {
-  if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.'); agendarEnvio(0); return; }
+  if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.', { tipo: 'aviso', ms: 6000 }); agendarEnvio(0); return; }
   if (!confirmarDuplo($('sair'), 'Toque de novo para sair')) return; sair();
 };
 

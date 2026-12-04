@@ -115,7 +115,7 @@ function cpDesenhar() {
     // primeiro o que precisa de pedido, depois o resto; dentro de cada parte, por nome
     const ls = porF[nf].sort((a, b) => (b.sugestao > 0) - (a.sugestao > 0) || a.nome.localeCompare(b.nome, 'pt'));
     const sem = nf === SEM_F;
-    return `<section class="cp-forn${sem ? ' sem' : ''}" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(rotuloForn(nf))}</strong><small class="cp-resumo"></small></span>${sem ? '' : `<button class="btn pri" data-gerar="${esc(nf)}">Pedido</button>`}</div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b>${cpDura(l)} · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small>${l.x.fa && l.x.fa.length ? `<small class="cp-alt">Também: ${esc(l.x.fa.join(', '))}</small>` : ''}</div>${l.sugestao ? `<button class="cp-sug" data-usar="${esc(l.x.c)}" title="Usar a sugestão">sugestão<b>${l.sugestao}</b></button>` : '<span class="cp-sug zero">sugestão<b>0</b></span>'}<input class="cp-qt${l.q > 0 ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade aprovada de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
+    return `<section class="cp-forn${sem ? ' sem' : ''}" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(rotuloForn(nf))}</strong><small class="cp-resumo"></small></span>${sem ? '' : `<button class="btn pri" data-gerar="${esc(nf)}">Pedido</button>`}</div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b>${cpDura(l)} · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small>${l.x.fa && l.x.fa.length ? `<small class="cp-alt">Também: ${esc(l.x.fa.join(', '))}</small>` : ''}</div>${l.sugestao ? `<button class="cp-sug" data-usar="${esc(l.x.c)}" data-dica="Usar a sugestão como quantidade aprovada">sugestão<b>${l.sugestao}</b></button>` : '<span class="cp-sug zero">sugestão<b>0</b></span>'}<input class="cp-qt${l.q > 0 ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade aprovada de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
   }).join('');
   cpTotais(todas);
 }
@@ -132,7 +132,7 @@ function cpTotais(todas) {
   const pedir = todas.filter(l => l.q > 0 && l.x.f !== SEM_F);
   const valor = pedir.reduce((a, l) => a + (l.custo != null ? l.custo * l.q : 0), 0);
   const soltos = todas.filter(l => l.q > 0 && l.x.f === SEM_F).length;
-  $('cp-kpis').innerHTML = `<div><b>${pedir.length}</b><span>itens no pedido</span></div><div><b>${new Set(pedir.map(l => l.x.f)).size}</b><span>fornecedores</span></div><div><b class="${todas.filter(l => l.abaixo).length ? 'neg' : ''}">${todas.filter(l => l.abaixo).length}</b><span>abaixo do mínimo</span></div><div><b style="font-size:20px">${valor ? brl(valor) : '–'}</b><span>custo estimado</span></div>`;
+  $('cp-kpis').innerHTML = `<div><b>${pedir.length}</b><span>itens no pedido</span></div><div><b>${new Set(pedir.map(l => l.x.f)).size}</b><span>fornecedores</span></div><div><b class="${todas.filter(l => l.abaixo).length ? 'neg' : ''}">${todas.filter(l => l.abaixo).length}</b><span data-dica="Estoque menor que o mínimo: consumo no prazo de entrega mais a margem de segurança">abaixo do mínimo</span></div><div><b style="font-size:20px">${valor ? brl(valor) : '–'}</b><span data-dica="Quantidade aprovada vezes o custo unitário da Posição Geral">custo estimado</span></div>`;
   for (const sec of document.querySelectorAll('#cp-lista .cp-forn')) {
     if (sec.dataset.f === SEM_F) { sec.querySelector('.cp-resumo').textContent = soltos ? `${soltos} com quantidade: toque no item e escolha o fornecedor para entrar num pedido` : 'Toque no item para escolher o fornecedor'; continue; }
     const noPedido = pedir.filter(l => l.x.f === sec.dataset.f), un = noPedido.reduce((a, l) => a + l.q, 0);
@@ -156,7 +156,7 @@ for (const id of ['cp-cob', 'cp-lead']) $(id).oninput = () => {
 };
 function cpSalvarParametros() {
   clearTimeout(CP_PARAM_T);
-  CP_PARAM_T = setTimeout(() => api('comprasParametros', { cobertura: CP.parametros.cobertura, lead: CP.parametros.lead, z: CP.parametros.z, fora: CP.parametros.fora || [] }, true).catch(e => toast(e.message)), 800);
+  CP_PARAM_T = setTimeout(() => api('comprasParametros', { cobertura: CP.parametros.cobertura, lead: CP.parametros.lead, z: CP.parametros.z, fora: CP.parametros.fora || [] }, true).catch(e => toast(e.message, { tipo: 'erro' })), 800);
 }
 // grupos: tocar tira ou devolve o grupo inteiro da análise
 function cpDesenharGrupos() {
@@ -171,7 +171,10 @@ $('cp-grupos').onclick = e => {
   const b = e.target.closest('button[data-g]'); if (!b) return;
   const g = b.dataset.g, fora = new Set((CP.parametros.fora || []).map(grupoChave));
   fora.has(g) ? fora.delete(g) : fora.add(g);
+  const tirou = fora.has(g), antes = (CP.parametros.fora || []).slice();
   CP.parametros.fora = [...fora]; cpDesenharGrupos(); cpDesenhar(); cpSalvarParametros();
+  const rot = g.charAt(0) + g.slice(1).toLowerCase();
+  toast(tirou ? rot + ' saiu da análise.' : rot + ' voltou para a análise.', { acao: { texto: 'Desfazer', fn: () => { CP.parametros.fora = antes; cpDesenharGrupos(); cpDesenhar(); cpSalvarParametros(); } } });
 };
 // quantidade do pedido: Enter vai para o próximo item
 $('cp-lista').addEventListener('input', e => {
@@ -359,7 +362,7 @@ async function cpImportar(e) {
   try {
     const itens = await cpLerCadastro(f);
     const jaTem = CP && CP.itens.length;
-    if (jaTem && !confirm(`Substituir o cadastro de compras (${CP.itens.length} itens) por ${itens.length} itens de ${f.name}? O cadastro atual fica guardado na aba Compras_anterior.`)) { $('cp-msg').textContent = ''; return; }
+    if (jaTem && !(await dialogo({ titulo: 'Substituir o cadastro de compras?', texto: 'O cadastro atual fica guardado na aba Compras_anterior.', itens: [['Cadastro atual', CP.itens.length + ' itens'], ['Arquivo ' + f.name, itens.length + ' itens']], ok: 'Substituir', perigo: true }))) { $('cp-msg').textContent = ''; return; }
     $('cp-msg').innerHTML = '<span class="giro"></span> Gravando ' + itens.length + ' itens…';
     const j = await api('comprasImportar', { itens });
     $('cp-msg').textContent = j.itens.length + ' itens no cadastro de compras.'; toast(j.itens.length + ' itens no cadastro de compras.');

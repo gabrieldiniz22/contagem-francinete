@@ -38,7 +38,7 @@ function desenharConf() {
   const P = {}; for (const p of j.produtos) { p.gr = grupo(p.g); P[p.c] = p; }
   // colunas: um contado por local escolhido, o total, o saldo do sistema e a diferença
   const locs = UNI.locais.filter(l => j.contagens[l.id]);
-  $('c-cab').innerHTML = '<th>Produto</th>' + locs.map(l => `<th class="n">${esc(l.nome)}</th>`).join('') + '<th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th>';
+  $('c-cab').innerHTML = '<th>Produto</th>' + locs.map(l => `<th class="n">${esc(l.nome)}</th>`).join('') + '<th class="n" data-dica="Soma dos locais escolhidos">Contado</th><th class="n" data-dica="Saldo da posição de estoque ou do cadastro de produtos">Sistema</th><th class="n" data-dica="Contado menos sistema: negativo é falta, positivo é sobra">Diferença</th>';
   const ks = new Set(); for (const l of locs) for (const k of Object.keys(j.contagens[l.id])) ks.add(k);
   if (inc) for (const p of j.produtos) if (!g || p.gr === g) ks.add(p.c);
   let rows = [...ks].map(k => { const p = P[k], q = locs.map(l => j.contagens[l.id][k] || 0), t = arred(q.reduce((a, x) => a + x, 0)), sis = p && p.e != null ? p.e : 0; return { k, p, q, t, sis, d: arred(t - sis) }; }).filter(r => !g || (r.p && r.p.gr === g));
@@ -186,7 +186,10 @@ $('pv-cancel').onclick = () => { PV = null; mostrarPrevia(false); };
 $('pv-ok').onclick = async () => {
   if (!PV || !PV.m) return;
   const subst = $('pv-subst').checked;
-  if (subst && !confirmarDuplo($('pv-ok'), 'Toque de novo: o que não está na lista sai do app')) return;
+  if (subst) {
+    const fora = CAT.filter(p => !PV.m.itens.some(x => x.c === p.c)).length;
+    if (!(await dialogo({ titulo: 'Gravar como lista completa?', texto: 'Produtos que não estão no arquivo saem do app. A lista anterior fica guardada e o Desfazer traz de volta.', itens: [['No arquivo', PV.m.itens.length + ' produtos'], ['Saem do app', fora + ' produtos']], ok: 'Gravar e remover ' + fora, perigo: true }))) return;
+  }
   ocupado($('pv-ok'), true); $('pv-msg').textContent = '';
   try {
     const j = await api('produtosAtualizar', { itens: PV.m.itens, temEstoque: PV.mapa.estoque >= 0, arquivo: PV.arquivo, substituir: subst });

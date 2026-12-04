@@ -59,7 +59,7 @@ async function prepReq() {
   let q = REQS.find(x => x.id === REQ_ID);
   if (q) desenharReq(q); else { $('rd-itens').innerHTML = esqueleto(3); $('rd-acao').hidden = $('rd-dev').hidden = $('rd-cancel').hidden = true; }
   try { const j = await api('reqObter', { req: REQ_ID }); q = j.requisicao; REQ_ATUAL = q; if (REQS.some(x => x.id === q.id)) { REQS = REQS.map(x => x.id === q.id ? q : x); LS.set('reqs', REQS); } desenharReq(q); }
-  catch (e) { if (!q) { toast(e.message); location.hash = '#inicio'; } }
+  catch (e) { if (!q) { toast(e.message, { tipo: 'erro' }); location.hash = '#inicio'; } }
 }
 let REQ_ATUAL = null;
 function desenharReq(q) {
@@ -137,11 +137,11 @@ async function atualizarInicio() {
     PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES);
     REQS = j.requisicoes || []; LS.set('reqs', REQS);
     if (j.unidade) definirUnidade(j.unidade);
-    if (j.insumos) { INS = j.insumos; LS.set('ins', INS); }
+    if (j.insumos) { INS = j.insumos; LS.set('ins', INS); if (TELA === 'rcznova') prepRczNova(); }
     if (j.rcz) { RCZ = j.rcz; LS.set('rcz', RCZ); }
     CARREGADO = true;
     if (!$('v-inicio').hidden) desenharInicio();
-  } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast('Sem conexão. As leituras ficam guardadas no aparelho.'); } }
+  } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast('Sem conexão. As leituras ficam guardadas no aparelho.', { tipo: 'aviso' }); } }
 }
 
 // volta ao Início, app reaberto ou um minuto parado no Início: busca novidades (novas requisições, separações)

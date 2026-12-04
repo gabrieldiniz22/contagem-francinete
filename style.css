@@ -546,3 +546,24 @@ body.casa-cozinha .so-loja{display:none!important}
 .unidade.trocavel::after{content:" ⌄";font-size:12px;color:var(--texto-3)}
 .modos.um{grid-template-columns:1fr}.modos.dois{grid-template-columns:repeat(2,1fr)}.modos.tres{grid-template-columns:repeat(3,1fr)}.modos.cinco{grid-template-columns:repeat(5,1fr)}
 #c-contagens>div{min-width:0}
+/* toast com tipo e ação */
+.toast{display:flex;align-items:center;gap:10px;text-align:left}
+.toast .t-ic{width:18px;height:18px;flex:none}
+.toast.t-ok .t-ic{color:#7FD69E}
+.toast.t-erro{background:rgba(150,40,30,.95)}
+.toast.t-aviso .t-ic{color:#F2C46B}
+.toast.com-acao{pointer-events:auto}
+.toast button{border:0;background:none;color:#F6B48F;font:inherit;font-weight:700;padding:4px 2px 4px 8px;cursor:pointer;white-space:nowrap}
+/* modal: centralizado no computador, folha na base no celular */
+.dlg .folha-caixa{max-width:440px}
+.dlg-txt{color:var(--texto-2);font-size:15px;line-height:1.45;margin:4px 0 12px}
+.dlg-itens{list-style:none;margin:0 0 14px;padding:0;background:var(--celula-2);border-radius:12px}
+.dlg-itens li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;font-size:15px}
+.dlg-itens li+li{border-top:.5px solid var(--sep)}
+.dlg-itens b{font-variant-numeric:tabular-nums;text-align:right}
+#dlg-copiar{margin-bottom:10px}
+.btn.perigo-cheio{background:var(--vermelho);color:#fff;border:0}
+@media (min-width:720px){.dlg{align-items:center}.dlg .folha-caixa{border-radius:20px;margin:auto}.dlg .folha-caixa::before{display:none}}
+/* dica (tooltip), só com mouse */
+.dica{position:fixed;z-index:120;max-width:260px;padding:6px 10px;border-radius:8px;background:rgba(39,34,30,.94);color:#fff;font-size:13px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .15s}
+.dica.on{opacity:1}
