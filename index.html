@@ -92,16 +92,23 @@
         <ul class="lista-linhas">
           <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-posicao"><a href="#posicao"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Posição de estoque</strong><small id="g-pos">Relatórios do Cloudfy para análise</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
       </div>
       <div id="hist-bloco">
         <h2 class="sec">Histórico</h2>
-        <div class="modos quatro" id="hist-filtro" role="tablist" aria-label="Filtrar histórico">
+        <div class="modos quatro" id="hist-filtro" role="tablist" aria-label="Tipo de operação">
           <button data-f="" role="tab" aria-selected="true">Tudo</button><button data-f="req" role="tab">Requisições</button><button data-f="transf" role="tab">Transferências</button><button data-f="inv" role="tab">Contagens</button>
         </div>
-        <ul class="lista-linhas" id="historico" style="margin-top:12px"></ul>
+        <div class="hist-filtros">
+          <select id="hist-st" aria-label="Situação"><option value="">Qualquer situação</option><option value="andamento">Em andamento</option><option value="aguardando">Aguardando aprovação ou recebimento</option><option value="concluida">Concluídas</option><option value="cancelada">Canceladas</option></select>
+          <select id="hist-per" aria-label="Período"><option value="hoje">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="">Todo o período</option></select>
+        </div>
+        <input type="search" id="hist-busca" placeholder="Buscar por número, pessoa ou data (ex.: 03/12)" autocomplete="off">
+        <p class="hist-cont" id="hist-cont"></p>
+        <div id="historico"></div>
       </div>
     </div>
 
@@ -173,6 +180,10 @@
     <div class="trava" id="trava" hidden>
       <strong id="trava-tit">Finalizado parcialmente</strong>
       <span id="trava-txt"></span>
+      <div class="trava-adm" id="trava-adm" hidden>
+        <button class="btn pri cheio" id="t-txt"><svg><use href="#i-baixar"/></svg>Baixar txt para o Cloudfy</button>
+        <button class="btn cheio" id="t-rev">Revisar e alterar quantidades</button>
+      </div>
       <button class="btn pri cheio" id="reabrir">Reabrir para alterar</button>
     </div>
     <div id="area-leitura">
@@ -196,9 +207,9 @@
     </div>
 
     <div class="painel" id="p-digitar">
-      <div class="linha-campo"><input id="dig" inputmode="numeric" autocomplete="off" placeholder="Código do produto ou de barras" aria-label="Código"><button class="btn pri" id="dig-ok">Adicionar</button></div>
-      <input id="q" placeholder="Ou busque pelo nome, ex.: namoradeira esau" autocomplete="off" aria-label="Buscar pelo nome">
-      <ul class="res" id="qres"></ul>
+      <input id="dig" type="search" enterkeyhint="next" autocomplete="off" placeholder="Nome, código ou código de barras" aria-label="Buscar produto" aria-controls="qres">
+      <ul class="res" id="qres" role="listbox"></ul>
+      <p class="ajuda" id="dig-ajuda">Digite e tecle Enter para escolher o primeiro da lista (setas trocam). Depois digite a quantidade e Enter de novo para somar na contagem.</p>
     </div>
 
     <input type="hidden" id="mult" value="1">
@@ -275,6 +286,10 @@
       <button class="btn pri" id="rd-acao" hidden></button>
       <button class="btn" id="rd-dev" hidden>Devolver para correção</button>
     </div>
+    <div class="botoes" id="rd-adm" hidden>
+      <button class="btn pri" id="rd-txt" hidden><svg><use href="#i-baixar"/></svg>Baixar txt</button>
+      <button class="btn" id="rd-rev" hidden>Revisar quantidades</button>
+    </div>
     <button class="link-cancelar" id="rd-cancel" hidden>Cancelar requisição</button>
     <p class="aviso-txt erro" id="rd-msg" role="alert"></p>
   </main>
@@ -299,6 +314,7 @@
     <div class="grade2">
       <div><label class="rot" for="c-loja">Contagem da Loja</label><select id="c-loja"></select></div>
       <div><label class="rot" for="c-est">Contagem do Estoque</label><select id="c-est"></select></div>
+      <div style="grid-column:1/-1"><label class="rot" for="c-posicao">Saldo do sistema</label><select id="c-posicao"></select></div>
       <div><label class="rot" for="c-grupo">Grupo</label><select id="c-grupo"></select></div>
       <div><label class="rot" for="c-ver">Mostrar</label><select id="c-ver"><option value="div">Só divergências</option><option value="todos">Todos</option></select></div>
     </div>
@@ -314,7 +330,7 @@
 <section id="v-exportar" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Revisão</strong><span>Aprovar e gerar o arquivo</span></div></header>
   <main class="conteudo estreito">
-    <label class="rot" for="e-ses">Contagem</label>
+    <label class="rot" for="e-ses">Operação</label>
     <select id="e-ses"></select>
     <ol class="etapas" id="e-etapas" aria-label="Situação">
       <li data-st="aberta"><span></span>Em aberto</li>
@@ -323,12 +339,11 @@
     </ol>
     <p class="ajuda" id="e-status"></p>
     <div class="cartao-res"><p id="e-info"></p></div>
-    <div class="nr" id="e-nc" hidden></div>
     <div class="botoes">
       <button class="btn pri" id="e-imp">Aprovar</button>
       <button class="btn" id="e-final">Finalizar agora</button>
       <button class="btn" id="e-reabrir">Reabrir</button>
-      <button class="btn perigo" id="e-cancel">Cancelar contagem</button>
+      <button class="btn perigo" id="e-cancel">Cancelar</button>
     </div>
     <p class="aviso-txt" id="e-msg" role="status"></p>
 
@@ -375,6 +390,61 @@
     </div>
   </main>
   <footer class="rodape" id="pv-rodape" hidden><button class="btn pri cheio grande" id="pv-ok">Gravar atualização</button></footer>
+</section>
+
+<!-- revisar quantidades (gestão) -->
+<section id="v-revisar" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" id="rv-voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rv-tit">Revisar</strong><span id="rv-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Toque na quantidade para corrigir. Vale na hora, inclusive no txt, e fica registrado como ajuste da gestão. Zero tira o produto.</p>
+    <label class="rot" for="rv-busca">Adicionar produto</label>
+    <input id="rv-busca" type="search" placeholder="Nome, código ou código de barras" autocomplete="off">
+    <ul class="res" id="rv-res"></ul>
+    <div class="lidos-cab"><h2 class="sec">Quantidades</h2><span id="rv-resumo"></span></div>
+    <ul class="lidos" id="rv-lista"></ul>
+    <p class="ajuda" id="rv-pessoas"></p>
+    <p class="aviso-txt erro" id="rv-msg" role="alert"></p>
+  </main>
+</section>
+
+<!-- posição de estoque (gestão) -->
+<section id="v-posicao" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Posição de estoque</strong><span id="ps-sub">Relatórios do Cloudfy</span></div></header>
+  <main class="conteudo">
+    <div id="ps-inicio">
+      <label class="btn pri cheio arquivo" style="margin-top:12px">Enviar relatório de posição<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="ps-arq"></label>
+      <p class="ajuda">Exporte a posição de estoque atual no Cloudfy (CSV, TXT ou Excel) e envie aqui. Cada envio fica guardado com data e hora, e os anteriores continuam disponíveis.</p>
+      <p class="aviso-txt" id="ps-msg" role="status"></p>
+      <div id="ps-analise" hidden>
+        <label class="rot" for="ps-sel">Posição</label>
+        <select id="ps-sel"></select>
+        <div class="kpis" id="ps-kpis"></div>
+        <div class="grade2">
+          <div><label class="rot" for="ps-ver">Mostrar</label><select id="ps-ver"><option value="">Todos</option><option value="neg">Saldo negativo</option><option value="zero">Zerados</option><option value="pos">Com saldo</option><option value="fora">Fora do cadastro do Ethos</option><option value="dif">Mudaram desde a posição anterior</option></select></div>
+          <div><label class="rot" for="ps-ord">Ordenar</label><select id="ps-ord"><option value="nome">Nome</option><option value="maior">Maior saldo</option><option value="menor">Menor saldo</option><option value="valor">Maior valor</option></select></div>
+          <div><label class="rot" for="ps-grupo">Grupo</label><select id="ps-grupo"></select></div>
+          <div id="ps-local-c"><label class="rot" for="ps-local">Local</label><select id="ps-local"></select></div>
+        </div>
+        <input type="search" id="ps-busca" placeholder="Buscar produto ou código" autocomplete="off" style="margin-top:12px">
+        <p class="hist-cont" id="ps-cont"></p>
+        <table class="tab stack"><thead><tr><th>Produto</th><th id="ps-th-local">Local</th><th class="n">Saldo</th><th class="n" id="ps-th-ant">Anterior</th><th class="n" id="ps-th-val">Valor</th></tr></thead><tbody id="ps-tab"></tbody></table>
+        <button class="hist-mais" id="ps-mais" hidden>Mostrar mais</button>
+        <button class="btn cheio" id="ps-conf" style="margin-top:16px">Conferir esta posição com uma contagem</button>
+      </div>
+    </div>
+    <div id="ps-prev" hidden>
+      <p class="sobre" id="psv-arq" style="overflow-wrap:anywhere"></p>
+      <p class="alerta" id="psv-aviso" hidden></p>
+      <div class="kpis" id="psv-kpis"></div>
+      <h2 class="sec">Colunas reconhecidas</h2>
+      <ul class="lista-linhas" id="psv-mapa"></ul>
+      <p class="ajuda">Se alguma estiver errada, escolha a coluna certa. A prévia se atualiza na hora.</p>
+      <div id="psv-alertas"></div>
+      <p class="aviso-txt erro" id="psv-msg" role="alert"></p>
+      <button class="link-cancelar" id="psv-cancel" style="color:var(--texto-2)">Cancelar, não gravar nada</button>
+    </div>
+  </main>
+  <footer class="rodape" id="psv-rodape" hidden><button class="btn pri cheio grande" id="psv-ok">Gravar posição</button></footer>
 </section>
 
 <!-- pessoas e acessos -->

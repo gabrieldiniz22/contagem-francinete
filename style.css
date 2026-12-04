@@ -416,3 +416,30 @@ textarea.obs{min-height:76px;font:17px/1.35 inherit;font-family:inherit;margin-t
 #p-prev .alerta{line-height:1.4}
 .link-cancelar.carregando{opacity:.5}
 #pv-arq{overflow-wrap:anywhere;font-size:14px}
+
+/* ---------- histórico com filtros ---------- */
+.hist-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.hist-filtros select{min-height:44px;font-size:15px}
+#hist-busca,#ps-busca{margin-top:8px;min-height:44px;font-size:15px}
+.hist-cont{font-size:13px;color:var(--texto-2);margin:10px 16px 0}
+.dia{font-size:13px;font-weight:600;color:var(--texto);margin:20px 16px 8px}
+.dia span{font-weight:400;color:var(--texto-2)}
+.lista-linhas li.com-mais{display:flex;align-items:stretch}
+.lista-linhas li.com-mais>button:first-child{flex:1;min-width:0;padding-right:4px}
+.lista-linhas .linha-mais{flex:none;width:44px;min-height:0;padding:0;justify-content:center;color:var(--acento-txt)}
+.lista-linhas .linha-mais svg{width:20px;height:20px}
+.lista-linhas .linha-mais.txt-b{color:var(--verde)}
+.lista-linhas .linha-mais:last-child{margin-right:6px}
+/* ---------- ações da gestão na página ---------- */
+.trava-adm{display:flex;flex-direction:column;gap:0;width:100%}
+.trava-adm .btn{margin-top:12px}
+#rd-adm .btn svg,#t-txt svg{width:20px;height:20px}
+.rv-qt{min-width:52px;height:38px;border:0;border-radius:10px;background:var(--acento-suave);color:var(--acento-txt);font-size:18px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.rv-qt.mudou{background:var(--verde-suave);color:var(--verde)}
+.rv-qt.indo{opacity:.5}
+#rv-lista li{grid-template-columns:1fr auto}
+.tab td.fora small{color:var(--ambar)}
+.res button.sel{background:var(--acento-suave)}
+.res button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.res button .etq{margin-left:auto}
+.linha-mais.indo{opacity:.4;pointer-events:none}

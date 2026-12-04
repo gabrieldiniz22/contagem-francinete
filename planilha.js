@@ -3,13 +3,17 @@
    porque a exportação do Cloudfy às vezes traz o cabeçalho desalinhado ou colunas a mais e a menos. */
 (function (raiz) {
   const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque'];
-  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema' };
+  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário' };
+  const CAMPOS_POSICAO = ['codigo', 'nome', 'grupo', 'local', 'saldo', 'custo'];
   const PISTAS = {
     codigo: /^(cod(igo)?\.?\s*(ref(erencia)?|prod(uto)?|interno|int)?\.?|referencia|ref|sku|id\s*produto)$/,
     nome: /(^|\s)(nome|descricao|produto|item)(\s|$)/,
     grupo: /(grupo|categoria|secao|departamento|familia)/,
     barras: /(barra|ean|gtin|upc)/,
-    estoque: /(estoque|saldo|quantidade|qtd|qtde)/
+    estoque: /(estoque|saldo|quantidade|qtd|qtde)/,
+    saldo: /(estoque|saldo|quantidade|qtd|qtde|disponivel)/,
+    local: /(deposito|almoxarifado|local|filial|armazem)/,
+    custo: /(custo|cmv|valor unit|vlr unit|unitario)/
   };
   const semAcento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -64,19 +68,23 @@
         codigo: f * curtos * (1 - longos) * (1 - decim) * Math.pow(dist, 2) * (1 - letra * 0.5),
         nome: letra * dist * Math.min(compr / 18, 1),
         grupo: letra * (1 - dist) * (f > 0.5 ? 1 : 0.5),
-        estoque: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9)
+        estoque: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9),
+        saldo: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6),
+        local: letra * (new Set(vals).size <= 6 ? 0.3 : 0),
+        custo: num * decim * 0.5
       }
     };
   }
 
   // devolve { cab, dados, colunas: [{i, titulo, exemplo}], mapa: {campo: i|-1}, aviso }
-  function detectar(linhas) {
+  function detectar(linhas, campos) {
+    campos = campos || CAMPOS;
     if (!linhas.length) throw new Error('O arquivo está vazio.');
     const largura = Math.max(...linhas.slice(0, 200).map(l => l.length));
     // cabeçalho: entre as 10 primeiras, a linha com mais pistas de nome de coluna e sem cara de dado
     let iCab = -1, maisPistas = 0;
     linhas.slice(0, 10).forEach((l, i) => {
-      const p = l.filter(c => { const s = semAcento(c); return s && CAMPOS.some(k => PISTAS[k].test(s)); }).length;
+      const p = l.filter(c => { const s = semAcento(c); return s && campos.some(k => PISTAS[k].test(s)); }).length;
       if (p > maisPistas && p >= 2) { maisPistas = p; iCab = i; }
     });
     const cab = iCab >= 0 ? linhas[iCab] : [];
@@ -87,12 +95,13 @@
     const notas = [];
     for (let j = 0; j < Math.max(largura, larguraDados); j++) {
       const p = pontuar(dados, j);
-      if (cabOk && cab[j]) { const s = semAcento(cab[j]); for (const k of CAMPOS) if (PISTAS[k].test(s)) p.nota[k] = (p.nota[k] || 0) + 0.6; }
+      if (cabOk && cab[j]) { const s = semAcento(cab[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
       notas.push(p);
     }
     const mapa = {}, usadas = new Set();
-    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35 };
-    for (const k of ['barras', 'codigo', 'nome', 'grupo', 'estoque']) {
+    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45 };
+    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'saldo', 'estoque', 'custo'].filter(k => campos.includes(k));
+    for (const k of ordemBusca) {
       let melhor = -1, v = minimo[k];
       notas.forEach((p, j) => { if (!usadas.has(j) && p.f > 0 && (p.nota[k] || 0) > v) { v = p.nota[k]; melhor = j; } });
       mapa[k] = melhor; if (melhor >= 0) usadas.add(melhor);
@@ -142,5 +151,24 @@
     return { novos, alterados, iguais, mantidos };
   }
 
-  raiz.Planilha = { lerTexto, detectar, montar, comparar, CAMPOS, ROTULO, limparCodigo, numero };
+  // relatório de posição: um item por código e local; linhas repetidas somam
+  function montarPosicao(dados, mapa) {
+    if (!(mapa.codigo >= 0)) throw new Error('Escolha a coluna do código do produto.');
+    if (!(mapa.saldo >= 0)) throw new Error('Escolha a coluna do saldo em estoque.');
+    const porChave = new Map(), recusadas = [];
+    dados.forEach((l, k) => {
+      const c = limparCodigo(l[mapa.codigo]); if (!c) return;
+      if (!/^[A-Za-z0-9._-]{1,30}$/.test(c)) { recusadas.push({ linha: k + 1, motivo: 'código inválido: ' + c }); return; }
+      const bruto = String(l[mapa.saldo] || '').trim(), s = bruto === '' ? 0 : numero(bruto);
+      if (s === null) { recusadas.push({ linha: k + 1, motivo: 'saldo inválido: ' + bruto }); return; }
+      const loc = mapa.local >= 0 ? String(l[mapa.local] || '').trim() : '';
+      const chave = c + '|' + loc; let x = porChave.get(chave);
+      if (!x) { x = { c, n: mapa.nome >= 0 ? String(l[mapa.nome] || '').trim() : '', g: mapa.grupo >= 0 ? String(l[mapa.grupo] || '').trim() : '', l: loc, s: 0, v: null }; porChave.set(chave, x); }
+      x.s += s;
+      if (mapa.custo >= 0 && x.v === null) x.v = numero(l[mapa.custo]);
+    });
+    return { itens: [...porChave.values()], recusadas };
+  }
+
+  raiz.Planilha = { lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
 })(typeof window !== 'undefined' ? window : globalThis);

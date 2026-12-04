@@ -76,9 +76,9 @@ const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario'];
+const TELAS = ['login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao'];
 // profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
-const PROF = { login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3 };
+const PROF = { login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1 };
 let TELA = '';
 function animar(el, cls) { el.classList.remove('anim-frente', 'anim-volta', 'anim-suave', 'anim-aba'); void el.offsetWidth; el.classList.add(cls); }
 function mostrarTela(t) {
@@ -102,6 +102,8 @@ function rota() {
   if (h === 'novo-transferencia' || h === 'novo-contagem') { prepNovo(h.slice(5)); mostrarTela('novo'); return; }
   if (h === 'leitura' && ATUAL) { mostrarTela('leitura'); entrarLeitura(); return; }
   if (h === 'finalizar' && ATUAL) { mostrarTela('finalizar'); prepFinalizar(); return; }
+  if (adm && h === 'posicao') { mostrarTela('posicao'); prepPosicao(); return; }
+  if (adm && h === 'revisar' && REV) { mostrarTela('revisar'); prepRevisar(); return; }
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
@@ -166,38 +168,68 @@ function desenharInicio() {
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const esperando = !CARREGADO && !ab.length;
   $('andamento-bloco').hidden = !ab.length && !esperando;
-  $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('andamento').innerHTML = esperando ? esqueleto(2) : ab.map(s => `<li class="${pode('gestao') ? 'com-mais' : ''}"><button data-ses="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · ${s.status === 'finalizada' ? 'por ' + esc(s.finalizadaPor) : 'aberta por ' + esc(s.abertaPor)}${ATUAL && ATUAL.sessao.id === s.id ? ' · neste aparelho' : ''}</small>${pill(s)}</span>${pode('gestao') ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${botoesLinha('ses', s)}</li>`).join('');
   const pd = PENDENTES.slice().sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('pend-bloco').hidden = !pode('gestao') || !pd.length;
-  $('pendentes').innerHTML = pd.map(s => `<li><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('pendentes').innerHTML = pd.map(s => `<li class="com-mais"><button data-exp="${esc(s.id)}"><svg class="ic"><use href="${s.tipo.indexOf('transf') === 0 ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · finalizada por ${esc(s.finalizadaPor)}</small><span class="st st-parcial">Aguardando aprovação</span></span></button>${botoesLinha('ses', s)}</li>`).join('');
   desenharTarefas();
   statusSync();
   if (ABA === 'gestao') carregarHistorico();
 }
 /* histórico da gestão: requisições, transferências e contagens, cada uma abre a própria página */
-let HIST = LS.get('hist', null), HIST_F = '', HIST_N = 20, HIST_T = 0;
+let HIST = LS.get('hist', null), HIST_F = LS.get('histF', ''), HIST_ST = LS.get('histSt', ''), HIST_PER = LS.get('histPer', '30'), HIST_N = 30, HIST_T = 0;
 async function carregarHistorico(forcar) {
   desenharHistorico();
   if (!forcar && Date.now() - HIST_T < 8000) return;
   HIST_T = Date.now();
-  try { HIST = await api('historico', {}, !!HIST); LS.set('hist', HIST); desenharHistorico(); } catch (e) { if (!HIST) $('historico').innerHTML = `<li><div class="linha-info"><span class="txt"><small>${esc(e.message)}</small></span></div></li>`; }
+  try { HIST = await api('historico', {}, !!HIST); LS.set('hist', HIST); desenharHistorico(); } catch (e) { if (!HIST) $('historico').innerHTML = `<p class="ajuda">${esc(e.message)}</p>`; }
+}
+const isoLocal = d => { const x = new Date(d); return isNaN(x) ? '' : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const semAcentoTxt = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const GRUPO_ST = { aberta: 'andamento', pendente: 'andamento', em_separacao: 'andamento', finalizada: 'aguardando', liberada: 'aguardando', aprovada: 'concluida', recebida: 'concluida', cancelada: 'cancelada' };
+function rotuloDia(dia) {
+  const hoje = isoLocal(new Date()), ontem = isoLocal(Date.now() - 864e5);
+  const d = new Date(dia + 'T12:00:00'); if (isNaN(d)) return 'Sem data';
+  const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  return dia === hoje ? `Hoje <span>· ${dm}</span>` : dia === ontem ? `Ontem <span>· ${dm}</span>` : `${d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace(/^./, c => c.toUpperCase())} <span>· ${dm}</span>`;
 }
 function desenharHistorico() {
   for (const b of $('hist-filtro').children) b.setAttribute('aria-selected', b.dataset.f === HIST_F);
-  if (!HIST) { $('historico').innerHTML = esqueleto(4); return; }
+  $('hist-st').value = HIST_ST; $('hist-per').value = HIST_PER;
+  if (!HIST) { $('historico').innerHTML = '<ul class="lista-linhas" style="margin-top:12px">' + esqueleto(4) + '</ul>'; $('hist-cont').textContent = ''; return; }
+  const limite = HIST_PER === 'hoje' ? isoLocal(new Date()) : HIST_PER ? isoLocal(Date.now() - (Number(HIST_PER) - 1) * 864e5) : '';
+  const termos = semAcentoTxt($('hist-busca').value).split(/\s+/).filter(Boolean);
+  const passa = (st, dia, texto) => (!HIST_ST || GRUPO_ST[st] === HIST_ST) && (!limite || dia >= limite) && termos.every(t => texto.includes(t));
   const itens = [];
-  if (!HIST_F || HIST_F === 'req') for (const q of HIST.requisicoes) itens.push({ t: q.criadaEm, h: `<li><button data-hreq="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${esc(new Date(q.criadaEm).toLocaleDateString('pt-BR'))} · pedida por ${esc(q.criadaPor)}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>` });
+  if (!HIST_F || HIST_F === 'req') for (const q of HIST.requisicoes) {
+    const dia = isoLocal(q.criadaEm), txt = semAcentoTxt(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.recebidaPor, dataBR(dia), (REQST[q.status] || [''])[0]].join(' '));
+    if (!passa(q.status, dia, txt)) continue;
+    const mais = botoesLinha('req', q);
+    itens.push({ dia, t: q.criadaEm, h: `<li class="${mais ? 'com-mais' : ''}"><button data-hreq="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>pedida por ${esc(q.criadaPor)}${q.recebidaPor ? ' · recebida por ' + esc(q.recebidaPor) : ''}</small>${reqPill(q)}</span>${mais ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${mais}</li>` });
+  }
   for (const s of HIST.sessoes) {
     if (HIST_F === 'req' || (HIST_F === 'transf' && !ehTransf(s)) || (HIST_F === 'inv' && ehTransf(s))) continue;
-    itens.push({ t: s.abertaEm, h: `<li><button data-hses="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>${esc(dataBR(s.data))} · aberta por ${esc(s.abertaPor)}</small>${pill(s)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>` });
+    const dia = s.data || isoLocal(s.abertaEm), txt = semAcentoTxt([nomeS(s), s.abertaPor, s.finalizadaPor, s.aprovadaPor, dataBR(dia), 'lote ' + (s.lote || 1), ST[s.status] ? ST[s.status][0] : ''].join(' '));
+    if (!passa(s.status, dia, txt)) continue;
+    const mais = botoesLinha('ses', s);
+    itens.push({ dia, t: s.abertaEm, h: `<li class="${mais ? 'com-mais' : ''}"><button data-hses="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>aberta por ${esc(s.abertaPor)}${s.aprovadaPor ? ' · aprovada por ' + esc(s.aprovadaPor) : ''}</small>${pill(s)}</span>${mais ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${mais}</li>` });
   }
-  itens.sort((a, b) => String(b.t).localeCompare(String(a.t)));
-  $('historico').innerHTML = itens.length ? itens.slice(0, HIST_N).map(x => x.h).join('') + (itens.length > HIST_N ? '<li><button class="hist-mais" data-mais="1">Mostrar mais</button></li>' : '')
-    : '<li><div class="linha-info"><span class="txt"><small>Nada por aqui ainda.</small></span></div></li>';
+  itens.sort((a, b) => b.dia.localeCompare(a.dia) || String(b.t).localeCompare(String(a.t)));
+  $('hist-cont').textContent = itens.length + (itens.length === 1 ? ' operação' : ' operações') + (HIST_PER === 'hoje' ? ' hoje' : HIST_PER ? ' nos últimos ' + HIST_PER + ' dias' : '');
+  if (!itens.length) { $('historico').innerHTML = '<div class="vazio-aba"><strong>Nada com esses filtros</strong><span>Mude o período ou a situação.</span></div>'; return; }
+  let html = '', dia = null;
+  for (const x of itens.slice(0, HIST_N)) {
+    if (x.dia !== dia) { if (dia !== null) html += '</ul>'; html += `<h3 class="dia">${rotuloDia(x.dia)}</h3><ul class="lista-linhas">`; dia = x.dia; }
+    html += x.h;
+  }
+  $('historico').innerHTML = html + '</ul>' + (itens.length > HIST_N ? '<button class="hist-mais" data-mais="1">Mostrar mais</button>' : '');
 }
-$('hist-filtro').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; HIST_F = b.dataset.f; HIST_N = 20; desenharHistorico(); };
+$('hist-filtro').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; HIST_F = b.dataset.f; LS.set('histF', HIST_F); HIST_N = 30; desenharHistorico(); };
+$('hist-st').onchange = () => { HIST_ST = $('hist-st').value; LS.set('histSt', HIST_ST); HIST_N = 30; desenharHistorico(); };
+$('hist-per').onchange = () => { HIST_PER = $('hist-per').value; LS.set('histPer', HIST_PER); HIST_N = 30; desenharHistorico(); };
+$('hist-busca').oninput = () => { HIST_N = 30; desenharHistorico(); };
 $('historico').onclick = e => {
-  if (e.target.closest('[data-mais]')) { HIST_N += 20; desenharHistorico(); return; }
+  if (e.target.closest('[data-mais]')) { HIST_N += 30; desenharHistorico(); return; }
   const r = e.target.closest('button[data-hreq]'); if (r) { REQ_ID = r.dataset.hreq; LS.set('reqId', REQ_ID); location.hash = '#req'; return; }
   const b = e.target.closest('button[data-hses]'); if (!b) return;
   const s = HIST.sessoes.find(x => x.id === b.dataset.hses); if (!s) return;
@@ -227,7 +259,7 @@ $('tarefas').onclick = e => {
   else if (ir.indexOf('req:') === 0) { REQ_ID = ir.slice(4); LS.set('reqId', REQ_ID); location.hash = '#req'; }
   else location.hash = '#' + ir;
 };
-$('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; EXP_ALVO = b.dataset.exp; location.hash = '#exportar'; };
+$('pendentes').onclick = e => { const b = e.target.closest('button[data-exp]'); if (!b) return; const s = PENDENTES.find(x => x.id === b.dataset.exp); if (!s) return; ATUAL = { sessao: s, modo: LS.get('modo', 'pistola') }; LS.set('atual', ATUAL); location.hash = '#leitura'; };
 $('andamento').onclick = e => {
   const b = e.target.closest('button[data-ses]'); if (!b) return;
   const s = ABERTAS.find(x => x.id === b.dataset.ses); if (!s) return;
@@ -260,7 +292,7 @@ function desenharReqs() {
   $('req-bloco').hidden = !vis.length && !esperando;
   if (esperando) { $('reqs').innerHTML = esqueleto(3); return; }
   const sub = q => q.status === 'pendente' ? 'pedida por ' + q.criadaPor : q.status === 'em_separacao' ? 'separando: ' + q.separadaPor : q.status === 'liberada' ? 'liberada por ' + q.separadaPor : 'recebida por ' + q.recebidaPor;
-  $('reqs').innerHTML = vis.map(q => `<li><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('reqs').innerHTML = vis.map(q => `<li class="${pode('gestao') ? 'com-mais' : ''}"><button data-req="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>${q.itens.length} ${q.itens.length === 1 ? 'produto' : 'produtos'} · ${esc(sub(q))}</small>${reqPill(q)}</span>${pode('gestao') ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${botoesLinha('req', q)}</li>`).join('');
 }
 $('reqs').onclick = e => { const b = e.target.closest('button[data-req]'); if (!b) return; REQ_ID = b.dataset.req; LS.set('reqId', REQ_ID); location.hash = '#req'; };
 
@@ -317,6 +349,8 @@ let REQ_ATUAL = null;
 function desenharReq(q) {
   REQ_ATUAL = q;
   $('rd-ger').hidden = !pode('gestao') || q.status === 'excluida';
+  $('rd-adm').hidden = !pode('gestao') || !q.sessao || ['cancelada', 'excluida', 'pendente'].includes(q.status);
+  $('rd-txt').hidden = q.status !== 'recebida'; $('rd-rev').hidden = false;
   $('rd-tit').textContent = 'Requisição ' + q.numero; $('rd-sub').textContent = 'Pedida por ' + q.criadaPor + ' · ' + new Date(q.criadaEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const ordem = ['pendente', 'em_separacao', 'liberada', 'recebida'], pos = ordem.indexOf(q.status);
   for (const li of $('rd-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
@@ -479,10 +513,25 @@ function aplicarTrava() {
     $('reabrir').hidden = (total && !adm) || !!s.requisicao || s.status === 'cancelada' || s.status === 'excluida';
     if (s.status === 'cancelada' || s.status === 'excluida') $('trava-txt').textContent = ST[s.status][0] + (s.canceladaPor ? ' por ' + s.canceladaPor : '') + '.' + (pode('gestao') && s.status === 'cancelada' ? ' Para restaurar, toque em Gerenciar, no canto de cima.' : '');
     if (s.requisicao) { $('trava-tit').textContent = total ? 'Recebida na loja' : 'Liberada para a loja'; $('trava-txt').textContent = total ? 'Transferência totalmente finalizada.' : 'Aguardando a loja confirmar o recebimento. Se a loja devolver para correção, a separação reabre aqui.'; }
+    const g = pode('gestao') && !['cancelada', 'excluida'].includes(s.status);
+    $('trava-adm').hidden = !g; $('t-txt').hidden = !(s.status === 'aprovada' || (s.status === 'finalizada' && !s.requisicao));
+    $('t-txt').innerHTML = '<svg><use href="#i-baixar"/></svg>' + (s.status === 'aprovada' ? 'Baixar txt para o Cloudfy' : 'Aprovar e baixar txt');
+    $('reabrir').classList.toggle('pri', !g);
     $('ultimo').className = 'ultimo'; $('ultimo').innerHTML = '';
     totaisEquipe();
   } else { $('lidos-tit').textContent = 'Lidos por você'; lista(); trocarModo(ATUAL.modo || 'pistola'); }
 }
+$('t-txt').onclick = async () => {
+  const s = ATUAL && ATUAL.sessao; if (!s) return;
+  if (s.status === 'finalizada' && !confirmarDuplo($('t-txt'), 'Toque de novo para aprovar e baixar')) return;
+  ocupado($('t-txt'), true);
+  try {
+    if (s.status === 'finalizada') { const j = await api('aprovar', { sessao: s.id }); atualizarCaches(j.sessao); ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); }
+    await txtSessao(ATUAL.sessao, ATUAL.sessao.requisicao && ATUAL.req ? arqReq(ATUAL.req) : '');
+  } catch (e) { toast(e.message); }
+  ocupado($('t-txt'), false); aplicarTrava();
+};
+$('t-rev').onclick = () => abrirRevisao({ tipo: 'ses', s: ATUAL.sessao, volta: '#leitura' });
 $('reabrir').onclick = async () => {
   if (!confirmarDuplo($('reabrir'), 'Toque de novo para reabrir')) return;
   ocupado($('reabrir'), true);
@@ -498,7 +547,7 @@ $('reabrir').onclick = async () => {
 };
 // bloqueada: mostra o total de toda a equipe, não só o deste aparelho
 async function totaisEquipe() {
-  const s = ATUAL.sessao; $('lidos-tit').textContent = 'Lido por toda a equipe';
+  const s = ATUAL.sessao; $('lidos-tit').textContent = 'Lido pela equipe';
   $('lista').innerHTML = esqueleto(3);
   try {
     const r = await api('resumo', { sessao: s.id }, true); if (!ATUAL || ATUAL.sessao.id !== s.id || !travada()) return;
@@ -582,9 +631,9 @@ $('lista').onclick = e => {
 };
 /* quantidade de uma leitura: toque no número do último lido */
 let ULT = null, TF = '';
-let TF_CB = null;
-function abrirTecladoPara(nome, q, cb, rotulo) {
-  TF = ''; TF_CB = cb; $('tf-nome').textContent = nome; $('tf-visor').textContent = q;
+let TF_CB = null, TF_MIN = 1;
+function abrirTecladoPara(nome, q, cb, rotulo, minimo) {
+  TF = ''; TF_CB = cb; TF_MIN = minimo === 0 ? 0 : 1; $('tf-nome').textContent = nome; $('tf-visor').textContent = q;
   $('tf-rot').textContent = rotulo || 'Quantas unidades nesta leitura?';
   abrirFolha('tf'); if (document.activeElement) document.activeElement.blur();
 }
@@ -596,14 +645,18 @@ function abrirTeclado() {
     mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + n + (n > 1 ? ' unidades' : ' unidade'), meus()[ULT.c] || 0);
   });
 }
-function fecharTeclado() { fecharFolha('tf'); focarPistola(); setTimeout(focarPistola, 30); }
+function fecharTeclado() {
+  fecharFolha('tf');
+  if (ATUAL && ATUAL.modo === 'digitar' && !$('v-leitura').hidden) { setTimeout(() => $('dig').focus({ preventScroll: true }), 30); return; }
+  focarPistola(); setTimeout(focarPistola, 30);
+}
 function tecla(k) {
   if (k === 'C') TF = ''; else if (k === 'B') TF = TF.slice(0, -1); else if (TF.length < 4) TF = (TF === '0' ? '' : TF) + k;
   $('tf-visor').textContent = TF || '0';
 }
 function confirmarQtd() {
   const n = parseInt(TF || $('tf-visor').textContent, 10);
-  if (!(n >= 1)) { toast('Informe pelo menos 1. Para retirar, use o − na lista.'); return; }
+  if (!(n >= TF_MIN)) { toast(TF_MIN ? 'Informe pelo menos 1. Para retirar, use o − na lista.' : 'Informe a quantidade.'); return; }
   const cb = TF_CB; fecharTeclado(); if (cb) cb(n);
 }
 $('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
@@ -656,7 +709,7 @@ $('f-ok').onclick = async () => {
   const s = ATUAL.sessao; ocupado($('f-ok'), true);
   try {
     const nr = LS.get('nr_' + s.id, {});
-    if (Object.keys(nr).length) { try { await api('naoCadastrados', { sessao: s.id, codigos: nr }); LS.del('nr_' + s.id); } catch (e) {} }
+    LS.del('nr_' + s.id); // códigos não cadastrados são aviso para quem opera; não vão para a gestão
     if (ATUAL.req) {
       const q = await api('reqLiberar', { req: ATUAL.req.id });
       const k = REQS.findIndex(x => x.id === q.requisicao.id); if (k >= 0) REQS[k] = q.requisicao; LS.set('reqs', REQS);
@@ -680,15 +733,40 @@ $('codigo').addEventListener('blur', () => estadoPistola(false));
 $('codigo').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const v = e.target.value; e.target.value = ''; ler(v, 'pistola'); });
 document.addEventListener('click', () => setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) focarPistola(); }, 0));
 
-/* digitar */
-$('dig').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dig-ok').click(); } });
-$('dig-ok').onclick = () => { const v = $('dig').value; if (ler(v, 'digitado')) $('dig').value = ''; $('dig').focus(); };
-$('q').oninput = () => {
-  const t = $('q').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length) { $('qres').innerHTML = ''; return; }
-  const r = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 30);
-  $('qres').innerHTML = r.length ? r.map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('') : '<li class="ajuda">Nenhum produto com esse nome.</li>';
-};
-$('qres').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) ler(b.dataset.c, 'busca por nome'); };
+/* digitar: tudo pelo teclado. Enter escolhe o produto, digita a quantidade, Enter soma.
+   Produto que aparece em mais de uma estante: buscar de novo e informar só a quantidade desta estante; o app soma ao que já foi contado. */
+let DIG_RES = [], DIG_SEL = 0;
+function buscarDig() {
+  const raw = $('dig').value.trim(), t = raw.toUpperCase().split(/\s+/).filter(Boolean);
+  const exato = raw ? achar(raw.replace(/\s+/g, '')) : null;
+  DIG_RES = t.length ? [...(exato ? [exato] : []), ...CAT.filter(p => p !== exato && t.every(w => p.n.toUpperCase().includes(w) || p.c === w))].slice(0, 30) : [];
+  DIG_SEL = 0; desenharDig();
+}
+function desenharDig() {
+  const m = meus();
+  $('qres').innerHTML = DIG_RES.length ? DIG_RES.map((p, i) => `<li><button data-c="${esc(p.c)}" class="${i === DIG_SEL ? 'sel' : ''}" role="option" aria-selected="${i === DIG_SEL}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small>${m[p.c] ? `<span class="etq">já contado ${m[p.c]}</span>` : ''}</button></li>`).join('')
+    : $('dig').value.trim() ? '<li class="ajuda">Nenhum produto encontrado. Enter registra como código não cadastrado.</li>' : '';
+  const sel = $('qres').querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
+}
+function escolherDig(p) {
+  if (!ATUAL) return;
+  if (travada()) { som(false); toast('Contagem finalizada. Reabra para alterar.'); return; }
+  const ja = meus()[p.c] || 0;
+  abrirTecladoPara(p.n, 1, n => {
+    registrar(p.c, n, 'digitado'); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: n, origem: 'digitado' };
+    mostrar('ok', p.n, 'Cód. ' + p.c + ' · +' + n + ' agora' + (ja ? ' · ' + ja + ' antes' : ''), meus()[p.c] || 0);
+    $('dig').value = ''; DIG_RES = []; desenharDig();
+  }, ja ? 'Quantas unidades aqui? Já contado: ' + ja + '. O app soma.' : 'Quantas unidades?');
+}
+$('dig').oninput = buscarDig;
+$('dig').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!DIG_RES.length) return; e.preventDefault(); DIG_SEL = (DIG_SEL + (e.key === 'ArrowDown' ? 1 : -1) + DIG_RES.length) % DIG_RES.length; desenharDig(); return; }
+  if (e.key === 'Escape') { $('dig').value = ''; DIG_RES = []; desenharDig(); return; }
+  if (e.key !== 'Enter') return; e.preventDefault();
+  if (DIG_RES[DIG_SEL]) escolherDig(DIG_RES[DIG_SEL]);
+  else if ($('dig').value.trim()) { ler($('dig').value, 'digitado'); $('dig').value = ''; }
+});
+$('qres').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && porCod[b.dataset.c]) escolherDig(porCod[b.dataset.c]); };
 
 /* câmera */
 let CAM_ABRINDO = false, CAM_FALHOU = false;
@@ -797,6 +875,11 @@ let SESSOES = [];
 async function carregarSessoes() { const j = await api('sessoes'); SESSOES = j.sessoes; }
 const STATUS = { aberta: 'em aberto', finalizada: 'parcial', aprovada: 'total' };
 const optSes = (lista, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + lista.map(s => `<option value="${esc(s.id)}">${esc(nomeS(s))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${STATUS[s.status] || s.status}</option>`).join('');
+const rotuloOp = s => s.requisicao ? 'Requisição ' + (s.reqNumero || '') : nomeS(s);
+function optOperacoes(lista) {
+  const g = [['Requisições', lista.filter(s => s.requisicao)], ['Transferências', lista.filter(s => !s.requisicao && ehTransf(s))], ['Contagens', lista.filter(s => !ehTransf(s))]];
+  return g.filter(x => x[1].length).map(([t, l]) => `<optgroup label="${t}">` + l.map(s => `<option value="${esc(s.id)}">${esc(rotuloOp(s))} · ${esc(dataBR(s.data) || s.abertaEm.slice(0, 10))} · ${STATUS[s.status] || s.status}</option>`).join('') + '</optgroup>').join('');
+}
 const grupos = () => [...new Set(CAT.map(p => p.gr))].sort((a, b) => a.localeCompare(b, 'pt'));
 async function prepConferencia() {
   $('c-grupo').innerHTML = '<option value="">Todos os grupos</option>' + grupos().map(g => `<option>${esc(g)}</option>`).join('');
@@ -805,6 +888,9 @@ async function prepConferencia() {
     await carregarSessoes();
     $('c-loja').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_loja'), 'Não usar');
     $('c-est').innerHTML = optSes(SESSOES.filter(s => s.tipo === 'inv_estoque'), 'Não usar');
+    POSICOES = (await api('posicoes', {}, true)).posicoes;
+    $('c-posicao').innerHTML = POSICOES.map((p, i) => `<option value="${esc(p.id)}">Posição de ${esc(quandoBR(p.quando))}${i ? '' : ' (mais recente)'} · ${esc(p.arquivo || '')}</option>`).join('') + '<option value="cadastro">Estoque da lista de produtos</option>';
+    if (POS_ALVO) { $('c-posicao').value = POS_ALVO; POS_ALVO = ''; }
   } catch (e) { $('c-pos').textContent = e.message; }
 }
 let DADOS_CONF = null;
@@ -813,7 +899,7 @@ $('c-ir').onclick = async () => {
   if (!loja && !est) { $('c-pos').textContent = 'Escolha pelo menos uma contagem.'; return; }
   $('c-pos').textContent = ''; ocupado($('c-ir'), true);
   $('c-tab').innerHTML = Array.from({ length: 4 }, () => '<tr class="esq"><td colspan="6"><span class="esq-l t"></span></td></tr>').join('');
-  try { DADOS_CONF = await api('conferencia', { loja, estoque: est }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; $('c-tab').innerHTML = ''; }
+  try { DADOS_CONF = await api('conferencia', { loja, estoque: est, posicao: $('c-posicao').value }); desenharConf(); } catch (e) { $('c-pos').textContent = e.message; $('c-tab').innerHTML = ''; }
   ocupado($('c-ir'), false);
 };
 for (const id of ['c-grupo', 'c-ver', 'c-zero']) $(id).onchange = () => DADOS_CONF && desenharConf();
@@ -830,19 +916,19 @@ function desenharConf() {
   const f = x => x > 0 ? `<span class="pos">+${x}</span>` : x < 0 ? `<span class="neg">${x}</span>` : '0';
   $('c-tab').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.p ? r.p.n : 'Produto ' + r.k)} <small>${esc(r.k)}${r.sis < 0 ? ' · saldo negativo no sistema' : ''}</small></td><td class="n">${r.l}</td><td class="n">${r.e}</td><td class="n"><b>${r.t}</b></td><td class="n">${r.sis}</td><td class="n">${f(r.d)}</td></tr>`).join('')
     : `<tr><td colspan="6" class="vazio">${n ? 'Nenhuma divergência.' : 'Nada contado neste grupo.'}</td></tr>`;
+  if (j.posicao) { $('c-pos').textContent = 'Saldo da posição de estoque de ' + quandoBR(j.posicao.quando) + (j.posicao.arquivo ? ' (' + j.posicao.arquivo + ')' : '') + '. Vendas posteriores aparecem como falta.'; return; }
   const d = j.posicaoEm ? new Date(j.posicaoEm) : null;
-  $('c-pos').textContent = 'Saldo do sistema carregado em ' + (d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida') + '. Vendas posteriores aparecem como falta.';
+  $('c-pos').textContent = 'Saldo da lista de produtos, carregada em ' + (d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'data desconhecida') + '. Vendas posteriores aparecem como falta.';
 }
 
 /* ---------- gestão: exportar ---------- */
 async function prepExportar() {
   $('e-grupo').innerHTML = grupos().map(g => `<option>${esc(g)}</option>`).join('');
-  try { await carregarSessoes(); $('e-ses').innerHTML = optSes(SESSOES); if (EXP_ALVO && SESSOES.find(s => s.id === EXP_ALVO)) $('e-ses').value = EXP_ALVO; EXP_ALVO = ''; await infoExport(); } catch (e) { $('e-info').textContent = e.message; }
+  try { await carregarSessoes(); $('e-ses').innerHTML = optOperacoes(SESSOES); if (EXP_ALVO && SESSOES.find(s => s.id === EXP_ALVO)) $('e-ses').value = EXP_ALVO; EXP_ALVO = ''; await infoExport(); } catch (e) { $('e-info').textContent = e.message; }
 }
 async function infoExport() {
-  $('e-nc').hidden = true;
   const id = $('e-ses').value; $('e-saida').value = ''; TXT = ''; $('e-baixar').disabled = $('e-copiar').disabled = true; $('e-msg').textContent = '';
-  const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma contagem ainda.'; return; }
+  const s = SESSOES.find(x => x.id === id); if (!s) { $('e-info').textContent = 'Nenhuma operação ainda.'; return; }
   const tr = s.tipo.indexOf('transf') === 0;
   const ordem = ['aberta', 'finalizada', 'aprovada'], pos = ordem.indexOf(s.status);
   for (const li of $('e-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }
@@ -858,14 +944,11 @@ async function infoExport() {
     const ks = Object.keys(r.totais).filter(k => r.totais[k] > 0), un = ks.reduce((a, k) => a + r.totais[k], 0);
     const pu = Object.entries(r.porUsuario).filter(x => x[1]).map(([u, q]) => `${u} ${q}`).join(', ');
     $('e-info').textContent = `${ks.length} produtos, ${un} unidades, ${r.leituras} leituras.` + (pu ? ' Por pessoa: ' + pu + '.' : '');
-    const nc = r.naoCadastrados || [];
-    $('e-nc').hidden = !nc.length;
-    $('e-nc').innerHTML = nc.length ? '<strong>Códigos não cadastrados</strong><span>' + nc.map(x => esc(x.codigo) + ' (' + esc(x.usuario) + (x.vezes > 1 ? ', ' + x.vezes + 'x' : '') + ')').join(', ') + '</span><small>Ficaram fora do arquivo. Cadastre no Cloudfy e lance à parte.</small>' : '';
   } catch (e) { $('e-info').textContent = e.message; }
 }
 $('e-ses').onchange = infoExport;
 let TXT = '';
-const nomeArq = () => { const s = SESSOES.find(x => x.id === $('e-ses').value); if (!s) return 'contagem.txt'; return ({ transferencia: 'transferencia_estoque_loja', transf_retorno: 'transferencia_loja_estoque', inv_loja: 'inventario_loja', inv_estoque: 'inventario_estoque' }[s.tipo] || s.tipo) + '_' + (s.data || s.id) + '.txt'; };
+const nomeArq = () => { const s = SESSOES.find(x => x.id === $('e-ses').value); if (!s) return 'operacao.txt'; return s.requisicao ? 'requisicao_' + (s.reqNumero || '') + '_' + s.data + '.txt' : arqSessao(s); };
 $('e-gerar').onclick = async () => {
   const id = $('e-ses').value; if (!id) return;
   ocupado($('e-gerar'), true);
@@ -881,7 +964,7 @@ $('e-copiar').onclick = async () => { try { await navigator.clipboard.writeText(
 async function mudarStatus(acao, botao, texto) {
   const id = $('e-ses').value; if (!id || !confirmarDuplo(botao, texto)) return;
   ocupado(botao, true);
-  try { await api(acao, { sessao: id }); toast({ finalizar: 'Finalizado parcialmente.', cancelar: 'Contagem cancelada.', aprovar: 'Totalmente finalizada.', reabrir: 'Contagem reaberta.' }[acao]); ABERTAS = ABERTAS.filter(s => s.id !== id); PENDENTES = PENDENTES.filter(s => s.id !== id); LS.set('abertas', ABERTAS); LS.set('pendentes', PENDENTES); EXP_ALVO = id; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
+  try { await api(acao, { sessao: id }); toast({ finalizar: 'Finalizado parcialmente.', cancelar: 'Cancelada.', aprovar: 'Totalmente finalizada.', reabrir: 'Reaberta.' }[acao]); ABERTAS = ABERTAS.filter(s => s.id !== id); PENDENTES = PENDENTES.filter(s => s.id !== id); LS.set('abertas', ABERTAS); LS.set('pendentes', PENDENTES); EXP_ALVO = id; await prepExportar(); } catch (e) { $('e-msg').textContent = e.message; }
   ocupado(botao, false);
 }
 $('e-final').onclick = () => mudarStatus('finalizar', $('e-final'), 'Toque de novo para finalizar');
@@ -1007,44 +1090,218 @@ async function txtSessao(s, nome) {
   if (!j.texto) throw new Error('Nada para exportar: nenhum produto lido.');
   baixarTxt(nome || arqSessao(s), j.texto); toast('Arquivo ' + (nome || arqSessao(s)) + ' baixado. ' + j.texto.split('\r\n').length + ' linhas no formato código;quantidade.', 5000);
 }
-// depois de uma ação na sessão aberta nesta tela
-function aplicarSessao(s, msg) {
-  ATUAL.sessao = s; LS.set('atual', ATUAL);
+const arqReq = q => 'requisicao_' + q.numero + '_' + String(q.recebidaEm || q.criadaEm).slice(0, 10) + '.txt';
+function atualizarCaches(s) {
   ABERTAS = ABERTAS.filter(x => x.id !== s.id); if (s.status === 'aberta' || s.status === 'finalizada') ABERTAS.push(s); LS.set('abertas', ABERTAS);
   PENDENTES = PENDENTES.filter(x => x.id !== s.id); if (s.status === 'finalizada' && !s.requisicao) PENDENTES.push(s); LS.set('pendentes', PENDENTES);
   HIST_T = 0; if (HIST) { HIST.sessoes = HIST.sessoes.map(x => x.id === s.id ? s : x).filter(x => x.status !== 'excluida'); LS.set('hist', HIST); }
-  toast(msg);
-  if (s.status === 'excluida') { ATUAL = null; LS.del('atual'); location.hash = '#gestao'; return; }
+  if (ATUAL && ATUAL.sessao.id === s.id) { if (s.status === 'excluida') { ATUAL = null; LS.del('atual'); } else { ATUAL.sessao = s; LS.set('atual', ATUAL); } }
+}
+function atualizarCacheReq(q) {
+  REQS = REQS.map(x => x.id === q.id ? q : x).filter(x => x.status !== 'excluida' && x.status !== 'cancelada'); LS.set('reqs', REQS);
+  HIST_T = 0; if (HIST) { HIST.requisicoes = HIST.requisicoes.map(x => x.id === q.id ? q : x).filter(x => x.status !== 'excluida'); LS.set('hist', HIST); }
+}
+// na página da operação
+function aplicarSessao(s, msg) {
+  atualizarCaches(s); toast(msg);
+  if (s.status === 'excluida') { location.hash = '#gestao'; return; }
   aplicarTrava(); atualizarCancelar();
 }
-$('r-ger').onclick = () => {
-  const s = ATUAL && ATUAL.sessao; if (!s) return;
-  const adm = pode('acessos'), ops = [], nome = titS(s).toLowerCase();
-  const garantirEnvio = async () => { if (fila().some(l => l.s === s.id)) { await enviar(); if (fila().some(l => l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
-  if (s.status === 'aberta') {
-    ops.push({ ic: '#i-ok', t: 'Finalizar parcialmente', s: 'Bloqueia e aguarda aprovação', fn: async () => { await garantirEnvio(); aplicarSessao((await api('finalizar', { sessao: s.id })).sessao, 'Finalizado parcialmente.'); } });
-    ops.push({ ic: '#i-ok', t: 'Finalizar e aprovar', s: 'Fica totalmente finalizada, pronta para o txt', confirmar: 'Toque de novo para finalizar e aprovar', fn: async () => { await garantirEnvio(); await api('finalizar', { sessao: s.id }); aplicarSessao((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.'); } });
-  }
-  if (s.status === 'finalizada') ops.push({ ic: '#i-ok', t: 'Aprovar', s: 'Fica totalmente finalizada, pronta para o txt', fn: async () => aplicarSessao((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.') });
-  if (s.status === 'aprovada') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'Uma linha por produto: código;quantidade', fn: () => txtSessao(s) });
-  if (s.status === 'finalizada' || s.status === 'aprovada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para Em aberto e libera as leituras', confirmar: 'Toque de novo para reabrir', fn: async () => aplicarSessao((await api('reabrir', { sessao: s.id })).sessao, 'Reaberta.') });
-  if (s.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: 'Volta para Em aberto com as leituras que tinha', fn: async () => aplicarSessao((await api('reabrir', { sessao: s.id })).sessao, 'Restaurada.') });
-  if (s.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => aplicarSessao((await api('cancelar', { sessao: s.id })).sessao, 'Cancelada.') });
-  if (adm) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app de vez; o registro fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir de vez', fn: async () => aplicarSessao((await api('excluir', { sessao: s.id })).sessao, 'Excluída.') });
-  abrirGer(nomeS(s), dataBR(s.data) + ' · ' + ST[s.status][0], ops);
-};
-$('rd-ger').onclick = () => {
-  const q = REQ_ATUAL; if (!q) return;
+// numa lista (Início, Gestão, Histórico)
+function aplicarNaLista(s, msg) { atualizarCaches(s); toast(msg); desenharInicio(); }
+function abrirRevisao(alvo) { REV = Object.assign({ volta: location.hash || '#inicio' }, alvo); location.hash = '#revisar'; }
+
+function opsSessao(s, aplicar) {
   const adm = pode('acessos'), ops = [];
-  const feito = (j, msg) => { atualizarReq(j.requisicao); HIST_T = 0; if (HIST) { HIST.requisicoes = HIST.requisicoes.map(x => x.id === q.id ? j.requisicao : x).filter(x => x.status !== 'excluida'); LS.set('hist', HIST); } toast(msg); if (j.requisicao.status === 'excluida') { REQS = REQS.filter(x => x.id !== q.id); LS.set('reqs', REQS); location.hash = '#gestao'; } };
+  const garantirEnvio = async () => { if (fila().some(l => l.s === s.id)) { await enviar(); if (fila().some(l => l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
+  if (s.status === 'aprovada') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'Uma linha por produto: código;quantidade', fn: () => txtSessao(s) });
+  if (s.status === 'aberta') {
+    ops.push({ ic: '#i-ok', t: 'Finalizar parcialmente', s: 'Bloqueia e aguarda aprovação', fn: async () => { await garantirEnvio(); aplicar((await api('finalizar', { sessao: s.id })).sessao, 'Finalizado parcialmente.'); } });
+    ops.push({ ic: '#i-ok', t: 'Finalizar e aprovar', s: 'Fica totalmente finalizada, pronta para o txt', confirmar: 'Toque de novo para finalizar e aprovar', fn: async () => { await garantirEnvio(); await api('finalizar', { sessao: s.id }); aplicar((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.'); } });
+  }
+  if (s.status === 'finalizada') ops.push({ ic: '#i-ok', t: 'Aprovar', s: 'Fica totalmente finalizada, pronta para o txt', fn: async () => aplicar((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.') });
+  if (s.status !== 'cancelada') ops.push({ ic: '#i-contar', t: 'Revisar e alterar quantidades', s: 'Corrige o total de cada produto sem reabrir', fn: async () => { setTimeout(() => abrirRevisao({ tipo: 'ses', s }), 50); } });
+  if (s.status === 'finalizada' || s.status === 'aprovada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para Em aberto e libera as leituras', confirmar: 'Toque de novo para reabrir', fn: async () => aplicar((await api('reabrir', { sessao: s.id })).sessao, 'Reaberta.') });
+  if (s.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: 'Volta para Em aberto com as leituras que tinha', fn: async () => aplicar((await api('reabrir', { sessao: s.id })).sessao, 'Restaurada.') });
+  if (s.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => aplicar((await api('cancelar', { sessao: s.id })).sessao, 'Cancelada.') });
+  if (adm) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app de vez; o registro fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir de vez', fn: async () => aplicar((await api('excluir', { sessao: s.id })).sessao, 'Excluída.') });
+  return ops;
+}
+function opsReq(q, feito) {
+  const adm = pode('acessos'), ops = [];
+  if (q.status === 'recebida') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'O que foi enviado à loja: código;quantidade', fn: () => txtSessao({ id: q.sessao }, arqReq(q)) });
   if (q.status === 'em_separacao' || q.status === 'liberada') ops.push({ ic: '#i-caixa', t: 'Marcar como recebida', s: q.status === 'em_separacao' ? 'Libera o que foi separado e dá como recebido na loja' : 'Dá como recebida na loja, sem esperar a vendedora', confirmar: 'Toque de novo para marcar como recebida', fn: async () => feito(await api('reqReceber', { req: q.id }), 'Requisição ' + q.numero + ' recebida. Transferência totalmente finalizada.') });
-  if (q.status === 'recebida') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'O que foi enviado à loja: código;quantidade', fn: () => txtSessao({ id: q.sessao }, 'requisicao_' + q.numero + '_' + String(q.recebidaEm || q.criadaEm).slice(0, 10) + '.txt') });
+  if (q.sessao && q.status !== 'cancelada') ops.push({ ic: '#i-contar', t: 'Revisar e alterar quantidades', s: 'Corrige o que foi enviado sem reabrir', fn: async () => { setTimeout(() => abrirRevisao({ tipo: 'req', q }), 50); } });
   if (q.status === 'recebida') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para A caminho da loja', confirmar: 'Toque de novo para reabrir', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Requisição reaberta: a caminho da loja.') });
   if (q.status === 'liberada') ops.push({ ic: '#i-voltar-c', t: 'Reabrir separação', s: 'Volta para o estoque corrigir', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Separação reaberta.') });
   if (q.status === 'cancelada') ops.push({ ic: '#i-voltar-c', t: 'Restaurar', s: q.sessao ? 'Volta para Em separação' : 'Volta para Pedida', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Requisição restaurada.') });
   if (q.status !== 'cancelada') ops.push({ ic: '#i-x', t: 'Cancelar', s: 'Sai das listas e do txt; dá para restaurar', perigo: true, confirmar: 'Toque de novo para cancelar', fn: async () => feito(await api('reqCancelar', { req: q.id }), 'Requisição cancelada.') });
   if (adm) ops.push({ ic: '#i-lixo', t: 'Excluir', s: 'Some do app de vez; o registro fica na planilha', perigo: true, confirmar: 'Toque de novo para excluir de vez', fn: async () => feito(await api('reqExcluir', { req: q.id }), 'Requisição excluída.') });
-  abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], ops);
+  return ops;
+}
+$('r-ger').onclick = () => { const s = ATUAL && ATUAL.sessao; if (s) abrirGer(nomeS(s), dataBR(s.data) + ' · ' + ST[s.status][0], opsSessao(s, aplicarSessao)); };
+$('rd-ger').onclick = () => {
+  const q = REQ_ATUAL; if (!q) return;
+  abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], opsReq(q, (j, msg) => { atualizarReq(j.requisicao); atualizarCacheReq(j.requisicao); toast(msg); if (j.requisicao.status === 'excluida') location.hash = '#gestao'; }));
+};
+$('rd-txt').onclick = async () => { const q = REQ_ATUAL; if (!q) return; ocupado($('rd-txt'), true); try { await txtSessao({ id: q.sessao }, arqReq(q)); } catch (e) { $('rd-msg').textContent = e.message; } ocupado($('rd-txt'), false); };
+$('rd-rev').onclick = () => REQ_ATUAL && abrirRevisao({ tipo: 'req', q: REQ_ATUAL, volta: '#req' });
+
+/* botões de gerenciar e de txt nas linhas das listas (só gestão) */
+const acharSes = id => [...ABERTAS, ...PENDENTES, ...(HIST ? HIST.sessoes : [])].find(x => x.id === id);
+const acharReq = id => [...REQS, ...(HIST ? HIST.requisicoes : [])].find(x => x.id === id);
+function botoesLinha(tipo, o) {
+  if (!pode('gestao')) return '';
+  const txt = tipo === 'ses' ? o.status === 'aprovada' : o.status === 'recebida';
+  return (txt ? `<button class="linha-mais txt-b" data-txt-${tipo}="${esc(o.id)}" aria-label="Baixar txt"><svg><use href="#i-baixar"/></svg></button>` : '') + `<button class="linha-mais" data-mais-${tipo}="${esc(o.id)}" aria-label="Gerenciar"><svg><use href="#i-mais-h"/></svg></button>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-mais-ses],[data-mais-req],[data-txt-ses],[data-txt-req]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const d = b.dataset;
+  if (d.maisSes) { const s = acharSes(d.maisSes); if (s) abrirGer(nomeS(s), dataBR(s.data) + ' · ' + ST[s.status][0], opsSessao(s, aplicarNaLista)); return; }
+  if (d.maisReq) { const q = acharReq(d.maisReq); if (q) abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], opsReq(q, (j, msg) => { atualizarCacheReq(j.requisicao); toast(msg); desenharInicio(); })); return; }
+  b.classList.add('indo');
+  try { if (d.txtSes) await txtSessao(acharSes(d.txtSes)); else { const q = acharReq(d.txtReq); await txtSessao({ id: q.sessao }, arqReq(q)); } } catch (err) { toast(err.message); }
+  b.classList.remove('indo');
+}, true);
+
+/* ---------- gestão: revisar e alterar quantidades ---------- */
+let REV = null, REV_TOT = {}, REV_MUD = new Set();
+async function prepRevisar() {
+  const sid = REV.tipo === 'req' ? REV.q.sessao : REV.s.id; REV.sid = sid;
+  $('rv-tit').textContent = REV.tipo === 'req' ? 'Requisição ' + REV.q.numero : titS(REV.s);
+  $('rv-sub').textContent = 'Revisar quantidades' + (REV.tipo === 'ses' ? ' · ' + dataBR(REV.s.data) : '');
+  $('rv-voltar').setAttribute('href', REV.volta || '#inicio');
+  $('rv-busca').value = ''; $('rv-res').innerHTML = ''; $('rv-msg').textContent = ''; $('rv-pessoas').textContent = '';
+  $('rv-lista').innerHTML = esqueleto(4); REV_MUD = new Set();
+  try { const r = await api('resumo', { sessao: sid }); REV_TOT = r.totais; REV.porUsuario = r.porUsuario; desenharRevisar(); }
+  catch (e) { $('rv-msg').textContent = e.message; $('rv-lista').innerHTML = ''; }
+}
+function desenharRevisar() {
+  const ped = REV.tipo === 'req' ? Object.fromEntries(REV.q.itens.map(i => [i.c, i.q])) : {};
+  const ks = [...new Set([...Object.keys(REV_TOT).filter(k => REV_TOT[k] > 0), ...Object.keys(ped), ...REV_MUD])].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt'));
+  const un = ks.reduce((a, k) => a + (REV_TOT[k] || 0), 0);
+  $('rv-resumo').innerHTML = pl(ks.filter(k => REV_TOT[k] > 0).length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
+  $('rv-lista').innerHTML = ks.length ? ks.map(c => `<li><div class="l-nome">${esc(nomeDe(c))}<small>${esc(c)}${ped[c] != null ? ' · pedido ' + ped[c] : ''}${REV_MUD.has(c) ? ' · alterado agora' : ''}</small></div><button class="rv-qt${REV_MUD.has(c) ? ' mudou' : ''}" data-c="${esc(c)}" aria-label="Alterar quantidade de ${esc(nomeDe(c))}">${REV_TOT[c] || 0}</button></li>`).join('') : '<li class="vazio">Nenhum produto. Use a busca acima para adicionar.</li>';
+  const pu = Object.entries(REV.porUsuario || {}).filter(x => x[1]).map(([u, q]) => u + ' ' + q).join(' · ');
+  $('rv-pessoas').textContent = pu ? 'Lido por: ' + pu : '';
+}
+function editarRev(c) { abrirTecladoPara(nomeDe(c), REV_TOT[c] || 0, n => ajustarRev(c, n), 'Total deste produto na operação', 0); }
+async function ajustarRev(c, n) {
+  const b = document.querySelector(`.rv-qt[data-c="${CSS.escape(c)}"]`); if (b) { b.classList.add('indo'); b.textContent = n; }
+  $('rv-msg').textContent = '';
+  try { const j = await api('ajustar', { sessao: REV.sid, c, total: n }); REV_TOT = j.totais; REV_MUD.add(c); REV.porUsuario = null; desenharRevisar(); toast(nomeDe(c) + ': agora ' + n + '.'); api('resumo', { sessao: REV.sid }, true).then(r => { REV.porUsuario = r.porUsuario; desenharRevisar(); }).catch(() => {}); }
+  catch (e) { $('rv-msg').textContent = e.message; desenharRevisar(); }
+}
+$('rv-lista').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) editarRev(b.dataset.c); };
+$('rv-busca').oninput = () => {
+  const t = $('rv-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length || /^\d{6,}$/.test(t[0])) { $('rv-res').innerHTML = ''; return; }
+  $('rv-res').innerHTML = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 20).map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('');
+};
+$('rv-busca').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation();
+  const b0 = $('rv-res').querySelector('button[data-c]');
+  const p = achar($('rv-busca').value.trim().replace(/\s+/g, '')) || (b0 && porCod[b0.dataset.c]); if (!p) { $('rv-msg').textContent = 'Produto não encontrado.'; return; }
+  $('rv-busca').value = ''; $('rv-res').innerHTML = ''; editarRev(p.c);
+});
+$('rv-res').onclick = e => { const b = e.target.closest('button[data-c]'); if (!b) return; $('rv-busca').value = ''; $('rv-res').innerHTML = ''; editarRev(b.dataset.c); };
+
+/* ---------- gestão: posição de estoque do Cloudfy ---------- */
+let POSICOES = [], POS_ATUAL = null, POS_ANT = null, POS_N = 200, PSV = null, POS_ALVO = '';
+const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function mostrarPreviaPos(on) { $('ps-inicio').hidden = on; $('ps-prev').hidden = !on; $('psv-rodape').hidden = !on; $('ps-sub').textContent = on ? 'Confira antes de gravar' : 'Relatórios do Cloudfy'; window.scrollTo(0, 0); }
+async function prepPosicao() {
+  PSV = null; mostrarPreviaPos(false); $('ps-msg').className = 'aviso-txt'; $('ps-msg').textContent = '';
+  if (!POSICOES.length) { $('ps-analise').hidden = false; $('ps-kpis').innerHTML = ''; $('ps-tab').innerHTML = '<tr class="esq"><td colspan="5"><span class="esq-l t"></span></td></tr>'.repeat(4); }
+  try { POSICOES = (await api('posicoes')).posicoes; } catch (e) { $('ps-msg').className = 'aviso-txt erro'; $('ps-msg').textContent = e.message; return; }
+  $('ps-analise').hidden = !POSICOES.length;
+  if (!POSICOES.length) { $('ps-msg').textContent = 'Nenhuma posição enviada ainda.'; return; }
+  $('ps-sel').innerHTML = POSICOES.map((p, i) => `<option value="${esc(p.id)}">${esc(quandoBR(p.quando))}${i ? '' : ' (mais recente)'} · ${esc(p.arquivo || 'sem nome')}</option>`).join('');
+  await abrirPosicao(POS_ATUAL && POSICOES.some(p => p.id === POS_ATUAL.posicao.id) ? POS_ATUAL.posicao.id : POSICOES[0].id);
+}
+async function abrirPosicao(id) {
+  $('ps-sel').value = id; POS_N = 200;
+  $('ps-tab').innerHTML = '<tr class="esq"><td colspan="5"><span class="esq-l t"></span></td></tr>'.repeat(5);
+  try {
+    const i = POSICOES.findIndex(p => p.id === id);
+    const [a, b] = await Promise.all([api('posicao', { id }), POSICOES[i + 1] ? api('posicao', { id: POSICOES[i + 1].id }, true) : Promise.resolve(null)]);
+    POS_ATUAL = a; POS_ANT = b;
+    const gr = [...new Set(a.itens.map(x => grupoItem(x)))].sort((x, y) => x.localeCompare(y, 'pt'));
+    $('ps-grupo').innerHTML = '<option value="">Todos os grupos</option>' + gr.map(g => `<option>${esc(g)}</option>`).join('');
+    const loc = [...new Set(a.itens.map(x => x.l).filter(Boolean))];
+    $('ps-local-c').hidden = !loc.length; $('ps-local').innerHTML = '<option value="">Todos os locais</option>' + loc.map(l => `<option>${esc(l)}</option>`).join('');
+    desenharPosicao();
+  } catch (e) { $('ps-msg').className = 'aviso-txt erro'; $('ps-msg').textContent = e.message; }
+}
+const grupoItem = x => porCod[x.c] ? porCod[x.c].gr : grupo(x.g);
+function desenharPosicao() {
+  const it = POS_ATUAL.itens, temCusto = it.some(x => x.v !== null), temLocal = it.some(x => x.l);
+  const ver = $('ps-ver').value, g = $('ps-grupo').value, loc = $('ps-local').value, ord = $('ps-ord').value;
+  const busca = $('ps-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  const ant = {}; if (POS_ANT) for (const x of POS_ANT.itens) ant[x.c + '|' + x.l] = x.s;
+  const base = it.filter(x => !loc || x.l === loc);
+  const cods = new Set(base.map(x => x.c)), un = base.reduce((a, x) => a + x.s, 0);
+  const neg = base.filter(x => x.s < 0).length, zero = base.filter(x => x.s === 0).length, fora = [...cods].filter(c => !porCod[c]).length;
+  const valor = base.reduce((a, x) => a + (x.v !== null && x.s > 0 ? x.s * x.v : 0), 0);
+  $('ps-kpis').innerHTML = `<div><b>${cods.size}</b><span>produtos</span></div><div><b>${un.toLocaleString('pt-BR')}</b><span>unidades</span></div><div><b class="${neg ? 'neg' : ''}">${neg}</b><span>saldo negativo</span></div>` + (temCusto ? `<div><b style="font-size:20px">${brl(valor)}</b><span>em estoque (custo)</span></div>` : `<div><b>${zero}</b><span>zerados</span></div>`);
+  let rows = base.filter(x => {
+    if (g && grupoItem(x) !== g) return false;
+    if (ver === 'neg' && !(x.s < 0)) return false; if (ver === 'zero' && x.s !== 0) return false; if (ver === 'pos' && !(x.s > 0)) return false;
+    if (ver === 'fora' && porCod[x.c]) return false; if (ver === 'dif' && (!POS_ANT || ant[x.c + '|' + x.l] === x.s)) return false;
+    const nome = (porCod[x.c] ? porCod[x.c].n : x.n).toUpperCase();
+    return busca.every(w => nome.includes(w) || x.c === w);
+  });
+  const nomeX = x => porCod[x.c] ? porCod[x.c].n : x.n || 'Produto ' + x.c;
+  rows.sort(ord === 'maior' ? (a, b) => b.s - a.s : ord === 'menor' ? (a, b) => a.s - b.s : ord === 'valor' ? (a, b) => (b.v || 0) * b.s - (a.v || 0) * a.s : (a, b) => nomeX(a).localeCompare(nomeX(b), 'pt'));
+  $('ps-th-local').hidden = !temLocal; $('ps-th-ant').hidden = !POS_ANT; $('ps-th-val').hidden = !temCusto;
+  $('ps-cont').textContent = rows.length + (rows.length === 1 ? ' linha' : ' linhas') + (POS_ANT ? ' · comparando com a posição de ' + quandoBR(POS_ANT.posicao.quando) : '') + (fora ? ' · ' + fora + ' fora do cadastro do Ethos' : '');
+  const f = x => x < 0 ? `<span class="neg">${x}</span>` : x;
+  $('ps-tab').innerHTML = rows.length ? rows.slice(0, POS_N).map(x => { const a = ant[x.c + '|' + x.l]; return `<tr><td class="${porCod[x.c] ? '' : 'fora'}">${esc(nomeX(x))} <small>${esc(x.c)}${porCod[x.c] ? '' : ' · fora do cadastro'}</small></td>${temLocal ? `<td>${esc(x.l)}</td>` : ''}<td class="n"><b>${f(x.s)}</b></td>${POS_ANT ? `<td class="n">${a === undefined ? '<small>novo</small>' : a === x.s ? a : `${a} <small>(${x.s - a > 0 ? '+' : ''}${x.s - a})</small>`}</td>` : ''}${temCusto ? `<td class="n">${x.v === null ? '' : brl(x.v * x.s)}</td>` : ''}</tr>`; }).join('') : '<tr><td colspan="5" class="vazio">Nada com esses filtros.</td></tr>';
+  $('ps-mais').hidden = rows.length <= POS_N;
+}
+for (const id of ['ps-ver', 'ps-ord', 'ps-grupo', 'ps-local']) $(id).onchange = () => { POS_N = 200; desenharPosicao(); };
+$('ps-busca').oninput = () => { POS_N = 200; desenharPosicao(); };
+$('ps-mais').onclick = () => { POS_N += 200; desenharPosicao(); };
+$('ps-sel').onchange = () => abrirPosicao($('ps-sel').value);
+$('ps-conf').onclick = () => { POS_ALVO = $('ps-sel').value; location.hash = '#conferencia'; };
+$('ps-arq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('ps-msg').className = 'aviso-txt'; $('ps-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    if (f.size > 15e6) throw new Error('Arquivo grande demais (máximo 15 MB).');
+    const d = Planilha.detectar(await lerArquivo(f), Planilha.CAMPOS_POSICAO);
+    PSV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) };
+    $('ps-msg').textContent = ''; mostrarPreviaPos(true); desenharPreviaPos();
+  } catch (err) { $('ps-msg').className = 'aviso-txt erro'; $('ps-msg').textContent = err.message; }
+};
+function desenharPreviaPos() {
+  const { d, mapa } = PSV, CP = Planilha.CAMPOS_POSICAO;
+  $('psv-arq').textContent = PSV.arquivo + ' · ' + d.dados.length + ' linhas';
+  $('psv-aviso').hidden = !d.aviso; $('psv-aviso').textContent = d.aviso;
+  const op = k => `<select data-campo="${k}" aria-label="${Planilha.ROTULO[k]}"><option value="-1">Não usar</option>${d.colunas.map(c => `<option value="${c.i}"${mapa[k] === c.i ? ' selected' : ''}>${esc(c.titulo)}: ${esc(c.exemplo[0] || '')}</option>`).join('')}</select>`;
+  const dica = { nome: 'Sem esta coluna, o nome vem do cadastro do Ethos.', grupo: 'Opcional.', local: 'Use quando o relatório separa Loja e Estoque Padrão.', custo: 'Com o custo, o app calcula o valor em estoque.' };
+  $('psv-mapa').innerHTML = CP.map(k => `<li><div class="linha-info pv-campo"><span class="txt"><strong>${Planilha.ROTULO[k]}${k === 'codigo' || k === 'saldo' ? '' : ' <small>opcional</small>'}</strong>${op(k)}<small>${mapa[k] >= 0 ? 'Ex.: ' + esc((d.colunas.find(c => c.i === mapa[k]) || { exemplo: [] }).exemplo.join(' · ')) : dica[k] || 'Obrigatória.'}</small></span></div></li>`).join('');
+  let m, erro = '';
+  try { m = Planilha.montarPosicao(d.dados, mapa); } catch (e) { erro = e.message; }
+  $('psv-msg').textContent = erro; $('psv-ok').disabled = !!erro || !m || !m.itens.length;
+  if (erro) { $('psv-kpis').innerHTML = ''; $('psv-alertas').innerHTML = ''; return; }
+  PSV.m = m;
+  const un = m.itens.reduce((a, x) => a + x.s, 0), neg = m.itens.filter(x => x.s < 0).length, cods = new Set(m.itens.map(x => x.c)), fora = [...cods].filter(c => !porCod[c]).length;
+  const temV = m.itens.some(x => x.v !== null), val = m.itens.reduce((a, x) => a + (x.v !== null && x.s > 0 ? x.s * x.v : 0), 0);
+  $('psv-kpis').innerHTML = `<div><b>${cods.size}</b><span>produtos</span></div><div><b>${un.toLocaleString('pt-BR')}</b><span>unidades</span></div><div><b class="${neg ? 'neg' : ''}">${neg}</b><span>saldo negativo</span></div>` + (temV ? `<div><b style="font-size:20px">${brl(val)}</b><span>em estoque</span></div>` : `<div><b>${fora}</b><span>fora do cadastro</span></div>`);
+  $('psv-alertas').innerHTML = m.recusadas.length ? `<p class="alerta"><b>${m.recusadas.length} linha(s) ignorada(s).</b> Ex.: ${m.recusadas.slice(0, 3).map(r => 'linha ' + r.linha + ' (' + esc(r.motivo) + ')').join('; ')}.</p>` : '';
+}
+$('psv-mapa').onchange = e => {
+  const sel = e.target.closest('select[data-campo]'); if (!sel) return; const k = sel.dataset.campo, v = +sel.value;
+  for (const x of Planilha.CAMPOS_POSICAO) if (x !== k && PSV.mapa[x] === v && v >= 0) PSV.mapa[x] = -1;
+  PSV.mapa[k] = v; desenharPreviaPos();
+};
+$('psv-cancel').onclick = () => { PSV = null; mostrarPreviaPos(false); };
+$('psv-ok').onclick = async () => {
+  if (!PSV || !PSV.m) return; ocupado($('psv-ok'), true); $('psv-msg').textContent = '';
+  try { const j = await api('posicaoSalvar', { arquivo: PSV.arquivo, itens: PSV.m.itens }); ocupado($('psv-ok'), false); toast('Posição de estoque gravada: ' + j.posicao.produtos + ' linhas.'); POS_ATUAL = null; await prepPosicao(); }
+  catch (err) { ocupado($('psv-ok'), false); $('psv-msg').textContent = err.message; }
 };
 
 /* ---------- gestão: pessoas e acessos (administrador) ---------- */
@@ -1103,7 +1360,7 @@ function confirmarDuplo(btn, texto) {
   pend.set(btn, { orig, t: setTimeout(() => { btn.textContent = orig; pend.delete(btn); }, 3500) });
   return false;
 }
-new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = (c.closest('table').rows[0].cells[i] || {}).textContent || ''; } }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = ([...c.closest('table').rows[0].cells].filter(h => !h.hidden)[i] || {}).textContent || ''; } }).observe(document.body, { childList: true, subtree: true });
 
 /* ---------- início ---------- */
 function iniciar() { indexar(LS.get('cat', [])); rota(); atualizarInicio(); agendarEnvio(0); }
