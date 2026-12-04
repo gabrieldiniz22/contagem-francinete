@@ -409,3 +409,10 @@ textarea.obs{min-height:76px;font:17px/1.35 inherit;font-family:inherit;margin-t
 .modos.quatro{grid-template-columns:repeat(4,1fr)}
 .modos.quatro button{font-size:13px;padding:0 2px}
 .hist-mais{display:block;width:100%;background:none;border:0;color:var(--acento-txt);font-size:15px;font-weight:600;padding:14px;cursor:pointer}
+.pv-campo .txt{gap:6px;width:100%}
+.pv-campo select{min-height:44px;font-size:15px;box-shadow:none;background-color:var(--celula-2)}
+.pv-campo strong small{font-weight:400;color:var(--texto-3);font-size:13px}
+#pv-kpis b{font-size:24px}
+#p-prev .alerta{line-height:1.4}
+.link-cancelar.carregando{opacity:.5}
+#pv-arq{overflow-wrap:anywhere;font-size:14px}

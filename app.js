@@ -534,7 +534,8 @@ function mostrar(cls, nome, det, qt) {
 function registrar(c, q, lido) {
   const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
   const m = meus(); m[c] = (m[c] || 0) + q; if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
-  if (q > 0) { const o = ordem().filter(x => x !== c); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
+  // só produto lido pela primeira vez entra no topo; somar, tirar ou informar quantidade não muda a posição
+  if (q > 0 && !ordem().includes(c)) { const o = ordem(); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
   lista(c); agendarEnvio(); atualizarCancelar();
 }
 function ler(valor, origem) {
@@ -569,7 +570,7 @@ function lista(destaque) {
   const un = ks.reduce((a, k) => a + m[k], 0);
   $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
   $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${m[k]}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
-    : '<li class="vazio">Os produtos lidos aparecem aqui, o mais recente no topo.</li>';
+    : '<li class="vazio">Os produtos lidos aparecem aqui. Cada produto novo entra no topo e depois fica no lugar.</li>';
   const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
   $('nr-bloco').hidden = !nk.length; $('nr').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', ');
 }
@@ -888,20 +889,92 @@ $('e-imp').onclick = () => mudarStatus('aprovar', $('e-imp'), 'Toque de novo par
 $('e-reabrir').onclick = () => mudarStatus('reabrir', $('e-reabrir'), 'Toque de novo para reabrir');
 $('e-cancel').onclick = () => mudarStatus('cancelar', $('e-cancel'), 'Toque de novo para cancelar');
 
-/* ---------- gestão: produtos ---------- */
-function prepProdutos() {
-  $('p-info').textContent = `${CAT.length} produtos carregados no app.`;
-  $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td>${esc(p.n)}</td><td>${esc(p.c)}</td><td><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
+/* ---------- gestão: produtos ----------
+   Fluxo seguro: o app lê o arquivo, reconhece as colunas pelo conteúdo, mostra a prévia do que muda e só grava após confirmar.
+   O servidor soma ao que já existe, guarda cópia da lista anterior e permite desfazer. */
+let PV = null, libXls = null;
+const carregarXls = () => libXls || (libXls = new Promise((ok, err) => { if (window.XLSX) return ok(); const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { libXls = null; err(new Error('Não consegui abrir arquivos do Excel. Verifique a internet ou salve a planilha como CSV.')); }; document.head.appendChild(s); }));
+const quandoBR = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+function mostrarPrevia(on) { $('p-inicio').hidden = on; $('p-prev').hidden = !on; $('pv-rodape').hidden = !on; $('p-sub').textContent = on ? 'Confira antes de gravar' : 'Lista do Cloudfy'; window.scrollTo(0, 0); }
+async function prepProdutos() {
+  PV = null; mostrarPrevia(false);
+  $('p-info').textContent = CAT.length + ' produtos no app';
+  $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td data-l="Produto">${esc(p.n)}</td><td data-l="Código">${esc(p.c)}</td><td data-l="Barras"><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
+  $('p-ultima').innerHTML = '<span class="esq-l s" style="display:block;width:70%;margin:4px 0"></span>';
+  try {
+    const u = (await api('produtosInfo', {}, true)).ultima;
+    $('p-ultima').textContent = !u ? 'Nenhuma atualização pelo app ainda.' : u.desfeita ? 'Última ação: desfeita em ' + quandoBR(u.quando) + ' por ' + u.quem + '.' : 'Atualizada em ' + quandoBR(u.quando) + ' por ' + u.quem + ': ' + u.novos + ' novos, ' + u.atualizados + ' atualizados.';
+    $('p-desfazer').hidden = !u || u.desfeita;
+  } catch (e) { $('p-ultima').textContent = ''; }
 }
-$('p-arq').onchange = e => {
+async function lerArquivo(f) {
+  if (/\.xlsx?$/i.test(f.name)) {
+    await carregarXls();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    let melhor = [];
+    for (const n of wb.SheetNames) { const l = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).map(r => r.map(c => String(c).trim())).filter(r => r.some(Boolean)); if (l.length > melhor.length) melhor = l; }
+    return melhor;
+  }
+  const ler = enc => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(f, enc); });
+  let t = await ler('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await ler('iso-8859-1');
+  return Planilha.lerTexto(t);
+}
+$('p-arq').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const lerArq = enc => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsText(f, enc); });
-  (async () => {
-    let t = await lerArq('utf-8'); if (t.includes(String.fromCharCode(65533))) t = await lerArq('iso-8859-1');
-    $('p-msg').innerHTML = '<span class="giro"></span> Enviando a lista…';
-    try { const j = await api('importar', { texto: t }); LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos); prepProdutos(); $('p-msg').textContent = `${j.importados} produtos importados.`; }
-    catch (err) { $('p-msg').textContent = err.message; }
-  })();
+  $('p-msg').className = 'aviso-txt'; $('p-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    if (f.size > 15e6) throw new Error('Arquivo grande demais (máximo 15 MB).');
+    const d = Planilha.detectar(await lerArquivo(f));
+    if (d.dados.length < 1) throw new Error('Não encontrei linhas de produtos no arquivo.');
+    PV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) };
+    $('p-msg').textContent = ''; mostrarPrevia(true); desenharPrevia();
+  } catch (err) { $('p-msg').className = 'aviso-txt erro'; $('p-msg').textContent = err.message; }
+};
+function desenharPrevia() {
+  const { d, mapa } = PV;
+  $('pv-arq').textContent = PV.arquivo + ' · ' + d.dados.length + ' linhas';
+  $('pv-aviso').hidden = !d.aviso; $('pv-aviso').textContent = d.aviso;
+  const op = (k) => `<select data-campo="${k}" aria-label="${Planilha.ROTULO[k]}"><option value="-1">Não usar</option>${d.colunas.map(c => `<option value="${c.i}"${mapa[k] === c.i ? ' selected' : ''}>${esc(c.titulo)}: ${esc(c.exemplo[0] || '')}</option>`).join('')}</select>`;
+  $('pv-mapa').innerHTML = Planilha.CAMPOS.map(k => `<li><div class="linha-info pv-campo"><span class="txt"><strong>${Planilha.ROTULO[k]}${k === 'codigo' || k === 'nome' ? '' : ' <small>opcional</small>'}</strong>${op(k)}<small>${mapa[k] >= 0 ? 'Ex.: ' + esc((d.colunas.find(c => c.i === mapa[k]) || { exemplo: [] }).exemplo.join(' · ')) : k === 'estoque' ? 'Sem esta coluna, o estoque do sistema fica como estava.' : k === 'barras' ? 'Sem esta coluna, só os códigos de barras já cadastrados funcionam.' : k === 'grupo' ? 'Sem esta coluna, o grupo fica como estava.' : 'Obrigatória.'}</small></span></div></li>`).join('');
+  let m, c, erro = '';
+  try { m = Planilha.montar(d.dados, mapa); c = Planilha.comparar(m.itens, CAT); } catch (e) { erro = e.message; }
+  $('pv-msg').textContent = erro; $('pv-ok').disabled = !!erro || !m || !m.itens.length;
+  if (erro) { $('pv-kpis').innerHTML = ''; $('pv-alertas').innerHTML = ''; $('pv-novos-b').hidden = $('pv-alt-b').hidden = true; return; }
+  PV.m = m;
+  $('pv-kpis').innerHTML = `<div><b>${m.itens.length}</b><span>na lista</span></div><div><b>${c.novos.length}</b><span>novos</span></div><div><b>${c.alterados.length}</b><span>atualizados</span></div><div><b>${c.mantidos}</b><span>ficam como estão</span></div>`;
+  const al = [];
+  if (m.recusadas.length) al.push(`<p class="alerta"><b>${m.recusadas.length} linha(s) ignorada(s)</b> por falta de código ou nome válido. Ex.: ${m.recusadas.slice(0, 3).map(r => 'linha ' + r.linha + ' (' + esc(r.motivo) + ')').join('; ')}.</p>`);
+  if (m.conflitos.length) al.push(`<p class="alerta"><b>${m.conflitos.length} código(s) de barras repetido(s)</b> em produtos diferentes. Ficou com o primeiro. Ex.: ${m.conflitos.slice(0, 3).map(x => esc(x.b) + ' em ' + esc(x.a) + ' e ' + esc(x.d)).join('; ')}.</p>`);
+  if (m.recusadas.length > m.itens.length * 0.1) al.push('<p class="alerta">Muitas linhas foram ignoradas. Confira se as colunas de código e nome estão certas.</p>');
+  $('pv-alertas').innerHTML = al.join('');
+  const li = (p, extra) => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.n)}</strong><small>${esc(p.c)}${extra ? ' · ' + esc(extra) : ''}</small></span></div></li>`;
+  $('pv-novos-b').hidden = !c.novos.length; $('pv-novos-t').textContent = 'Novos (' + c.novos.length + ')';
+  $('pv-novos').innerHTML = c.novos.slice(0, 15).map(p => li(p, p.b.length ? p.b.length + ' cód. de barras' : 'sem código de barras')).join('') + (c.novos.length > 15 ? `<li><div class="linha-info"><small>e mais ${c.novos.length - 15}</small></div></li>` : '');
+  $('pv-alt-b').hidden = !c.alterados.length; $('pv-alt-t').textContent = 'Atualizados (' + c.alterados.length + ')';
+  $('pv-alt').innerHTML = c.alterados.slice(0, 15).map(x => li(x.p, x.mud.join(', '))).join('') + (c.alterados.length > 15 ? `<li><div class="linha-info"><small>e mais ${c.alterados.length - 15}</small></div></li>` : '');
+  $('pv-ok').textContent = c.novos.length || c.alterados.length || mapa.estoque >= 0 ? 'Gravar atualização' : 'Nada muda. Gravar mesmo assim';
+}
+$('pv-mapa').onchange = e => {
+  const sel = e.target.closest('select[data-campo]'); if (!sel) return; const k = sel.dataset.campo, v = +sel.value;
+  for (const x of Planilha.CAMPOS) if (x !== k && PV.mapa[x] === v && v >= 0) PV.mapa[x] = -1; // uma coluna, um campo
+  PV.mapa[k] = v; desenharPrevia();
+};
+$('pv-cancel').onclick = () => { PV = null; mostrarPrevia(false); };
+$('pv-ok').onclick = async () => {
+  if (!PV || !PV.m) return; ocupado($('pv-ok'), true); $('pv-msg').textContent = '';
+  try {
+    const j = await api('produtosAtualizar', { itens: PV.m.itens, temEstoque: PV.mapa.estoque >= 0, arquivo: PV.arquivo });
+    LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos);
+    ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados, ${j.mantidos} mantidos.`, 5000);
+    await prepProdutos();
+  } catch (err) { ocupado($('pv-ok'), false); $('pv-msg').textContent = err.message; }
+};
+$('p-desfazer').onclick = async () => {
+  if (!confirmarDuplo($('p-desfazer'), 'Toque de novo para desfazer')) return;
+  ocupado($('p-desfazer'), true);
+  try { const j = await api('produtosDesfazer'); LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos); toast('Lista anterior restaurada: ' + j.total + ' produtos.'); await prepProdutos(); }
+  catch (err) { $('p-msg').className = 'aviso-txt erro'; $('p-msg').textContent = err.message; }
+  ocupado($('p-desfazer'), false); $('p-desfazer').textContent = 'Desfazer a última atualização';
 };
 
 /* ---------- gerenciar: ações da gestão direto na página ---------- */

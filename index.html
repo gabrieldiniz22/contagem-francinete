@@ -348,16 +348,33 @@
 
 <!-- produtos -->
 <section id="v-produtos" class="tela" hidden>
-  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Produtos</strong><span>Lista do Cloudfy</span></div></header>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Produtos</strong><span id="p-sub"></span></div></header>
   <main class="conteudo estreito">
-    <p class="ajuda" id="p-info"></p>
-    <p class="ajuda">Carregue a exportação de Manutenção de produtos sempre que cadastrar produtos novos e logo antes de cada conferência.</p>
-    <label class="btn pri arquivo">Carregar exportação do Cloudfy<input type="file" accept=".csv,.txt,text/csv,text/plain" id="p-arq"></label>
-    <p class="aviso-txt" id="p-msg" role="status"></p>
-    <h2 class="sec">Mais de um código de barras</h2>
-    <p class="ajuda">Todos os códigos somam no mesmo produto.</p>
-    <table class="tab stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
+    <div id="p-inicio">
+      <ul class="lista-linhas" style="margin-top:12px"><li><div class="linha-info"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong id="p-info"></strong><small id="p-ultima"></small></span></div></li></ul>
+      <label class="btn pri cheio arquivo" style="margin-top:12px">Enviar lista de produtos<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="p-arq"></label>
+      <p class="ajuda">Aceita a exportação do Cloudfy ou qualquer planilha (CSV, TXT ou Excel), com as colunas em qualquer ordem. O app reconhece código, nome, grupo, código de barras e estoque, mostra o que vai mudar e só grava quando você confirmar. Produtos que não estão na lista continuam como estão.</p>
+      <button class="link-cancelar" id="p-desfazer" hidden>Desfazer a última atualização</button>
+      <p class="aviso-txt" id="p-msg" role="status"></p>
+      <h2 class="sec">Mais de um código de barras</h2>
+      <p class="ajuda" style="margin-bottom:8px">Todos os códigos somam no mesmo produto.</p>
+      <table class="tab stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
+    </div>
+    <div id="p-prev" hidden>
+      <p class="sobre" id="pv-arq"></p>
+      <p class="alerta" id="pv-aviso" hidden></p>
+      <div class="kpis" id="pv-kpis"></div>
+      <h2 class="sec">Colunas reconhecidas</h2>
+      <ul class="lista-linhas" id="pv-mapa"></ul>
+      <p class="ajuda">Se alguma estiver errada, escolha a coluna certa. A prévia se atualiza na hora.</p>
+      <div id="pv-alertas"></div>
+      <div id="pv-novos-b" hidden><h2 class="sec" id="pv-novos-t">Novos</h2><ul class="lista-linhas" id="pv-novos"></ul></div>
+      <div id="pv-alt-b" hidden><h2 class="sec" id="pv-alt-t">Atualizados</h2><ul class="lista-linhas" id="pv-alt"></ul></div>
+      <p class="aviso-txt erro" id="pv-msg" role="alert"></p>
+      <button class="link-cancelar" id="pv-cancel" style="color:var(--texto-2)">Cancelar, não gravar nada</button>
+    </div>
   </main>
+  <footer class="rodape" id="pv-rodape" hidden><button class="btn pri cheio grande" id="pv-ok">Gravar atualização</button></footer>
 </section>
 
 <!-- pessoas e acessos -->
@@ -423,6 +440,7 @@
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="config.js"></script>
+<script src="planilha.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
