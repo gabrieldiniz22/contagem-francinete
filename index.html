@@ -477,9 +477,10 @@
       <div class="hist-filtros"><select id="cp-forn" aria-label="Fornecedor"></select><input type="search" id="cp-busca" placeholder="Buscar produto" autocomplete="off" style="margin:0;min-height:44px;font-size:15px"></div>
       <div id="cp-lista"></div>
       <details class="cp-ajustes"><summary>Ajustes da base de cálculo</summary>
-      <p class="ajuda">A base já vem pronta: 117 itens com fornecedor, lote e consumo pelas vendas. Use estas opções só para incluir um produto novo, atualizar o consumo com vendas mais recentes ou trocar a base inteira.</p>
+      <p class="ajuda">A base já vem pronta: todos os produtos da loja, cada um ligado ao fornecedor de quem foi comprado, com lote e consumo pelas vendas. Use estas opções para ligar fornecedores com um histórico de compras maior, atualizar o consumo com vendas mais recentes ou trocar a base inteira.</p>
       <ul class="lista-linhas">
         <li><button id="cp-add"><svg class="ic"><use href="#i-mais"/></svg><span class="txt"><strong>Adicionar produto ao controle</strong><small id="cp-total-itens"></small></span></button></li>
+        <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Ligar fornecedores pelas compras</strong><small>Envie o Relatório de compras por período e fornecedor do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vinc"></label></li>
         <li><label class="cp-imp"><svg class="ic"><use href="#i-contar"/></svg><span class="txt"><strong>Atualizar consumo pelas vendas</strong><small id="cp-vendas-info">Envie o Relatório de vendas por data do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vendas"></label></li>
         <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Importar cadastro</strong><small>Substitui o cadastro inteiro; o anterior fica guardado na planilha</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp"></label></li>
       </ul>
@@ -507,7 +508,7 @@
     <p class="folha-tit" id="vdf-tit">Atualizar consumo</p>
     <p class="folha-sub" id="vdf-sub"></p>
     <div class="kpis" id="vdf-kpis"></div>
-    <p class="ajuda" style="margin:0 4px 8px">Maiores mudanças no máximo (com a cobertura atual):</p>
+    <p class="ajuda" style="margin:0 4px 8px" id="vdf-leg">Maiores mudanças no máximo (com a cobertura atual):</p>
     <ul class="lista-linhas" id="vdf-lista"></ul>
     <p class="ajuda" id="vdf-nota"></p>
     <button class="btn pri cheio" id="vdf-ok" style="margin-top:12px">Atualizar o cadastro</button>
@@ -520,7 +521,7 @@
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="cif-tit">
     <p class="folha-tit" id="cif-tit">Item</p>
     <p class="folha-sub" id="cif-sub"></p>
-    <label class="rot" for="cif-f" style="margin-top:0">Fornecedor</label><input id="cif-f" list="cif-fl" autocomplete="off"><datalist id="cif-fl"></datalist>
+    <label class="rot" for="cif-f" style="margin-top:0">Fornecedor</label><div class="cp-chips" id="cif-fs"></div><input id="cif-f" list="cif-fl" autocomplete="off" placeholder="Nome do fornecedor"><datalist id="cif-fl"></datalist>
     <div class="grade2">
       <div><label class="rot" for="cif-cd">Consumo por dia</label><input id="cif-cd" inputmode="decimal"></div>
       <div><label class="rot" for="cif-dp">Desvio por dia</label><input id="cif-dp" inputmode="decimal"></div>
@@ -529,7 +530,7 @@
       <div><label class="rot" for="cif-min">Mínimo fixo</label><input id="cif-min" inputmode="numeric" placeholder="calculado"></div>
     </div>
     <p class="ajuda">Mínimo e máximo fixos substituem o cálculo. Use para itens sem venda no período ou de baixo giro.</p>
-    <div class="botoes"><button class="btn pri" id="cif-ok">Salvar</button><button class="btn perigo" id="cif-rem">Tirar do controle</button></div>
+    <div class="botoes"><button class="btn pri" id="cif-ok">Salvar</button><button class="btn perigo" id="cif-rem">Tirar da análise</button></div>
     <p class="aviso-txt erro" id="cif-msg" role="alert"></p>
     <button class="btn neutro cheio" id="cif-fechar" style="margin-top:8px">Fechar</button>
   </div>

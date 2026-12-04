@@ -234,5 +234,31 @@
     return { inicio: ini, fim, dias, itens };
   }
 
-  raiz.Planilha = { lerVendas, lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
+  // Relatório de compras por período e fornecedor (Cloudfy): para cada produto, de quem foi comprado e quanto.
+  // Devolve { itens: { codigo: { n, g, f: [fornecedores, do que mais comprou ao que menos] } }, linhas }
+  function lerComprasFornecedor(linhas) {
+    const iCab = linhas.findIndex(l => l.some(c => /fornecedor/i.test(c)) && l.some(c => /cod/i.test(c)));
+    if (iCab < 0) throw new Error('Não encontrei as colunas de código e fornecedor. Use o Relatório de compras por período e fornecedor do Cloudfy.');
+    // títulos grudados pelo Cloudfy ("FilialCod. ref.") são separados e as colunas seguintes andam uma casa
+    const al = []; let d = 0;
+    linhas[iCab].forEach((t, i) => { const m = /^(.*?[a-zà-ú.)])([A-ZÀ-Ú][a-zà-ú].*)$/.exec(t || ''); if (m) { al[i + d] = m[1]; d++; al[i + d] = m[2]; } else al[i + d] = t; });
+    const tit = al.map(t => semAcento(t || ''));
+    const j = re => tit.findIndex(t => re.test(t));
+    const jCod = j(/^cod/), jNome = j(/^(produto|nome|descricao)/), jGrupo = j(/^grupo/), jQtd = j(/^(qtd|qtde|quantidade)/), jForn = j(/fornecedor/);
+    if (jCod < 0 || jForn < 0) throw new Error('Não encontrei as colunas de código e fornecedor no relatório.');
+    const porCod = {}; let n = 0;
+    for (const l of linhas.slice(iCab + 1)) {
+      const c = limparCodigo(l[jCod]), f = String(l[jForn] || '').trim().replace(/^\d[\d.\/-]*\s+/, '').replace(/\s+/g, ' ');
+      if (!c || !f || !/^[A-Za-z0-9._-]{1,30}$/.test(c)) continue;
+      const q = jQtd >= 0 ? (numero(l[jQtd]) || 0) : 1;
+      const x = porCod[c] = porCod[c] || { n: jNome >= 0 ? String(l[jNome] || '').trim() : '', g: jGrupo >= 0 ? String(l[jGrupo] || '').trim() : '', q: {} };
+      x.q[f] = (x.q[f] || 0) + q; n++;
+    }
+    const itens = {};
+    for (const c of Object.keys(porCod)) { const x = porCod[c]; itens[c] = { n: x.n, g: x.g, f: Object.keys(x.q).sort((a, b) => x.q[b] - x.q[a]), q: x.q }; }
+    if (!n) throw new Error('O relatório não tem linhas de compra com código e fornecedor.');
+    return { itens, linhas: n };
+  }
+
+  raiz.Planilha = { lerVendas, lerComprasFornecedor, lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,17 +26,30 @@ function cpCalcular(x, estoque) {
   return { min, max, falta, sugestao, lote, abaixo: !semPosicao && estoque < min, semPosicao };
 }
 function cpEstoques() {
-  const e = {}, custo = {};
-  if (CP_POS) for (const i of CP_POS.itens) { e[i.c] = (e[i.c] || 0) + i.s; if (i.v != null) custo[i.c] = i.v; }
-  return { e, custo };
+  const e = {}, custo = {}, nomes = {};
+  if (CP_POS) for (const i of CP_POS.itens) { e[i.c] = (e[i.c] || 0) + i.s; if (i.v != null) custo[i.c] = i.v; if (i.n) nomes[i.c] = i.n; }
+  return { e, custo, nomes };
+}
+const SEM_F = 'SEM FORNECEDOR';
+const semForn = f => !f || /^(SEM FORNECEDOR|A CONFIRMAR|N[AÃ]O ENCONTRADO)$/i.test(String(f).trim());
+const rotuloForn = f => semForn(f) ? 'Sem fornecedor vinculado' : f;
+// todos os produtos entram: os do cadastro de compras e qualquer outro que apareça na posição de estoque
+function cpItensAnalise() {
+  const tem = new Set(CP.itens.map(x => x.c)), extra = [];
+  if (CP_POS) for (const i of CP_POS.itens) if (!tem.has(i.c)) {
+    tem.add(i.c);
+    extra.push({ c: i.c, n: i.n, g: i.g || '', f: SEM_F, fa: [], cd: 0, dp: 0, lote: null, minF: null, maxF: null, obs: '', ativo: true, fora: true });
+  }
+  return CP.itens.filter(x => x.ativo).map(x => semForn(x.f) && x.f !== SEM_F ? Object.assign({}, x, { f: SEM_F }) : x).concat(extra);
 }
 function cpLinhas() {
-  const { e, custo } = cpEstoques();
-  return CP.itens.filter(x => x.ativo).map(x => {
+  const { e, custo, nomes } = cpEstoques();
+  return cpItensAnalise().map(x => {
     const est = e[x.c] === undefined ? null : e[x.c];
     const r = cpCalcular(x, est);
-    const q = CP_QTD[x.c] != null ? CP_QTD[x.c] : r.sugestao;
-    return Object.assign({ x, est, q, custo: custo[x.c] == null ? null : custo[x.c], nome: porCod[x.c] ? porCod[x.c].n : x.n }, r);
+    // a quantidade aprovada começa sempre em zero: só entra no pedido o que alguém digitou
+    const q = CP_QTD[x.c] != null ? CP_QTD[x.c] : 0;
+    return Object.assign({ x, est, q, custo: custo[x.c] == null ? null : custo[x.c], nome: (porCod[x.c] && porCod[x.c].n) || x.n || nomes[x.c] || 'Código ' + x.c }, r);
   });
 }
 
@@ -50,12 +63,13 @@ async function prepCompras() {
   if (!CP.itens.length) return;
   $('cp-cob').value = CP.parametros.cobertura; $('cp-lead').value = CP.parametros.lead;
   $('cp-pos').innerHTML = CP.posicoes.length ? CP.posicoes.map((p, i) => `<option value="${esc(p.id)}">${esc(quandoBR(p.quando))}${i ? '' : ' (mais recente)'}</option>`).join('') : '<option value="">Nenhuma posição enviada</option>';
-  const fs = [...new Set(CP.itens.filter(x => x.ativo).map(x => x.f))].sort((a, b) => a.localeCompare(b, 'pt'));
+  const fs = [...new Set(CP.itens.filter(x => x.ativo && !semForn(x.f)).map(x => x.f))].sort((a, b) => a.localeCompare(b, 'pt'));
   const atualF = $('cp-forn').value;
-  $('cp-forn').innerHTML = '<option value="">Todos os fornecedores</option>' + fs.map(f => `<option>${esc(f)}</option>`).join('');
-  if (fs.includes(atualF)) $('cp-forn').value = atualF;
-  $('cif-fl').innerHTML = fs.map(f => `<option value="${esc(f)}">`).join('');
-  $('cp-total-itens').textContent = CP.itens.filter(x => x.ativo).length + ' itens controlados';
+  $('cp-forn').innerHTML = '<option value="">Todos os fornecedores</option>' + fs.map(f => `<option>${esc(f)}</option>`).join('') + `<option value="${SEM_F}">Sem fornecedor vinculado</option>`;
+  if (fs.includes(atualF) || atualF === SEM_F) $('cp-forn').value = atualF;
+  $('cif-fl').innerHTML = [...new Set(fs.concat(CP.itens.flatMap(x => x.fa || [])))].map(f => `<option value="${esc(f)}">`).join('');
+  const ativos = CP.itens.filter(x => x.ativo);
+  $('cp-total-itens').textContent = ativos.length + ' produtos na análise · ' + ativos.filter(x => semForn(x.f)).length + ' sem fornecedor';
   $('cp-vendas-info').textContent = CP.parametros.vendas ? 'Consumo atual: vendas de ' + CP.parametros.vendas : 'Envie o Relatório de vendas por data do Cloudfy';
   $('cp-peds-b').hidden = !CP.pedidos.length;
   $('cp-peds').innerHTML = CP.pedidos.slice(0, 8).map(p => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.fornecedor)}</strong><small>${esc(quandoBR(p.quando))} · ${p.unidades} unidades · por ${esc(p.quem)}</small></span></div></li>`).join('');
@@ -83,12 +97,14 @@ function cpDesenhar() {
   const vis = todas.filter(l => (CP_VER === 'todos' || (CP_VER === 'comprar' ? l.q > 0 || l.sugestao > 0 : l.abaixo || l.semPosicao)) && (!f || l.x.f === f) && termos.every(t => l.nome.toUpperCase().includes(t) || l.x.c === t));
   cpTotais(todas);
   const porF = {}; for (const l of vis) (porF[l.x.f] = porF[l.x.f] || []).push(l);
-  const nomesF = Object.keys(porF).sort((a, b) => a.localeCompare(b, 'pt'));
+  // fornecedores em ordem alfabética; produtos sem fornecedor por último
+  const nomesF = Object.keys(porF).sort((a, b) => (a === SEM_F) - (b === SEM_F) || a.localeCompare(b, 'pt'));
   if (!nomesF.length) { $('cp-lista').innerHTML = `<div class="vazio-aba"><strong>${CP_VER === 'comprar' ? 'Nada a comprar' : 'Nada com esse filtro'}</strong><span>${CP_POS ? 'Todos os itens estão acima do ponto de pedido.' : 'Envie a Posição Geral de Estoque para calcular.'}</span></div>`; return; }
   $('cp-lista').innerHTML = nomesF.map(nf => {
     // primeiro o que precisa de pedido, depois o resto; dentro de cada parte, por nome
     const ls = porF[nf].sort((a, b) => (b.sugestao > 0) - (a.sugestao > 0) || a.nome.localeCompare(b.nome, 'pt'));
-    return `<section class="cp-forn" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(nf)}</strong><small class="cp-resumo"></small></span><button class="btn pri" data-gerar="${esc(nf)}">Pedido</button></div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b>${cpDura(l)} · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small></div><span class="cp-sug${l.sugestao ? '' : ' zero'}">sugestão<b>${l.sugestao || '0'}</b></span><input class="cp-qt${CP_QTD[l.x.c] != null && CP_QTD[l.x.c] !== l.sugestao ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade a pedir de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
+    const sem = nf === SEM_F;
+    return `<section class="cp-forn${sem ? ' sem' : ''}" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(rotuloForn(nf))}</strong><small class="cp-resumo"></small></span>${sem ? '' : `<button class="btn pri" data-gerar="${esc(nf)}">Pedido</button>`}</div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b>${cpDura(l)} · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small>${l.x.fa && l.x.fa.length ? `<small class="cp-alt">Também: ${esc(l.x.fa.join(', '))}</small>` : ''}</div>${l.sugestao ? `<button class="cp-sug" data-usar="${esc(l.x.c)}" title="Usar a sugestão">sugestão<b>${l.sugestao}</b></button>` : '<span class="cp-sug zero">sugestão<b>0</b></span>'}<input class="cp-qt${l.q > 0 ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade aprovada de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
   }).join('');
   cpTotais(todas);
 }
@@ -102,12 +118,14 @@ function cpDura(l) {
 // indicadores e resumo de cada fornecedor, sem mexer nos campos
 function cpTotais(todas) {
   todas = todas || cpLinhas();
-  const pedir = todas.filter(l => l.q > 0);
+  const pedir = todas.filter(l => l.q > 0 && l.x.f !== SEM_F);
   const valor = pedir.reduce((a, l) => a + (l.custo != null ? l.custo * l.q : 0), 0);
+  const soltos = todas.filter(l => l.q > 0 && l.x.f === SEM_F).length;
   $('cp-kpis').innerHTML = `<div><b>${pedir.length}</b><span>itens no pedido</span></div><div><b>${new Set(pedir.map(l => l.x.f)).size}</b><span>fornecedores</span></div><div><b class="${todas.filter(l => l.abaixo).length ? 'neg' : ''}">${todas.filter(l => l.abaixo).length}</b><span>abaixo do mínimo</span></div><div><b style="font-size:20px">${valor ? brl(valor) : '–'}</b><span>custo estimado</span></div>`;
   for (const sec of document.querySelectorAll('#cp-lista .cp-forn')) {
+    if (sec.dataset.f === SEM_F) { sec.querySelector('.cp-resumo').textContent = soltos ? `${soltos} com quantidade: toque no item e escolha o fornecedor para entrar num pedido` : 'Toque no item para escolher o fornecedor'; continue; }
     const noPedido = pedir.filter(l => l.x.f === sec.dataset.f), un = noPedido.reduce((a, l) => a + l.q, 0);
-    sec.querySelector('.cp-resumo').textContent = noPedido.length ? `${noPedido.length} ${noPedido.length === 1 ? 'item' : 'itens'} · ${un} unidades no pedido` : 'Nada no pedido';
+    sec.querySelector('.cp-resumo').textContent = noPedido.length ? `${noPedido.length} ${noPedido.length === 1 ? 'item' : 'itens'} · ${un} unidades aprovadas` : 'Nada aprovado';
     sec.querySelector('[data-gerar]').hidden = !noPedido.length;
   }
 }
@@ -130,7 +148,7 @@ $('cp-lista').addEventListener('input', e => {
   const i = e.target.closest('.cp-qt'); if (!i) return;
   i.value = i.value.replace(/\D/g, '').slice(0, 5);
   CP_QTD[i.dataset.c] = i.value === '' ? 0 : parseInt(i.value, 10); LS.set(cpChaveQtd(), CP_QTD);
-  i.classList.add('mexido'); cpTotais();
+  i.classList.toggle('mexido', CP_QTD[i.dataset.c] > 0); cpTotais();
 });
 $('cp-lista').addEventListener('keydown', e => {
   const i = e.target.closest('.cp-qt'); if (!i || e.key !== 'Enter') return; e.preventDefault();
@@ -143,7 +161,10 @@ $('cp-lista').addEventListener('mouseup', e => { if (e.target.closest('.cp-qt'))
 $('cp-lista').addEventListener('pointerup', e => { const i = e.target.closest('.cp-qt'); if (i) i.select(); });
 $('cp-lista').addEventListener('click', e => {
   const g = e.target.closest('[data-gerar]'); if (g) { cpAbrirPedido(g.dataset.gerar); return; }
-  const it = e.target.closest('[data-item]'); if (it) cpAbrirItem(CP.itens.find(x => x.c === it.dataset.item));
+  // tocar na sugestão copia o número para a quantidade aprovada (só por escolha de quem aprova)
+  const u = e.target.closest('[data-usar]');
+  if (u) { const i = u.parentNode.querySelector('.cp-qt'); i.value = u.querySelector('b').textContent; CP_QTD[i.dataset.c] = parseInt(i.value, 10); LS.set(cpChaveQtd(), CP_QTD); i.classList.add('mexido'); cpTotais(); return; }
+  const it = e.target.closest('[data-item]'); if (it) cpAbrirItem(cpItensAnalise().find(x => x.c === it.dataset.item));
 });
 
 /* ---------- envio da Posição Geral direto daqui ---------- */
@@ -232,14 +253,22 @@ $('pdf').onclick = e => { if (e.target === $('pdf')) fecharFolha('pdf'); };
 const numOuVazio = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); return t === '' ? '' : Number(t); };
 function cpAbrirItem(x) {
   if (!x) return; CP_ITEM = x;
-  $('cif-tit').textContent = porCod[x.c] ? porCod[x.c].n : x.n; $('cif-sub').textContent = 'Código ' + x.c + (x.obs ? ' · ' + x.obs : '');
-  $('cif-f').value = x.f; $('cif-cd').value = x.cd ? String(+x.cd.toFixed(3)).replace('.', ',') : '0'; $('cif-dp').value = x.dp ? String(+x.dp.toFixed(3)).replace('.', ',') : '0';
+  $('cif-tit').textContent = (porCod[x.c] && porCod[x.c].n) || x.n || 'Código ' + x.c; $('cif-sub').textContent = 'Código ' + x.c + (x.obs ? ' · ' + x.obs : '');
+  $('cif-f').value = semForn(x.f) ? '' : x.f;
+  const opcoes = [...new Set([x.f].concat(x.fa || []).filter(f => !semForn(f)))];
+  $('cif-fs').innerHTML = opcoes.length > 1 ? opcoes.map(f => `<button type="button" data-f="${esc(f)}" aria-pressed="${f === x.f}">${esc(f)}</button>`).join('') : '';
+  $('cif-cd').value = x.cd ? String(+x.cd.toFixed(3)).replace('.', ',') : '0'; $('cif-dp').value = x.dp ? String(+x.dp.toFixed(3)).replace('.', ',') : '0';
   $('cif-lote').value = x.lote || ''; $('cif-min').value = x.minF != null ? x.minF : ''; $('cif-max').value = x.maxF != null ? x.maxF : '';
-  $('cif-rem').hidden = !CP.itens.some(i => i.c === x.c); $('cif-msg').textContent = '';
+  $('cif-rem').hidden = !CP.itens.some(i => i.c === x.c && i.ativo); $('cif-msg').textContent = '';
   abrirFolha('cif');
 }
+$('cif-fs').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; $('cif-f').value = b.dataset.f; for (const o of $('cif-fs').children) o.setAttribute('aria-pressed', o === b); };
+$('cif-f').oninput = () => { for (const o of $('cif-fs').children) o.setAttribute('aria-pressed', o.dataset.f === $('cif-f').value.trim()); };
 $('cif-ok').onclick = async () => {
-  const item = Object.assign({}, CP_ITEM, { f: $('cif-f').value.trim(), cd: numOuVazio($('cif-cd').value), dp: numOuVazio($('cif-dp').value), lote: numOuVazio($('cif-lote').value), minF: numOuVazio($('cif-min').value), maxF: numOuVazio($('cif-max').value) });
+  const novoF = $('cif-f').value.trim() || SEM_F;
+  // trocar o principal não apaga o anterior: ele fica entre os outros fornecedores do produto
+  const fa = [CP_ITEM.f].concat(CP_ITEM.fa || []).filter(f => f !== novoF && !semForn(f));
+  const item = Object.assign({}, CP_ITEM, { n: CP_ITEM.n || (porCod[CP_ITEM.c] || {}).n || '', ativo: true, fa, f: novoF, cd: numOuVazio($('cif-cd').value), dp: numOuVazio($('cif-dp').value), lote: numOuVazio($('cif-lote').value), minF: numOuVazio($('cif-min').value), maxF: numOuVazio($('cif-max').value) });
   if ([item.cd, item.dp, item.lote, item.minF, item.maxF].some(v => v !== '' && !(v >= 0))) { $('cif-msg').textContent = 'Use só números (vírgula para decimais).'; return; }
   ocupado($('cif-ok'), true);
   try { CP.itens = (await api('comprasItem', { item })).itens; fecharFolha('cif'); toast('Item salvo.'); await prepCompras(); }
@@ -256,12 +285,12 @@ $('cif').onclick = e => { if (e.target === $('cif')) fecharFolha('cif'); };
 $('cp-add').onclick = () => { $('cp-busca-add').hidden = false; $('cp-add-q').focus(); };
 $('cp-add-q').oninput = () => {
   const t = $('cp-add-q').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length) { $('cp-add-res').innerHTML = ''; return; }
-  $('cp-add-res').innerHTML = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 15).map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)}${CP.itens.some(i => i.c === p.c) ? ' · já controlado' : ''}</small></button></li>`).join('');
+  $('cp-add-res').innerHTML = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 15).map(p => { const i = CP.itens.find(x => x.c === p.c); return `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)}${i ? (i.ativo ? ' · já na análise' : ' · fora da análise, toque para voltar') : ''}</small></button></li>`; }).join('');
 };
 $('cp-add-res').onclick = e => {
   const b = e.target.closest('button[data-c]'); if (!b) return; const p = porCod[b.dataset.c];
   $('cp-add-q').value = ''; $('cp-add-res').innerHTML = ''; $('cp-busca-add').hidden = true;
-  cpAbrirItem(CP.itens.find(i => i.c === p.c) || { c: p.c, n: p.n, g: p.gr, f: 'A CONFIRMAR', cd: 0, dp: 0, lote: null, minF: null, maxF: null, obs: '', ativo: true });
+  cpAbrirItem(CP.itens.find(i => i.c === p.c) || { c: p.c, n: p.n, g: p.gr, f: SEM_F, fa: [], cd: 0, dp: 0, lote: null, minF: null, maxF: null, obs: '', ativo: true });
 };
 // Cadastro de compras: aceita o CSV do modelo (codigo; produto; grupo; fornecedor; consumo_dia; desvio_dia; lote; minimo_fixo; maximo_fixo; obs)
 // ou a planilha antiga Estoque_Min_Max (aba Cálculos). Procura, em todas as abas, a linha de títulos com código e fornecedor.
@@ -319,7 +348,8 @@ $('cp-vendas').onchange = async e => {
     const v = Planilha.lerVendas(await lerArquivo(f));
     const { e: est } = cpEstoques(), P = CP.parametros, mudancas = [], novos = [];
     let comVenda = 0, semVenda = 0;
-    for (const x of CP.itens) {
+    const analise = cpItensAnalise();
+    for (const x of analise) {
       const s = v.itens[x.c], antes = cpCalcular(x, null).max;
       const autoFixo = /^Sem venda/.test(x.obs || '');
       let n;
@@ -327,37 +357,77 @@ $('cp-vendas').onchange = async e => {
         comVenda++;
         const obs = s.curta ? `Base curta: ${s.base} dias desde a primeira venda.` : '';
         // fixos que vieram da regra "sem venda" saem; fixos postos à mão continuam
-        n = { c: x.c, cd: s.cd, dp: s.dp, minF: autoFixo ? '' : (x.minF == null ? '' : x.minF), maxF: autoFixo ? '' : (x.maxF == null ? '' : x.maxF), obs: obs || (autoFixo ? '' : x.obs) };
+        n = { c: x.c, n: x.n, g: x.g, f: x.f, fa: x.fa, cd: s.cd, dp: s.dp, minF: autoFixo ? '' : (x.minF == null ? '' : x.minF), maxF: autoFixo ? '' : (x.maxF == null ? '' : x.maxF), obs: obs || (autoFixo ? '' : x.obs) };
       } else {
         semVenda++;
         const e0 = est[x.c] === undefined ? null : est[x.c];
-        // sem venda e sem estoque: possível ruptura, mantém o mínimo e o máximo que tinha; sem venda com estoque: não repõe
-        const ruptura = e0 === null || e0 <= 0;
+        // sem venda e sem estoque, mas com reposição antes: possível ruptura, mantém o mínimo e o máximo que tinha;
+        // sem venda com estoque: não repõe; nunca teve reposição: segue sem
         const atual = cpCalcular(x, null);
-        n = { c: x.c, cd: 0, dp: 0, minF: ruptura ? (x.minF != null ? x.minF : atual.min) : (x.minF != null && !autoFixo ? x.minF : ''), maxF: ruptura ? (x.maxF != null ? x.maxF : atual.max) : (x.maxF != null && !autoFixo ? x.maxF : ''), obs: ruptura ? `Sem venda no período e estoque zerado ou sem registro: mínimo e máximo anteriores mantidos (possível ruptura).` : (autoFixo ? 'Sem venda no período, com estoque: não repor.' : x.obs) };
+        const ruptura = (e0 === null || e0 <= 0) && atual.max > 0;
+        n = { c: x.c, n: x.n, g: x.g, f: x.f, fa: x.fa, cd: 0, dp: 0, minF: ruptura ? (x.minF != null ? x.minF : atual.min) : (x.minF != null && !autoFixo ? x.minF : ''), maxF: ruptura ? (x.maxF != null ? x.maxF : atual.max) : (x.maxF != null && !autoFixo ? x.maxF : ''), obs: ruptura ? `Sem venda no período e estoque zerado ou sem registro: mínimo e máximo anteriores mantidos (possível ruptura).` : (autoFixo ? 'Sem venda no período, com estoque: não repor.' : (x.maxF != null || x.cd > 0 ? x.obs : '')) };
       }
       const depois = cpCalcular({ cd: n.cd, dp: n.dp, minF: n.minF === '' ? null : n.minF, maxF: n.maxF === '' ? null : n.maxF }, null).max;
       if (depois !== antes) mudancas.push({ nome: porCod[x.c] ? porCod[x.c].n : x.n, antes, depois });
       novos.push(n);
     }
-    const fora = Object.keys(v.itens).filter(c => !CP.itens.some(x => x.c === c) && v.itens[c].total >= 10).sort((a, b) => v.itens[b].total - v.itens[a].total);
+    const fora = Object.keys(v.itens).filter(c => !analise.some(x => x.c === c) && v.itens[c].total >= 10).sort((a, b) => v.itens[b].total - v.itens[a].total);
     const foraControle = fora.length;
     const br = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
-    VD = { itens: novos, periodo: `${br(v.inicio)} a ${br(v.fim)} (${v.dias} dias)` };
+    VD = { tipo: 'vendas', itens: novos, periodo: `${br(v.inicio)} a ${br(v.fim)} (${v.dias} dias)` };
+    $('vdf-tit').textContent = 'Atualizar consumo'; $('vdf-ok').textContent = 'Atualizar o cadastro'; $('vdf-leg').textContent = 'Maiores mudanças no máximo (com a cobertura atual):';
     $('vdf-sub').textContent = f.name.replace(/^[0-9a-f]{8}-/, '') + ' · ' + VD.periodo;
     $('vdf-kpis').innerHTML = `<div><b>${comVenda}</b><span>itens com venda</span></div><div><b>${semVenda}</b><span>sem venda no período</span></div><div><b>${mudancas.length}</b><span>máximos mudam</span></div><div><b>${foraControle}</b><span>vendidos fora do controle</span></div>`;
     mudancas.sort((a, b) => Math.abs(b.depois - b.antes) - Math.abs(a.depois - a.antes));
     $('vdf-lista').innerHTML = mudancas.slice(0, 12).map(m => `<li><div class="linha-info"><span class="txt"><strong>${esc(m.nome)}</strong><small>máximo ${m.antes} → <b class="${m.depois > m.antes ? 'pos' : 'neg'}">${m.depois}</b></small></span></div></li>`).join('') || '<li><div class="linha-info"><span class="txt"><small>Nenhum máximo muda.</small></span></div></li>';
-    $('vdf-nota').textContent = foraControle ? `${foraControle} produto(s) venderam 10 ou mais unidades no período e não estão no controle de compras. Os que mais venderam: ${fora.slice(0, 6).map(c => nomeParaPedido(porCod[c] ? porCod[c].n : v.itens[c].n) + ' (' + v.itens[c].total + ')').join(', ')}. Se forem de reposição, use "Adicionar produto ao controle"; o consumo deles entra na próxima atualização de vendas.` : '';
+    $('vdf-nota').textContent = foraControle ? `${foraControle} produto(s) venderam 10 ou mais unidades no período e não estão na análise. Os que mais venderam: ${fora.slice(0, 6).map(c => nomeParaPedido(porCod[c] ? porCod[c].n : v.itens[c].n) + ' (' + v.itens[c].total + ')').join(', ')}. Envie uma Posição Geral atualizada para eles entrarem.` : '';
     $('vdf-msg').textContent = ''; $('cp-msg').textContent = '';
     abrirFolha('vdf');
   } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
 };
 $('vdf-ok').onclick = async () => {
   if (!VD) return; ocupado($('vdf-ok'), true);
+  if (VD.tipo === 'vinc') {
+    try { const j = await api('comprasVincular', { vinculos: VD.vinculos }); fecharFolha('vdf'); toast(`${j.vinculados + j.novos} produtos ligados a fornecedor.`, 5000); VD = null; CP = null; await prepCompras(); }
+    catch (e) { $('vdf-msg').textContent = e.message; }
+    ocupado($('vdf-ok'), false); return;
+  }
   try { const j = await api('comprasConsumo', VD); CP.itens = j.itens; CP.parametros = j.parametros; fecharFolha('vdf'); toast(j.atualizados + ' itens atualizados com as vendas de ' + VD.periodo + '.', 5000); VD = null; await prepCompras(); }
   catch (e) { $('vdf-msg').textContent = e.message; }
   ocupado($('vdf-ok'), false);
 };
 $('vdf-fechar').onclick = () => fecharFolha('vdf');
 $('vdf').onclick = e => { if (e.target === $('vdf')) fecharFolha('vdf'); };
+
+/* ---------- fornecedores pelo Relatório de compras por período e fornecedor ---------- */
+$('cp-vinc').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cp-msg').className = 'aviso-txt'; $('cp-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    const r = Planilha.lerComprasFornecedor(await lerArquivo(f));
+    // nomes do mesmo fornecedor (ex.: cadastro "NÃO USAR" no Cloudfy) viram um só antes da prévia
+    const al = CP.alias || {};
+    for (const it of Object.values(r.itens)) {
+      const q = {}; for (const [n, v] of Object.entries(it.q)) { const k = al[n] || n; q[k] = (q[k] || 0) + v; }
+      it.q = q; it.f = Object.keys(q).sort((a, b) => q[b] - q[a]);
+    }
+    const porC = new Map(CP.itens.map(x => [x.c, x])), vinculos = {};
+    let ganham = 0, novos = 0, varios = 0, mantidos = 0;
+    const exemplos = [];
+    for (const [c, it] of Object.entries(r.itens)) {
+      vinculos[c] = { n: it.n, g: it.g, f: it.f };
+      const x = porC.get(c);
+      if (!x) novos++; else if (semForn(x.f)) ganham++; else mantidos++;
+      if (it.f.length > 1) { varios++; if (exemplos.length < 12) exemplos.push({ n: (porCod[c] || {}).n || it.n, fs: it.f.map(n => `${n} (${it.q[n]} un)`) }); }
+    }
+    VD = { tipo: 'vinc', vinculos };
+    $('vdf-tit').textContent = 'Ligar fornecedores'; $('vdf-ok').textContent = 'Ligar fornecedores';
+    $('vdf-sub').textContent = f.name.replace(/^[0-9a-f]{8}-/, '') + ' · ' + Object.keys(r.itens).length + ' produtos comprados';
+    $('vdf-kpis').innerHTML = `<div><b>${ganham + novos}</b><span>passam a ter fornecedor</span></div><div><b>${mantidos}</b><span>já tinham (continua o escolhido)</span></div><div><b>${varios}</b><span>com mais de um fornecedor</span></div><div><b>${CP.itens.filter(x => x.ativo && semForn(x.f) && !r.itens[x.c]).length}</b><span>seguem sem fornecedor</span></div>`;
+    $('vdf-leg').textContent = exemplos.length ? 'Comprados de mais de um fornecedor (o primeiro vira o principal se o produto ainda não tiver um; os outros ficam como alternativos):' : '';
+    $('vdf-lista').innerHTML = exemplos.map(x => `<li><div class="linha-info"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.fs.join(' · '))}</small></span></div></li>`).join('');
+    $('vdf-nota').textContent = 'Fornecedor já escolhido não muda. Para trocar o principal de um produto, toque nele na lista de compras.';
+    $('vdf-msg').textContent = ''; $('cp-msg').textContent = '';
+    abrirFolha('vdf');
+  } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
+};

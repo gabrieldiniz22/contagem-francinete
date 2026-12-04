@@ -475,3 +475,14 @@ textarea.obs{min-height:76px;font:17px/1.35 inherit;font-family:inherit;margin-t
 .cp-ajustes summary::after{content:" ›";display:inline-block;transition:transform .2s}
 .cp-ajustes[open] summary::after{transform:rotate(90deg)}
 .cp-ajustes .ajuda{margin:0 16px 10px}
+.cp-sug{background:none;border:0;padding:4px 2px;font:inherit;font-size:13px;color:var(--texto-2);text-align:right;white-space:nowrap}
+button.cp-sug{cursor:pointer;border-radius:8px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;margin:0;min-height:0}
+button.cp-sug b{display:block;font-size:17px;color:var(--verde);font-variant-numeric:tabular-nums;text-decoration:underline dotted;text-underline-offset:3px}
+button.cp-sug:active{background:var(--celula-2)}
+.cp-item .cp-alt{display:block;font-size:12px;color:var(--texto-3);margin-top:2px}
+.cp-forn.sem .cp-cab strong{color:var(--texto-2)}
+.cp-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.cp-chips:empty{display:none}
+.cp-chips button{border:1px solid var(--sep);background:var(--celula);border-radius:16px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--texto)}
+.cp-chips button[aria-pressed="true"]{background:var(--acento-suave);color:var(--acento-txt);border-color:transparent}
+.cp-chips button small{color:var(--texto-3);margin-left:4px}
