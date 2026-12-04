@@ -3,8 +3,8 @@
    porque a exportação do Cloudfy às vezes traz o cabeçalho desalinhado ou colunas a mais e a menos. */
 (function (raiz) {
   const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque'];
-  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário' };
-  const CAMPOS_POSICAO = ['codigo', 'nome', 'grupo', 'local', 'saldo', 'custo'];
+  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário', custoTotal: 'Custo total' };
+  const CAMPOS_POSICAO = ['codigo', 'nome', 'grupo', 'local', 'saldo', 'custo', 'custoTotal'];
   const PISTAS = {
     codigo: /^(cod(igo)?\.?\s*(ref(erencia)?|prod(uto)?|interno|int)?\.?|referencia|ref|sku|id\s*produto)$/,
     nome: /(^|\s)(nome|descricao|produto|item)(\s|$)/,
@@ -13,7 +13,8 @@
     estoque: /(estoque|saldo|quantidade|qtd|qtde)/,
     saldo: /(estoque|saldo|quantidade|qtd|qtde|disponivel)/,
     local: /(deposito|almoxarifado|local|filial|armazem)/,
-    custo: /(custo|cmv|valor unit|vlr unit|unitario)/
+    custo: /^(?!.*total).*(custo|cmv|valor unit|vlr unit|unitario)/,
+    custoTotal: /(custo|valor|vlr) total/
   };
   const semAcento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -44,21 +45,27 @@
   function dividir(l, s) { return l.split(s); }
 
   const soDigitos = v => /^\d+$/.test(v);
-  const numero = v => { const t = String(v).replace(/\s/g, ''); if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(t)) return null; const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? null : n; };
+  // número em formato brasileiro, com ou sem unidade no fim (ex.: "2,0000 UND", "1.250,5 KG", "-3 UN")
+  const UNIDADE = /\s*(und|unid|unidades?|un|pc|pcs|pç|cx|kg|g|l|lt|ml|m|mt|par|dz|fd|sc)\.?$/i;
+  const numero = v => { const t = String(v == null ? '' : v).trim().replace(UNIDADE, '').replace(/^R\$\s*/i, '').replace(/\s/g, ''); if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(t)) return null; const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) ? null : n; };
   const temLetra = v => /[a-zA-ZÀ-ÿ]/.test(v);
   // código vindo de planilha às vezes chega como 575.0 ou com apóstrofo
   const limparCodigo = v => String(v || '').replace(/^'+/, '').trim().replace(/^(\d+)\.0+$/, '$1');
 
   function pontuar(dados, j) {
-    const vals = dados.map(l => limparCodigo(l[j])).filter(v => v !== '');
+    // célula de preenchimento ("_________  UND", "---") conta como vazia
+    const vals = dados.map(l => limparCodigo(l[j])).filter(v => v !== '' && v.replace(UNIDADE, '').replace(/[_\-\s.]/g, '') !== '');
     const n = dados.length || 1, f = vals.length / n;
     if (!vals.length) return { f: 0, nota: {} };
     const dist = new Set(vals).size / vals.length;
     const dig = vals.filter(soDigitos).length / vals.length;
     const longos = vals.filter(v => soDigitos(v) && v.length >= 8).length / vals.length;
-    const curtos = vals.filter(v => v.length <= 10 && /^[A-Za-z0-9._-]+$/.test(v)).length / vals.length;
+    const curtos = vals.filter(v => v.length <= 10 && /^[A-Za-z0-9._-]+$/.test(v) && !/,/.test(v)).length / vals.length;
     const num = vals.filter(v => numero(v) !== null).length / vals.length;
-    const decim = vals.filter(v => /[.,]\d/.test(v)).length / vals.length;
+    const comUnidade = vals.filter(v => UNIDADE.test(String(v).trim()) && /\d/.test(v)).length / vals.length;
+    // casa decimal só conta quando não é zero (2,0000 é inteiro)
+    const decim = vals.filter(v => { const n = numero(v); return n !== null && Math.round(n) !== n; }).length / vals.length;
+    const variados = new Set(vals.map(v => numero(v) === null ? v : numero(v))).size;
     const letra = vals.filter(temLetra).length / vals.length;
     const compr = vals.reduce((a, v) => a + v.length, 0) / vals.length;
     return {
@@ -67,11 +74,13 @@
         barras: dig * longos * (0.5 + 0.5 * dist),
         codigo: f * curtos * (1 - longos) * (1 - decim) * Math.pow(dist, 2) * (1 - letra * 0.5),
         nome: letra * dist * Math.min(compr / 18, 1),
-        grupo: letra * (1 - dist) * (f > 0.5 ? 1 : 0.5),
-        estoque: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9),
-        saldo: num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6),
-        local: letra * (new Set(vals).size <= 6 ? 0.3 : 0),
-        custo: num * decim * 0.5
+        grupo: (variados > 1 ? 1 : 0.05) * letra * (1 - dist) * (f > 0.5 ? 1 : 0.5) * (1 - comUnidade),
+        estoque: (variados > 1 ? 1 : 0.05) * num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 + comUnidade * 0.3),
+        // coluna com um valor só (tudo zero, ou "_____ UND") não diz nada: fica fora
+        saldo: (variados > 1 ? 1 : 0.05) * num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6) * (1 + comUnidade * 0.3),
+        local: (variados > 1 ? 1 : 0.05) * letra * (1 - comUnidade) * (new Set(vals).size <= 6 ? 0.3 : 0),
+        custo: (variados > 1 ? 1 : 0.05) * num * decim * 0.5,
+        custoTotal: 0
       }
     };
   }
@@ -92,21 +101,30 @@
     const larguraDados = Math.max(...dados.slice(0, 300).map(l => l.length));
     // cabeçalho só vale como pista quando tem o mesmo número de colunas dos dados
     const cabOk = cab.filter(c => c).length === dados[0].filter((c, k) => k < larguraDados).length || cab.filter(c => c).length === larguraDados;
+    // cabeçalho com dois títulos grudados (ex.: "Cód. ref.Nome"): realinha os títulos seguintes uma coluna para a direita
+    let titulos = cabOk ? cab.slice() : null;
+    if (!cabOk && cab.length) {
+      // dois títulos grudados: minúscula ou ponto seguido de palavra com maiúscula ("Cód. ref.Nome", "NomeGrupo")
+      const grudado = t => /[a-zà-ú.)][A-ZÀ-Ú][a-zà-ú]/.test(t || '');
+      const alinhado = []; let desloc = 0, juntou = false;
+      cab.forEach((t, i) => { alinhado[i + desloc] = t; if (grudado(t)) { desloc++; alinhado[i + desloc] = t; juntou = true; } });
+      if (juntou) titulos = alinhado;
+    }
     const notas = [];
     for (let j = 0; j < Math.max(largura, larguraDados); j++) {
       const p = pontuar(dados, j);
-      if (cabOk && cab[j]) { const s = semAcento(cab[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
+      if (titulos && titulos[j]) { const s = semAcento(titulos[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
       notas.push(p);
     }
     const mapa = {}, usadas = new Set();
-    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45 };
-    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'saldo', 'estoque', 'custo'].filter(k => campos.includes(k));
+    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45, custoTotal: 0.5 };
+    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'saldo', 'estoque', 'custoTotal', 'custo'].filter(k => campos.includes(k));
     for (const k of ordemBusca) {
       let melhor = -1, v = minimo[k];
       notas.forEach((p, j) => { if (!usadas.has(j) && p.f > 0 && (p.nota[k] || 0) > v) { v = p.nota[k]; melhor = j; } });
       mapa[k] = melhor; if (melhor >= 0) usadas.add(melhor);
     }
-    const colunas = notas.map((p, j) => ({ i: j, titulo: cabOk && cab[j] ? cab[j] : 'Coluna ' + (j + 1), exemplo: p.exemplo || [] })).filter(c => c.exemplo.length);
+    const colunas = notas.map((p, j) => ({ i: j, titulo: titulos && titulos[j] ? titulos[j] : 'Coluna ' + (j + 1), exemplo: p.exemplo || [] })).filter(c => c.exemplo.length);
     return { cab, dados, colunas, mapa, cabOk, aviso: iCab >= 0 && !cabOk ? 'O cabeçalho do arquivo está desalinhado com os dados. As colunas foram reconhecidas pelo conteúdo.' : '' };
   }
 
@@ -166,7 +184,10 @@
       if (!x) { x = { c, n: mapa.nome >= 0 ? String(l[mapa.nome] || '').trim() : '', g: mapa.grupo >= 0 ? String(l[mapa.grupo] || '').trim() : '', l: loc, s: 0, v: null }; porChave.set(chave, x); }
       x.s += s;
       if (mapa.custo >= 0 && x.v === null) x.v = numero(l[mapa.custo]);
+      // só custo total no relatório: custo unitário = total ÷ saldo (quando o saldo é positivo)
+      else if (!(mapa.custo >= 0) && mapa.custoTotal >= 0) { const t = numero(l[mapa.custoTotal]); x.ct = (x.ct || 0) + (t || 0); }
     });
+    for (const x of porChave.values()) { if (x.ct !== undefined) { x.v = x.s > 0 ? Math.round(x.ct / x.s * 100) / 100 : null; delete x.ct; } }
     return { itens: [...porChave.values()], recusadas };
   }
 

@@ -1,0 +1,266 @@
+/* Ethos Controle · Sugestão de compra: estoque atual (posição do Cloudfy) contra mínimo e máximo de cada item controlado,
+   quantidade ajustável por item e texto de pedido por fornecedor, pronto para o WhatsApp. */
+'use strict';
+
+let CP = null;                  // { itens, fornecedores, parametros, pedidos, posicoes }
+let CP_POS = null;              // posição escolhida: { posicao, itens }
+let CP_VER = 'comprar';
+let CP_QTD = {};                // quantidade do pedido por código, editada à mão (guardada por posição)
+let CP_ITEM = null;             // item aberto na folha de edição
+let CP_FORN = null;             // fornecedor aberto na folha de pedido
+let CP_PARAM_T = null;
+
+const cpChaveQtd = () => 'pedQtd_' + (CP_POS ? CP_POS.posicao.id : '');
+
+/* ---------- cálculo ---------- */
+// mesmo cálculo da planilha antiga: mínimo e máximo pelo consumo médio e desvio, arredondados para cima
+function cpCalcular(x, estoque) {
+  const { lead, cobertura, z } = CP.parametros;
+  const calc = dias => Math.ceil(x.cd * dias + z * x.dp * Math.sqrt(dias) - 1e-9);
+  const min = x.minF != null ? x.minF : x.cd > 0 ? calc(lead) : 0;
+  const max = x.maxF != null ? x.maxF : x.cd > 0 ? calc(cobertura) : min;
+  const semPosicao = estoque === null;
+  const falta = Math.max(0, max - (semPosicao ? 0 : estoque));
+  const lote = x.lote > 1 ? x.lote : 1;
+  const sugestao = falta > 0 ? Math.ceil(falta / lote) * lote : 0;
+  return { min, max, falta, sugestao, lote, abaixo: !semPosicao && estoque < min, semPosicao };
+}
+function cpEstoques() {
+  const e = {}, custo = {};
+  if (CP_POS) for (const i of CP_POS.itens) { e[i.c] = (e[i.c] || 0) + i.s; if (i.v != null) custo[i.c] = i.v; }
+  return { e, custo };
+}
+function cpLinhas() {
+  const { e, custo } = cpEstoques();
+  return CP.itens.filter(x => x.ativo).map(x => {
+    const est = e[x.c] === undefined ? null : e[x.c];
+    const r = cpCalcular(x, est);
+    const q = CP_QTD[x.c] != null ? CP_QTD[x.c] : r.sugestao;
+    return Object.assign({ x, est, q, custo: custo[x.c] == null ? null : custo[x.c], nome: porCod[x.c] ? porCod[x.c].n : x.n }, r);
+  });
+}
+
+/* ---------- tela ---------- */
+async function prepCompras() {
+  $('cp-msg').className = 'aviso-txt'; $('cp-msg').textContent = '';
+  if (!CP) { $('cp-corpo').hidden = false; $('cp-vazio').hidden = true; $('cp-lista').innerHTML = '<ul class="lista-linhas">' + esqueleto(5) + '</ul>'; }
+  try { CP = await api('compras'); }
+  catch (e) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = e.message; return; }
+  $('cp-vazio').hidden = !!CP.itens.length; $('cp-corpo').hidden = !CP.itens.length;
+  if (!CP.itens.length) return;
+  $('cp-cob').value = CP.parametros.cobertura; $('cp-lead').value = CP.parametros.lead;
+  $('cp-pos').innerHTML = CP.posicoes.length ? CP.posicoes.map((p, i) => `<option value="${esc(p.id)}">${esc(quandoBR(p.quando))}${i ? '' : ' (mais recente)'}</option>`).join('') : '<option value="">Nenhuma posição enviada</option>';
+  const fs = [...new Set(CP.itens.filter(x => x.ativo).map(x => x.f))].sort((a, b) => a.localeCompare(b, 'pt'));
+  const atualF = $('cp-forn').value;
+  $('cp-forn').innerHTML = '<option value="">Todos os fornecedores</option>' + fs.map(f => `<option>${esc(f)}</option>`).join('');
+  if (fs.includes(atualF)) $('cp-forn').value = atualF;
+  $('cif-fl').innerHTML = fs.map(f => `<option value="${esc(f)}">`).join('');
+  $('cp-total-itens').textContent = CP.itens.filter(x => x.ativo).length + ' itens controlados';
+  $('cp-peds-b').hidden = !CP.pedidos.length;
+  $('cp-peds').innerHTML = CP.pedidos.slice(0, 8).map(p => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.fornecedor)}</strong><small>${esc(quandoBR(p.quando))} · ${p.unidades} unidades · por ${esc(p.quem)}</small></span></div></li>`).join('');
+  await cpAbrirPosicao(CP_POS && CP.posicoes.some(p => p.id === CP_POS.posicao.id) ? CP_POS.posicao.id : (CP.posicoes[0] || {}).id);
+}
+async function cpAbrirPosicao(id) {
+  if (!id) { CP_POS = null; CP_QTD = {}; cpDesenhar(); return; }
+  $('cp-pos').value = id;
+  try { CP_POS = await api('posicao', { id }); CP_QTD = LS.get(cpChaveQtd(), {}); }
+  catch (e) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = e.message; }
+  cpDesenhar();
+}
+function cpDesenhar() {
+  const P = CP.parametros;
+  $('cp-sub').textContent = CP_POS ? 'Estoque de ' + quandoBR(CP_POS.posicao.quando) : 'Sem posição de estoque';
+  $('cp-formula').textContent = `Máximo = consumo × ${P.cobertura} dias + ${String(P.z).replace('.', ',')} × desvio × √${P.cobertura}. Mínimo pelo mesmo cálculo com ${P.lead} dias. Pedido = máximo menos estoque, arredondado ao lote.`;
+  for (const b of $('cp-ver').children) b.setAttribute('aria-selected', b.dataset.v === CP_VER);
+  const todas = cpLinhas();
+  const f = $('cp-forn').value, termos = $('cp-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  const vis = todas.filter(l => (CP_VER === 'todos' || (CP_VER === 'comprar' ? l.q > 0 || l.sugestao > 0 : l.abaixo || l.semPosicao)) && (!f || l.x.f === f) && termos.every(t => l.nome.toUpperCase().includes(t) || l.x.c === t));
+  cpTotais(todas);
+  const porF = {}; for (const l of vis) (porF[l.x.f] = porF[l.x.f] || []).push(l);
+  const nomesF = Object.keys(porF).sort((a, b) => a.localeCompare(b, 'pt'));
+  if (!nomesF.length) { $('cp-lista').innerHTML = `<div class="vazio-aba"><strong>${CP_VER === 'comprar' ? 'Nada a comprar' : 'Nada com esse filtro'}</strong><span>${CP_POS ? 'Todos os itens estão acima do ponto de pedido.' : 'Envie a Posição Geral de Estoque para calcular.'}</span></div>`; return; }
+  $('cp-lista').innerHTML = nomesF.map(nf => {
+    const ls = porF[nf].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    return `<section class="cp-forn" data-f="${esc(nf)}"><div class="cp-cab"><span class="txt"><strong>${esc(nf)}</strong><small class="cp-resumo"></small></span><button class="btn pri" data-gerar="${esc(nf)}">Pedido</button></div><ul class="lista-linhas">${ls.map(l => `<li class="cp-item${l.abaixo ? ' abaixo' : ''}"><div class="cp-info" data-item="${esc(l.x.c)}"><strong>${esc(l.nome)}</strong><small>Estoque <b>${l.semPosicao ? 'sem registro' : l.est}</b> · mín ${l.min} · máx ${l.max}${l.lote > 1 ? ' · lote ' + l.lote : ''}</small></div><span class="cp-sug">sugestão<b>${l.sugestao}</b></span><input class="cp-qt${CP_QTD[l.x.c] != null && CP_QTD[l.x.c] !== l.sugestao ? ' mexido' : ''}" data-c="${esc(l.x.c)}" inputmode="numeric" enterkeyhint="next" value="${l.q || ''}" placeholder="0" aria-label="Quantidade a pedir de ${esc(l.nome)}"></li>`).join('')}</ul></section>`;
+  }).join('');
+  cpTotais(todas);
+}
+// indicadores e resumo de cada fornecedor, sem mexer nos campos
+function cpTotais(todas) {
+  todas = todas || cpLinhas();
+  const pedir = todas.filter(l => l.q > 0);
+  const valor = pedir.reduce((a, l) => a + (l.custo != null ? l.custo * l.q : 0), 0);
+  $('cp-kpis').innerHTML = `<div><b>${pedir.length}</b><span>itens no pedido</span></div><div><b>${new Set(pedir.map(l => l.x.f)).size}</b><span>fornecedores</span></div><div><b class="${todas.filter(l => l.abaixo).length ? 'neg' : ''}">${todas.filter(l => l.abaixo).length}</b><span>abaixo do mínimo</span></div><div><b style="font-size:20px">${valor ? brl(valor) : '–'}</b><span>custo estimado</span></div>`;
+  for (const sec of document.querySelectorAll('#cp-lista .cp-forn')) {
+    const noPedido = pedir.filter(l => l.x.f === sec.dataset.f), un = noPedido.reduce((a, l) => a + l.q, 0);
+    sec.querySelector('.cp-resumo').textContent = noPedido.length ? `${noPedido.length} ${noPedido.length === 1 ? 'item' : 'itens'} · ${un} unidades no pedido` : 'Nada no pedido';
+    sec.querySelector('[data-gerar]').hidden = !noPedido.length;
+  }
+}
+
+/* ---------- interações ---------- */
+$('cp-pos').onchange = () => cpAbrirPosicao($('cp-pos').value);
+$('cp-ver').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; CP_VER = b.dataset.v; cpDesenhar(); };
+$('cp-forn').onchange = cpDesenhar;
+$('cp-busca').oninput = cpDesenhar;
+// parâmetros: recalcula na hora e grava depois de uma pausa
+for (const id of ['cp-cob', 'cp-lead']) $(id).oninput = () => {
+  const cob = parseInt($('cp-cob').value, 10), lead = parseInt($('cp-lead').value, 10);
+  if (!(cob >= 1 && cob <= 180) || !(lead >= 0 && lead <= 60)) return;
+  CP.parametros.cobertura = cob; CP.parametros.lead = lead; cpDesenhar();
+  clearTimeout(CP_PARAM_T);
+  CP_PARAM_T = setTimeout(() => api('comprasParametros', { cobertura: cob, lead, z: CP.parametros.z }, true).catch(e => toast(e.message)), 800);
+};
+// quantidade do pedido: Enter vai para o próximo item
+$('cp-lista').addEventListener('input', e => {
+  const i = e.target.closest('.cp-qt'); if (!i) return;
+  i.value = i.value.replace(/\D/g, '').slice(0, 5);
+  CP_QTD[i.dataset.c] = i.value === '' ? 0 : parseInt(i.value, 10); LS.set(cpChaveQtd(), CP_QTD);
+  i.classList.add('mexido'); cpTotais();
+});
+$('cp-lista').addEventListener('keydown', e => {
+  const i = e.target.closest('.cp-qt'); if (!i || e.key !== 'Enter') return; e.preventDefault();
+  const todos = [...document.querySelectorAll('#cp-lista .cp-qt')], k = todos.indexOf(i);
+  if (todos[k + 1]) { todos[k + 1].focus(); todos[k + 1].select(); } else i.blur();
+});
+// ao tocar no campo, o valor inteiro fica selecionado: digitar substitui a sugestão em vez de somar dígitos
+$('cp-lista').addEventListener('focusin', e => { const i = e.target.closest('.cp-qt'); if (i) setTimeout(() => i.select(), 0); });
+$('cp-lista').addEventListener('mouseup', e => { if (e.target.closest('.cp-qt')) e.preventDefault(); });
+$('cp-lista').addEventListener('pointerup', e => { const i = e.target.closest('.cp-qt'); if (i) i.select(); });
+$('cp-lista').addEventListener('click', e => {
+  const g = e.target.closest('[data-gerar]'); if (g) { cpAbrirPedido(g.dataset.gerar); return; }
+  const it = e.target.closest('[data-item]'); if (it) cpAbrirItem(CP.itens.find(x => x.c === it.dataset.item));
+});
+
+/* ---------- envio da Posição Geral direto daqui ---------- */
+$('cp-arq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cp-msg').className = 'aviso-txt'; $('cp-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
+  try {
+    const d = Planilha.detectar(await lerArquivo(f), Planilha.CAMPOS_POSICAO);
+    const m = Planilha.montarPosicao(d.dados, Object.assign({}, d.mapa, { local: -1 }));
+    if (!m.itens.length) throw new Error('Não encontrei produtos com código e saldo no arquivo.');
+    const j = await api('posicaoSalvar', { arquivo: f.name + ' · Posição geral', itens: m.itens.map(x => Object.assign({}, x, { l: 'Geral' })) });
+    $('cp-msg').textContent = `Posição gravada: ${j.posicao.produtos} produtos${m.recusadas.length ? ', ' + m.recusadas.length + ' linhas ignoradas' : ''}.`;
+    CP_POS = null; await prepCompras();
+  } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
+};
+
+/* ---------- texto do pedido ---------- */
+const PALAVRAS_MINUSCULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'em', 'c/', 's/', 'p/']);
+// "BOLO DE ROLO   FRANCINETE" vira "Bolo de Rolo"; medidas ficam em minúsculas (300ml)
+function nomeParaPedido(n) {
+  const limpo = String(n || '').replace(/\s+/g, ' ').trim().replace(/\s*-?\s*(FRANCINETE|FRAN)$/i, '').trim();
+  return limpo.toLowerCase().split(' ').map((w, i) => /\d/.test(w) ? w : PALAVRAS_MINUSCULAS.has(w) && i ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+// nome de pessoa vira "Marcilio"; razão social não vira saudação
+function contatoPadrao(forn) {
+  if (/\b(LTDA|ME|EIRELI|S\/?A|CIA|IND|INDUSTRIA|COMERCIO|DISTRIBUIDORA|FAZENDA|ENGENHO|DESTILARIA|CACHACA|BEBIDAS)\b/i.test(forn)) return '';
+  const p = String(forn).trim().split(/\s+/)[0] || '';
+  return /^[A-Za-zÀ-ÿ]{3,}$/.test(p) ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '';
+}
+function cpTextoPedido(forn, linhas, contato) {
+  const un = linhas.reduce((a, l) => a + l.q, 0);
+  const itens = linhas.map(l => `${l.q} un · ${nomeParaPedido(l.nome)}${l.lote > 1 && l.q % l.lote === 0 ? ` (${l.q / l.lote} ${l.q / l.lote === 1 ? 'caixa' : 'caixas'} de ${l.lote})` : ''}`);
+  return [
+    `Olá${contato ? ', ' + contato : ''}, tudo bem?`, '',
+    'Segue o pedido da *Casa Francinete Diniz*:', '',
+    ...itens, '',
+    `*Total:* ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}, ${un} unidades.`, '',
+    'Pode confirmar o recebimento do pedido e a previsão de entrega, por favor?', '',
+    'Obrigado,', AUTH.nome
+  ].join('\n');
+}
+function cpAbrirPedido(forn) {
+  CP_FORN = forn;
+  const linhas = cpLinhas().filter(l => l.x.f === forn && l.q > 0).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const cad = (CP.fornecedores.find(x => x.nome === forn) || {});
+  $('pdf-tit').textContent = forn; $('pdf-sub').textContent = linhas.length + (linhas.length === 1 ? ' item' : ' itens') + ' · ' + linhas.reduce((a, l) => a + l.q, 0) + ' unidades';
+  $('pdf-contato').value = cad.contato || contatoPadrao(forn); $('pdf-tel').value = cad.telefone || '';
+  $('pdf-txt').value = cpTextoPedido(forn, linhas, $('pdf-contato').value.trim());
+  $('pdf-msg').textContent = ''; CP_FORN_REG = false; CP_FORN_LINHAS = linhas;
+  abrirFolha('pdf');
+}
+let CP_FORN_REG = false, CP_FORN_LINHAS = [];
+$('pdf-contato').oninput = () => { $('pdf-txt').value = cpTextoPedido(CP_FORN, CP_FORN_LINHAS, $('pdf-contato').value.trim()); };
+async function cpSalvarContatoERegistrar() {
+  const contato = $('pdf-contato').value.trim(), tel = $('pdf-tel').value.replace(/\D/g, '');
+  const cad = CP.fornecedores.find(x => x.nome === CP_FORN) || {};
+  if (contato !== (cad.contato || '') || tel !== (cad.telefone || '')) {
+    await api('fornecedorSalvar', { nome: CP_FORN, contato, telefone: tel }, true);
+    CP.fornecedores = CP.fornecedores.filter(x => x.nome !== CP_FORN).concat([{ nome: CP_FORN, contato, telefone: tel }]);
+  }
+  if (!CP_FORN_REG) {
+    const j = await api('pedidoRegistrar', { fornecedor: CP_FORN, itens: CP_FORN_LINHAS.map(l => ({ c: l.x.c, q: l.q })), texto: $('pdf-txt').value, posicao: CP_POS ? CP_POS.posicao.id : '' }, true);
+    CP_FORN_REG = true;
+    CP.pedidos.unshift({ id: j.pedido.id, quando: new Date().toISOString(), quem: AUTH.nome, fornecedor: CP_FORN, unidades: j.pedido.unidades });
+    $('cp-peds-b').hidden = false;
+    $('cp-peds').innerHTML = CP.pedidos.slice(0, 8).map(p => `<li><div class="linha-info"><span class="txt"><strong>${esc(p.fornecedor)}</strong><small>${esc(quandoBR(p.quando))} · ${p.unidades} unidades · por ${esc(p.quem)}</small></span></div></li>`).join('');
+  }
+}
+$('pdf-copiar').onclick = async () => {
+  const t = $('pdf-txt').value;
+  try { await navigator.clipboard.writeText(t); } catch (e) { $('pdf-txt').select(); document.execCommand && document.execCommand('copy'); }
+  $('pdf-msg').textContent = 'Texto copiado. Cole na conversa do fornecedor.';
+  try { await cpSalvarContatoERegistrar(); $('pdf-msg').textContent += ' Pedido registrado.'; } catch (e) { $('pdf-msg').textContent += ' ' + e.message; }
+};
+$('pdf-wa').onclick = async () => {
+  let tel = $('pdf-tel').value.replace(/\D/g, '');
+  if (tel && tel.length <= 11) tel = '55' + tel;
+  const url = 'https://wa.me/' + (tel || '') + '?text=' + encodeURIComponent($('pdf-txt').value);
+  window.open(url, '_blank', 'noopener');
+  try { await cpSalvarContatoERegistrar(); $('pdf-msg').textContent = 'Pedido registrado.'; } catch (e) { $('pdf-msg').textContent = e.message; }
+};
+$('pdf-fechar').onclick = () => fecharFolha('pdf');
+$('pdf').onclick = e => { if (e.target === $('pdf')) fecharFolha('pdf'); };
+
+/* ---------- cadastro: editar, adicionar, tirar, importar ---------- */
+const numOuVazio = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); return t === '' ? '' : Number(t); };
+function cpAbrirItem(x) {
+  if (!x) return; CP_ITEM = x;
+  $('cif-tit').textContent = porCod[x.c] ? porCod[x.c].n : x.n; $('cif-sub').textContent = 'Código ' + x.c + (x.obs ? ' · ' + x.obs : '');
+  $('cif-f').value = x.f; $('cif-cd').value = x.cd ? String(+x.cd.toFixed(3)).replace('.', ',') : '0'; $('cif-dp').value = x.dp ? String(+x.dp.toFixed(3)).replace('.', ',') : '0';
+  $('cif-lote').value = x.lote || ''; $('cif-min').value = x.minF != null ? x.minF : ''; $('cif-max').value = x.maxF != null ? x.maxF : '';
+  $('cif-rem').hidden = !CP.itens.some(i => i.c === x.c); $('cif-msg').textContent = '';
+  abrirFolha('cif');
+}
+$('cif-ok').onclick = async () => {
+  const item = Object.assign({}, CP_ITEM, { f: $('cif-f').value.trim(), cd: numOuVazio($('cif-cd').value), dp: numOuVazio($('cif-dp').value), lote: numOuVazio($('cif-lote').value), minF: numOuVazio($('cif-min').value), maxF: numOuVazio($('cif-max').value) });
+  if ([item.cd, item.dp, item.lote, item.minF, item.maxF].some(v => v !== '' && !(v >= 0))) { $('cif-msg').textContent = 'Use só números (vírgula para decimais).'; return; }
+  ocupado($('cif-ok'), true);
+  try { CP.itens = (await api('comprasItem', { item })).itens; fecharFolha('cif'); toast('Item salvo.'); await prepCompras(); }
+  catch (e) { $('cif-msg').textContent = e.message; }
+  ocupado($('cif-ok'), false);
+};
+$('cif-rem').onclick = async () => {
+  if (!confirmarDuplo($('cif-rem'), 'Toque de novo para tirar')) return;
+  try { CP.itens = (await api('comprasRemover', { c: CP_ITEM.c })).itens; fecharFolha('cif'); toast('Item tirado do controle de compras.'); cpDesenhar(); }
+  catch (e) { $('cif-msg').textContent = e.message; }
+};
+$('cif-fechar').onclick = () => fecharFolha('cif');
+$('cif').onclick = e => { if (e.target === $('cif')) fecharFolha('cif'); };
+$('cp-add').onclick = () => { $('cp-busca-add').hidden = false; $('cp-add-q').focus(); };
+$('cp-add-q').oninput = () => {
+  const t = $('cp-add-q').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length) { $('cp-add-res').innerHTML = ''; return; }
+  $('cp-add-res').innerHTML = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 15).map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)}${CP.itens.some(i => i.c === p.c) ? ' · já controlado' : ''}</small></button></li>`).join('');
+};
+$('cp-add-res').onclick = e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return; const p = porCod[b.dataset.c];
+  $('cp-add-q').value = ''; $('cp-add-res').innerHTML = ''; $('cp-busca-add').hidden = true;
+  cpAbrirItem(CP.itens.find(i => i.c === p.c) || { c: p.c, n: p.n, g: p.gr, f: 'A CONFIRMAR', cd: 0, dp: 0, lote: null, minF: null, maxF: null, obs: '', ativo: true });
+};
+// cadastro em CSV ou Excel com as colunas: codigo, produto, grupo, fornecedor, consumo_dia, desvio_dia, lote, minimo_fixo, maximo_fixo, obs
+async function cpImportar(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const linhas = await lerArquivo(f);
+    const cab = linhas[0].map(h => semAcentoTxt(h).replace(/[^a-z_]/g, ''));
+    const col = n => cab.indexOf(n);
+    if (col('codigo') < 0 || col('fornecedor') < 0) throw new Error('O arquivo precisa das colunas codigo e fornecedor (modelo do cadastro de compras).');
+    const itens = linhas.slice(1).filter(l => l[col('codigo')]).map(l => ({ c: Planilha.limparCodigo(l[col('codigo')]), n: l[col('produto')] || '', g: l[col('grupo')] || '', f: l[col('fornecedor')], cd: numOuVazio(l[col('consumo_dia')]), dp: numOuVazio(l[col('desvio_dia')]), lote: numOuVazio(l[col('lote')]), minF: numOuVazio(l[col('minimo_fixo')]), maxF: numOuVazio(l[col('maximo_fixo')]), obs: l[col('obs')] || '' }));
+    if (!confirm(`Substituir o cadastro de compras por ${itens.length} itens de ${f.name}? O cadastro atual fica guardado na aba Compras_anterior.`)) return;
+    const j = await api('comprasImportar', { itens }); toast(j.itens.length + ' itens no cadastro de compras.'); CP = null; await prepCompras();
+  } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
+}
+$('cp-imp').onchange = cpImportar;
+$('cp-imp-1').onchange = cpImportar;

@@ -1,0 +1,49 @@
+/* Ethos Controle · Pessoas e acessos (administrador). */
+'use strict';
+/* ---------- gestão: pessoas e acessos (administrador) ---------- */
+let USUARIOS = [], USU_ALVO = null; // USU_ALVO: nome em edição; '' para nova pessoa
+async function prepUsuarios() {
+  $('us-msg').textContent = '';
+  const linha = u => `<li class="pessoa${u.ativo ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${esc(nomePapel(u.papel))}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+  const desenhar = () => {
+    const at = USUARIOS.filter(u => u.ativo), ina = USUARIOS.filter(u => !u.ativo);
+    $('us-ativos').innerHTML = at.map(linha).join('');
+    $('us-inativos-bloco').hidden = !ina.length; $('us-inativos').innerHTML = ina.map(linha).join('');
+  };
+  if (USUARIOS.length) desenhar(); else { $('us-ativos').innerHTML = esqueleto(4); $('us-inativos-bloco').hidden = true; }
+  try { USUARIOS = (await api('usuListar')).usuarios; desenhar(); }
+  catch (e) { $('us-msg').textContent = e.message; if (!USUARIOS.length) $('us-ativos').innerHTML = ''; }
+}
+$('us-ativos').onclick = $('us-inativos').onclick = e => { const b = e.target.closest('button[data-us]'); if (!b) return; USU_ALVO = b.dataset.us; location.hash = '#usuario'; };
+$('us-novo').onclick = () => { USU_ALVO = ''; location.hash = '#usuario'; };
+function prepUsuario() {
+  const novo = !USU_ALVO, u = novo ? { nome: '', papel: 'vendedora', ativo: true } : USUARIOS.find(x => x.nome === USU_ALVO);
+  if (!u) { location.hash = '#usuarios'; return; }
+  const eu = !novo && u.nome === AUTH.nome;
+  $('uz-tit').textContent = novo ? 'Nova pessoa' : u.nome;
+  $('uz-nome').value = u.nome; $('uz-nome').disabled = !novo;
+  $('uz-papeis').innerHTML = PAPEIS.map(p => `<label class="opcao"><input type="radio" name="uz-papel" value="${p[0]}"${p[0] === u.papel ? ' checked' : ''}${eu && p[0] !== 'admin' ? ' disabled' : ''}><span><strong>${p[1]}</strong><small>${p[2]}</small></span></label>`).join('');
+  $('uz-ativo').checked = u.ativo; $('uz-ativo').disabled = eu; $('uz-ativo-c').hidden = novo;
+  $('uz-pin').value = '';
+  $('uz-pin-rot').textContent = novo ? 'PIN de acesso' : 'Redefinir PIN';
+  $('uz-pin').placeholder = novo ? '4 a 6 números' : 'Em branco, mantém o atual';
+  $('uz-pin-ajuda').textContent = novo ? 'Toque em Gerar e entregue o PIN à pessoa. Ela pode trocar depois, em Conta.' : eu ? 'Você continua conectado neste aparelho. Os outros aparelhos saem e pedem o PIN novo.' : 'Ao salvar um PIN novo, ' + u.nome + ' sai de todos os aparelhos e entra de novo com ele.';
+  $('uz-msg').textContent = ''; $('uz-salvar').textContent = novo ? 'Adicionar pessoa' : 'Salvar alterações';
+  if (novo) setTimeout(() => $('uz-nome').focus(), 350);
+}
+$('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); $('uz-pin').value = String(1000 + (a[0] % 9000)); };
+$('uz-pin').oninput = () => { $('uz-pin').value = $('uz-pin').value.replace(/\D/g, '').slice(0, 6); };
+$('uz-salvar').onclick = async () => {
+  const novo = !USU_ALVO, nome = novo ? $('uz-nome').value.trim() : USU_ALVO;
+  const papel = (document.querySelector('input[name=uz-papel]:checked') || {}).value, pin = $('uz-pin').value.trim();
+  const erro = !nome ? 'Informe o nome.' : !papel ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : '';
+  if (erro) { $('uz-msg').textContent = erro; return; }
+  ocupado($('uz-salvar'), true); $('uz-msg').textContent = '';
+  try {
+    const j = await api('usuSalvar', { novo, nome, papel, ativo: novo ? true : $('uz-ativo').checked, pin });
+    USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; LS.set('auth', AUTH); }
+    ocupado($('uz-salvar'), false);
+    toast(novo ? nome + ' adicionada com o PIN ' + pin + '.' : pin ? 'PIN de ' + nome + ' redefinido para ' + pin + '.' : 'Alterações de ' + nome + ' salvas.', pin ? 7000 : 3400);
+    location.hash = '#usuarios';
+  } catch (e) { $('uz-msg').textContent = e.message; ocupado($('uz-salvar'), false); }
+};
