@@ -250,17 +250,48 @@ $('cp-add-res').onclick = e => {
   $('cp-add-q').value = ''; $('cp-add-res').innerHTML = ''; $('cp-busca-add').hidden = true;
   cpAbrirItem(CP.itens.find(i => i.c === p.c) || { c: p.c, n: p.n, g: p.gr, f: 'A CONFIRMAR', cd: 0, dp: 0, lote: null, minF: null, maxF: null, obs: '', ativo: true });
 };
-// cadastro em CSV ou Excel com as colunas: codigo, produto, grupo, fornecedor, consumo_dia, desvio_dia, lote, minimo_fixo, maximo_fixo, obs
+// Cadastro de compras: aceita o CSV do modelo (codigo; produto; grupo; fornecedor; consumo_dia; desvio_dia; lote; minimo_fixo; maximo_fixo; obs)
+// ou a planilha antiga Estoque_Min_Max (aba Cálculos). Procura, em todas as abas, a linha de títulos com código e fornecedor.
+async function cpLerCadastro(f) {
+  let tabelas;
+  if (/\.xlsx?$/i.test(f.name)) {
+    await carregarXls();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    // raw: números com todas as casas decimais (o texto formatado arredonda o consumo)
+    tabelas = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(r => r.map(c => typeof c === 'string' ? c.trim() : c)));
+  } else tabelas = [await lerArquivo(f)];
+  const norm = t => semAcentoTxt(String(t)).replace(/\s+/g, ' ').trim();
+  for (const linhas of tabelas) {
+    const iCab = linhas.slice(0, 30).findIndex(l => l.some(c => /^cod/.test(norm(c))) && l.some(c => /fornecedor/.test(norm(c))));
+    if (iCab < 0) continue;
+    const cab = linhas[iCab].map(norm);
+    const col = re => cab.findIndex(t => re.test(t));
+    const k = { c: col(/^cod/), n: col(/^(produto|nome|descricao)/), g: col(/^grupo/), f: col(/fornecedor/), cd: col(/consumo/), dp: col(/desvio/), lote: col(/^lote|pedido minimo/), minF: col(/minimo_fixo|minimo fixo/), maxF: col(/maximo_fixo|maximo fixo/), min: col(/estoque minimo|^minimo$/), max: col(/estoque maximo|^maximo$/), obs: col(/^obs/) };
+    const itens = [];
+    for (const l of linhas.slice(iCab + 1)) {
+      const c = Planilha.limparCodigo(l[k.c]);
+      if (!/^[A-Za-z0-9._-]{1,30}$/.test(c) || !String(l[k.f] || '').trim()) continue; // pula notas e linhas de rodapé
+      const cd = k.cd >= 0 ? numOuVazio(l[k.cd]) : '';
+      // planilha antiga: mínimo e máximo só viram fixos para itens sem venda (com venda, o app calcula)
+      const semVenda = !(cd > 0);
+      itens.push({ c, n: k.n >= 0 ? l[k.n] : '', g: k.g >= 0 ? l[k.g] : '', f: String(l[k.f]).trim(), cd: cd === '' ? 0 : cd, dp: k.dp >= 0 ? (numOuVazio(l[k.dp]) || 0) : 0, lote: k.lote >= 0 ? numOuVazio(l[k.lote]) : '',
+        minF: k.minF >= 0 ? numOuVazio(l[k.minF]) : (semVenda && k.min >= 0 ? numOuVazio(l[k.min]) : ''), maxF: k.maxF >= 0 ? numOuVazio(l[k.maxF]) : (semVenda && k.max >= 0 ? numOuVazio(l[k.max]) : ''), obs: k.obs >= 0 ? String(l[k.obs] || '') : '' });
+    }
+    if (itens.length) return itens;
+  }
+  throw new Error('Não encontrei a tabela do cadastro no arquivo. Use o cadastro-compras-inicial.csv ou a planilha Estoque_Min_Max com a aba Cálculos (colunas Código e Fornecedor).');
+}
 async function cpImportar(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cp-msg').className = 'aviso-txt'; $('cp-msg').innerHTML = '<span class="giro"></span> Lendo ' + esc(f.name) + '…';
   try {
-    const linhas = await lerArquivo(f);
-    const cab = linhas[0].map(h => semAcentoTxt(h).replace(/[^a-z_]/g, ''));
-    const col = n => cab.indexOf(n);
-    if (col('codigo') < 0 || col('fornecedor') < 0) throw new Error('O arquivo precisa das colunas codigo e fornecedor (modelo do cadastro de compras).');
-    const itens = linhas.slice(1).filter(l => l[col('codigo')]).map(l => ({ c: Planilha.limparCodigo(l[col('codigo')]), n: l[col('produto')] || '', g: l[col('grupo')] || '', f: l[col('fornecedor')], cd: numOuVazio(l[col('consumo_dia')]), dp: numOuVazio(l[col('desvio_dia')]), lote: numOuVazio(l[col('lote')]), minF: numOuVazio(l[col('minimo_fixo')]), maxF: numOuVazio(l[col('maximo_fixo')]), obs: l[col('obs')] || '' }));
-    if (!confirm(`Substituir o cadastro de compras por ${itens.length} itens de ${f.name}? O cadastro atual fica guardado na aba Compras_anterior.`)) return;
-    const j = await api('comprasImportar', { itens }); toast(j.itens.length + ' itens no cadastro de compras.'); CP = null; await prepCompras();
+    const itens = await cpLerCadastro(f);
+    const jaTem = CP && CP.itens.length;
+    if (jaTem && !confirm(`Substituir o cadastro de compras (${CP.itens.length} itens) por ${itens.length} itens de ${f.name}? O cadastro atual fica guardado na aba Compras_anterior.`)) { $('cp-msg').textContent = ''; return; }
+    $('cp-msg').innerHTML = '<span class="giro"></span> Gravando ' + itens.length + ' itens…';
+    const j = await api('comprasImportar', { itens });
+    $('cp-msg').textContent = j.itens.length + ' itens no cadastro de compras.'; toast(j.itens.length + ' itens no cadastro de compras.');
+    CP = null; await prepCompras();
   } catch (err) { $('cp-msg').className = 'aviso-txt erro'; $('cp-msg').textContent = err.message; }
 }
 $('cp-imp').onchange = cpImportar;

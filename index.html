@@ -458,7 +458,8 @@
 <section id="v-compras" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Sugestão de compra</strong><span id="cp-sub"></span></div></header>
   <main class="conteudo">
-    <div id="cp-vazio" class="vazio-aba" hidden><strong>Nenhum item controlado ainda</strong><span>Importe o cadastro de compras (produto, fornecedor, consumo, desvio e lote) para começar.</span><label class="btn pri arquivo" style="margin-top:12px">Importar cadastro<input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp-1"></label></div>
+    <p class="aviso-txt" id="cp-msg" role="status"></p>
+    <div id="cp-vazio" class="vazio-aba" hidden><strong>Nenhum item controlado ainda</strong><span>Importe o cadastro de compras para começar: o arquivo cadastro-compras-inicial.csv ou a sua planilha Estoque_Min_Max (aba Cálculos).</span><label class="btn pri arquivo" style="margin-top:12px">Importar cadastro<input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp-1"></label></div>
     <div id="cp-corpo" hidden>
       <div class="grade2">
         <div><label class="rot" for="cp-pos">Estoque atual</label><select id="cp-pos"></select></div>
@@ -469,7 +470,6 @@
         <div><label class="rot" for="cp-lead">Entrega (dias)</label><input id="cp-lead" type="number" inputmode="numeric" min="0" max="60"></div>
       </div>
       <p class="ajuda" id="cp-formula"></p>
-      <p class="aviso-txt" id="cp-msg" role="status"></p>
       <div class="kpis" id="cp-kpis"></div>
       <div class="modos" id="cp-ver" role="tablist" aria-label="Mostrar">
         <button data-v="comprar" role="tab" aria-selected="true">A comprar</button><button data-v="minimo" role="tab">Abaixo do mínimo</button><button data-v="todos" role="tab">Todos</button>
