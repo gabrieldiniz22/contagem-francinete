@@ -99,10 +99,19 @@
     const larguraDados = Math.max(...dados.slice(0, 300).map(l => l.length));
     // cabeçalho só vale como pista quando tem o mesmo número de colunas dos dados
     const cabOk = cab.filter(c => c).length === dados[0].filter((c, k) => k < larguraDados).length || cab.filter(c => c).length === larguraDados;
+    // cabeçalho com dois títulos grudados (ex.: "Cód. ref.Nome"): realinha os títulos seguintes uma coluna para a direita
+    let titulos = cabOk ? cab.slice() : null;
+    if (!cabOk && cab.length) {
+      // dois títulos grudados: minúscula ou ponto seguido de palavra com maiúscula ("Cód. ref.Nome", "NomeGrupo")
+      const grudado = t => /[a-zà-ú.)][A-ZÀ-Ú][a-zà-ú]/.test(t || '');
+      const alinhado = []; let desloc = 0, juntou = false;
+      cab.forEach((t, i) => { alinhado[i + desloc] = t; if (grudado(t)) { desloc++; alinhado[i + desloc] = t; juntou = true; } });
+      if (juntou) titulos = alinhado;
+    }
     const notas = [];
     for (let j = 0; j < Math.max(largura, larguraDados); j++) {
       const p = pontuar(dados, j);
-      if (cabOk && cab[j]) { const s = semAcento(cab[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
+      if (titulos && titulos[j]) { const s = semAcento(titulos[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
       notas.push(p);
     }
     const mapa = {}, usadas = new Set();
@@ -113,7 +122,7 @@
       notas.forEach((p, j) => { if (!usadas.has(j) && p.f > 0 && (p.nota[k] || 0) > v) { v = p.nota[k]; melhor = j; } });
       mapa[k] = melhor; if (melhor >= 0) usadas.add(melhor);
     }
-    const colunas = notas.map((p, j) => ({ i: j, titulo: cabOk && cab[j] ? cab[j] : 'Coluna ' + (j + 1), exemplo: p.exemplo || [] })).filter(c => c.exemplo.length);
+    const colunas = notas.map((p, j) => ({ i: j, titulo: titulos && titulos[j] ? titulos[j] : 'Coluna ' + (j + 1), exemplo: p.exemplo || [] })).filter(c => c.exemplo.length);
     return { cab, dados, colunas, mapa, cabOk, aviso: iCab >= 0 && !cabOk ? 'O cabeçalho do arquivo está desalinhado com os dados. As colunas foram reconhecidas pelo conteúdo.' : '' };
   }
 
