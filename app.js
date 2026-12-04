@@ -1271,20 +1271,22 @@ $('ps-arq').onchange = async e => {
   try {
     if (f.size > 15e6) throw new Error('Arquivo grande demais (máximo 15 MB).');
     const d = Planilha.detectar(await lerArquivo(f), Planilha.CAMPOS_POSICAO);
-    PSV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) };
+    PSV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa, { local: -1 }) }; $('psv-local').value = '';
     $('ps-msg').textContent = ''; mostrarPreviaPos(true); desenharPreviaPos();
   } catch (err) { $('ps-msg').className = 'aviso-txt erro'; $('ps-msg').textContent = err.message; }
 };
 function desenharPreviaPos() {
-  const { d, mapa } = PSV, CP = Planilha.CAMPOS_POSICAO;
+  // o local não vem no relatório do Cloudfy: é escolhido à parte, acima
+  const { d, mapa } = PSV, CP = Planilha.CAMPOS_POSICAO.filter(k => k !== 'local');
   $('psv-arq').textContent = PSV.arquivo + ' · ' + d.dados.length + ' linhas';
   $('psv-aviso').hidden = !d.aviso; $('psv-aviso').textContent = d.aviso;
   const op = k => `<select data-campo="${k}" aria-label="${Planilha.ROTULO[k]}"><option value="-1">Não usar</option>${d.colunas.map(c => `<option value="${c.i}"${mapa[k] === c.i ? ' selected' : ''}>${esc(c.titulo)}: ${esc(c.exemplo[0] || '')}</option>`).join('')}</select>`;
-  const dica = { nome: 'Sem esta coluna, o nome vem do cadastro do Ethos.', grupo: 'Opcional.', local: 'Use quando o relatório separa Loja e Estoque Padrão.', custo: 'Com o custo, o app calcula o valor em estoque.' };
+  const dica = { nome: 'Sem esta coluna, o nome vem do cadastro do Ethos.', grupo: 'Opcional.', custo: 'Com o custo, o app calcula o valor em estoque.' };
   $('psv-mapa').innerHTML = CP.map(k => `<li><div class="linha-info pv-campo"><span class="txt"><strong>${Planilha.ROTULO[k]}${k === 'codigo' || k === 'saldo' ? '' : ' <small>opcional</small>'}</strong>${op(k)}<small>${mapa[k] >= 0 ? 'Ex.: ' + esc((d.colunas.find(c => c.i === mapa[k]) || { exemplo: [] }).exemplo.join(' · ')) : dica[k] || 'Obrigatória.'}</small></span></div></li>`).join('');
   let m, erro = '';
   try { m = Planilha.montarPosicao(d.dados, mapa); } catch (e) { erro = e.message; }
-  $('psv-msg').textContent = erro; $('psv-ok').disabled = !!erro || !m || !m.itens.length;
+  $('psv-msg').textContent = erro; $('psv-ok').disabled = !!erro || !m || !m.itens.length || !$('psv-local').value;
+  if (!erro && !$('psv-local').value) $('psv-msg').textContent = 'Escolha de qual estoque é este relatório.';
   if (erro) { $('psv-kpis').innerHTML = ''; $('psv-alertas').innerHTML = ''; return; }
   PSV.m = m;
   const un = m.itens.reduce((a, x) => a + x.s, 0), neg = m.itens.filter(x => x.s < 0).length, cods = new Set(m.itens.map(x => x.c)), fora = [...cods].filter(c => !porCod[c]).length;
@@ -1297,10 +1299,12 @@ $('psv-mapa').onchange = e => {
   for (const x of Planilha.CAMPOS_POSICAO) if (x !== k && PSV.mapa[x] === v && v >= 0) PSV.mapa[x] = -1;
   PSV.mapa[k] = v; desenharPreviaPos();
 };
+$('psv-local').onchange = () => PSV && desenharPreviaPos();
 $('psv-cancel').onclick = () => { PSV = null; mostrarPreviaPos(false); };
 $('psv-ok').onclick = async () => {
   if (!PSV || !PSV.m) return; ocupado($('psv-ok'), true); $('psv-msg').textContent = '';
-  try { const j = await api('posicaoSalvar', { arquivo: PSV.arquivo, itens: PSV.m.itens }); ocupado($('psv-ok'), false); toast('Posição de estoque gravada: ' + j.posicao.produtos + ' linhas.'); POS_ATUAL = null; await prepPosicao(); }
+  try { const l = $('psv-local').value; if (!l) { $('psv-msg').textContent = 'Escolha de qual estoque é este relatório.'; ocupado($('psv-ok'), false); return; }
+    const j = await api('posicaoSalvar', { arquivo: PSV.arquivo + ' · ' + l, itens: PSV.m.itens.map(x => Object.assign({}, x, { l })) }); ocupado($('psv-ok'), false); toast('Posição de estoque gravada: ' + j.posicao.produtos + ' linhas.'); POS_ATUAL = null; await prepPosicao(); }
   catch (err) { ocupado($('psv-ok'), false); $('psv-msg').textContent = err.message; }
 };
 
