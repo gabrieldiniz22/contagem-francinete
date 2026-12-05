@@ -21,6 +21,8 @@ function prepNovo(qual) {
   recolher($('n-de'), 'Escolher a origem'); recolher($('n-local'), 'Escolher o local');
   $('n-data').value = ''; $('n-msg').textContent = '';
   const m = LS.get('modo', ''); for (const r of document.querySelectorAll('input[name=modo]')) r.checked = r.value === m;
+  // vindo de um bipe no Início: hoje e pistola já preenchidos, falta só o trajeto ou o local
+  if (BIP_PEND) { $('n-data').value = isoLocal(new Date()); for (const r of document.querySelectorAll('input[name=modo]')) r.checked = r.value === 'pistola'; $('n-msg').textContent = 'O produto bipado entra como primeira leitura.'; }
   recolher($('n-modo'), 'Escolher como ler');
 }
 $('n-ir').onclick = async () => {
@@ -33,19 +35,21 @@ $('n-ir').onclick = async () => {
   if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: ' + UNI.locais.map(l => l.nome).join(', ') + '.'; return; }
   if (!modo) { $('n-msg').textContent = 'Escolha como vai ler os produtos.'; return; }
   ocupado($('n-ir'), true); $('n-msg').textContent = '';
-  try {
-    const j = await api('abrir', { tipo, data });
-    LS.set('modo', modo);
-    ATUAL = { sessao: j.sessao, modo }; LS.set('atual', ATUAL);
-    if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
-    if (!ABERTAS.find(s => s.id === j.sessao.id)) { ABERTAS.push(j.sessao); LS.set('abertas', ABERTAS); }
-    if (j.sessao.status === 'finalizada' || j.sessao.status === 'aprovada') toast('Esta contagem já está ' + ST[j.sessao.status][0].toLowerCase() + '. Reabra para alterar.');
-    else if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na ' + titS(j.sessao) + ', aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
-    else if (ehTransf(j.sessao) && (j.sessao.lote || 1) > 1) toast(titS(j.sessao) + ' de ' + dataBR(j.sessao.data) + ' aberta.');
-    location.hash = '#leitura';
-  } catch (e) { $('n-msg').textContent = e.message; }
+  try { await abrirOperacao(tipo, data, modo); } catch (e) { $('n-msg').textContent = e.message; BIP_PEND = null; }
   ocupado($('n-ir'), false);
 };
+// abre (ou entra na já aberta) e vai para a leitura; usado pela tela Nova e pelo bipe no Início
+async function abrirOperacao(tipo, data, modo) {
+  const j = await api('abrir', { tipo, data });
+  LS.set('modo', modo); LS.set(tipo.startsWith('tr:') ? 'ultTr' : 'ultInv', tipo); LS.set('ultOp', tipo);
+  ATUAL = { sessao: j.sessao, modo }; LS.set('atual', ATUAL);
+  if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
+  if (!ABERTAS.find(s => s.id === j.sessao.id)) { ABERTAS.push(j.sessao); LS.set('abertas', ABERTAS); }
+  if (j.sessao.status === 'finalizada' || j.sessao.status === 'aprovada') { BIP_PEND = null; toast('Esta contagem já está ' + ST[j.sessao.status][0].toLowerCase() + '. Reabra para alterar.'); }
+  else if (j.sessao.abertaPor !== AUTH.nome) toast('Você entrou na ' + titS(j.sessao) + ', aberta por ' + j.sessao.abertaPor + '. As leituras somam.');
+  else if (ehTransf(j.sessao) && (j.sessao.lote || 1) > 1) toast(titS(j.sessao) + ' de ' + dataBR(j.sessao.data) + ' aberta.');
+  location.hash = '#leitura';
+}
 
 /* ---------- leitura ---------- */
 let ATUAL = LS.get('atual', null);
@@ -62,6 +66,8 @@ function entrarLeitura() {
   $('r-final').textContent = rq ? 'Liberar para a loja' : 'Terminei · Finalizar';
   const vl = document.querySelector('#v-leitura a.voltar'); vl.href = rq ? '#inicio' : '#inicio'; vl.lastChild.textContent = 'Voltar';
   ULT = null; ultimoVazio(); lista(); statusSync(); aplicarTrava(); atualizarCancelar();
+  // produto bipado no Início entra como primeira leitura
+  if (BIP_PEND && !rq && !travada()) { const v = BIP_PEND; BIP_PEND = null; setTimeout(() => ler(v, 'bipado no Início'), 60); } else BIP_PEND = null;
   $('r-ger').hidden = true;
   if (rq) { api('reqIniciar', { req: rq.id }, true).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
   $('r-ger').hidden = !pode('gestao') || !!s.requisicao;

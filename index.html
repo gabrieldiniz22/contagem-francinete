@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261205">
+<link rel="stylesheet" href="style.css?v=20261205b">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -144,6 +144,8 @@
       <ul class="lista-linhas"><li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Envio das leituras</strong><small id="conta-sync-txt"></small></span><span class="sync" id="sync-1"></span></div></li></ul>
       <div id="conta-uni-b" hidden><h2 class="sec">Unidade</h2>
       <ul class="lista-linhas"><li><button id="conta-trocar"><svg class="ic"><use href="#i-casa"/></svg><span class="txt"><strong id="conta-uni"></strong><small>Trocar de unidade</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li></ul></div>
+      <h2 class="sec">Leitor no Início</h2>
+      <label class="chave"><input type="checkbox" id="bipe-direto"> Abrir direto a última operação <small>para dias corridos: bipar um produto na tela inicial abre a última transferência ou contagem usada neste aparelho, sem perguntar</small></label>
       <h2 class="sec">Segurança</h2>
       <ul class="lista-linhas">
         <li><a href="#pin"><svg class="ic"><use href="#i-chave"/></svg><span class="txt"><strong>Trocar meu PIN</strong></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -693,6 +695,17 @@
   </div>
 </div>
 
+<div class="folha" id="bp" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="bp-tit">
+    <p class="folha-tit" id="bp-tit">Produto bipado</p>
+    <div class="bp-prod" id="bp-prod"></div>
+    <p class="rot bp-rot">O que vai fazer com ele?</p>
+    <ul class="lista-linhas" id="bp-lista"></ul>
+    <p class="nota" id="bp-nota" hidden></p>
+    <button class="btn neutro cheio" id="bp-fechar" style="margin-top:12px">Agora não</button>
+  </div>
+</div>
+
 <div class="folha" id="tf" hidden>
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="tf-nome">
     <p class="tf-rot" id="tf-rot">Quantas unidades nesta leitura?</p>
@@ -718,18 +731,19 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261205"></script>
-<script src="planilha.js?v=20261205"></script>
-<script src="js/nucleo.js?v=20261205"></script>
-<script src="js/inicio.js?v=20261205"></script>
-<script src="js/requisicoes.js?v=20261205"></script>
-<script src="js/operacao.js?v=20261205"></script>
-<script src="js/gestao.js?v=20261205"></script>
-<script src="js/acoes.js?v=20261205"></script>
-<script src="js/posicao.js?v=20261205"></script>
-<script src="js/acessos.js?v=20261205"></script>
-<script src="js/compras.js?v=20261205"></script>
-<script src="js/cozinha.js?v=20261205"></script>
-<script src="js/iniciar.js?v=20261205"></script>
+<script src="config.js?v=20261205b"></script>
+<script src="planilha.js?v=20261205b"></script>
+<script src="js/nucleo.js?v=20261205b"></script>
+<script src="js/inicio.js?v=20261205b"></script>
+<script src="js/requisicoes.js?v=20261205b"></script>
+<script src="js/operacao.js?v=20261205b"></script>
+<script src="js/gestao.js?v=20261205b"></script>
+<script src="js/acoes.js?v=20261205b"></script>
+<script src="js/posicao.js?v=20261205b"></script>
+<script src="js/acessos.js?v=20261205b"></script>
+<script src="js/compras.js?v=20261205b"></script>
+<script src="js/cozinha.js?v=20261205b"></script>
+<script src="js/bipe.js?v=20261205b"></script>
+<script src="js/iniciar.js?v=20261205b"></script>
 </body>
 </html>

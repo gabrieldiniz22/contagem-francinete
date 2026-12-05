@@ -253,7 +253,7 @@ function rota() {
   const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
   if (folhaAberta('mv')) fecharMov();
-  for (const f of ['pdf', 'cif', 'vdf', 'rcar', 'insf']) if (folhaAberta(f)) fecharFolha(f);
+  for (const f of ['pdf', 'cif', 'vdf', 'rcar', 'insf', 'bp']) if (folhaAberta(f)) fecharFolha(f);
   if (DLG) DLG(false); esconderDica();
   if (cozinha()) {
     if (h === 'rcz-nova' && pode('requisitar')) { mostrarTela('rcznova'); prepRczNova(); return; }
