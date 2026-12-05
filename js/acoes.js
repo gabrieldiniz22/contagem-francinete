@@ -26,10 +26,24 @@ function baixarTxt(nome, texto) { const a = document.createElement('a'); a.href 
 // nomes dos arquivos: transferencia_estoque_loja_lote2_2026-12-03.txt, inventario_bar_2026-12-03.txt
 const arqTipo = t => { const i = tipoInfo(t); return i.tr ? 'transferencia_' + i.de + '_' + i.para : 'inventario_' + i.local; };
 const arqSessao = s => (UNI_ID !== 'francinete' ? UNI_ID + '_' : '') + arqTipo(s.tipo) + (ehTransf(s) ? '_lote' + (s.lote || 1) : '') + '_' + (s.data || s.id) + '.txt';
+// o txt sai em qualquer situação; fora da final, o aviso diz o que o arquivo contém
+const AVISO_TXT = { aberta: 'Ainda em aberto: o arquivo tem o que foi lido até agora.', finalizada: 'Ainda não aprovada: confira antes de importar.', cancelada: 'Operação cancelada: importe só se tiver certeza.' };
 async function txtSessao(s, nome) {
   const j = await api('exportar', { sessao: s.id });
   if (!j.texto) throw new Error('Nada para exportar: nenhum produto lido.');
-  baixarTxt(nome || arqSessao(s), j.texto); toast('Arquivo ' + (nome || arqSessao(s)) + ' baixado. ' + j.texto.split('\r\n').length + ' linhas no formato código;quantidade.', 5000);
+  const st = s.status || (acharSes(s.id) || {}).status;
+  avisoTxt(nome || arqSessao(s), j.texto, AVISO_TXT[st]);
+}
+const AVISO_REQ = { pendente: 'Ainda não separada: o arquivo tem o que foi pedido.', em_separacao: 'Separação em andamento: o arquivo tem o que foi separado até agora.', liberada: 'Ainda não recebida pela loja.', cancelada: 'Requisição cancelada: importe só se tiver certeza.' };
+async function txtReq(q) {
+  const j = await api('reqTxt', { req: q.id });
+  if (!j.texto) throw new Error('Nada para exportar: nenhum produto nesta requisição.');
+  avisoTxt(arqReq(q), j.texto, AVISO_REQ[q.status]);
+}
+function avisoTxt(nome, texto, aviso) {
+  baixarTxt(nome, texto);
+  const n = texto.split('\r\n').length;
+  toast('Arquivo ' + nome + ' baixado, ' + n + (n === 1 ? ' linha.' : ' linhas.') + (aviso ? ' ' + aviso : ''), { tipo: aviso ? 'aviso' : 'ok', ms: aviso ? 7000 : 5000 });
 }
 const arqReq = q => 'requisicao_' + q.numero + '_' + String(q.recebidaEm || q.criadaEm).slice(0, 10) + '.txt';
 function atualizarCaches(s) {
@@ -55,7 +69,7 @@ function abrirRevisao(alvo) { REV = Object.assign({ volta: location.hash || '#in
 function opsSessao(s, aplicar) {
   const adm = pode('acessos'), ops = [];
   const garantirEnvio = async () => { if (fila().some(l => l.s === s.id)) { await enviar(); if (fila().some(l => l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
-  if (s.status === 'aprovada') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'Uma linha por produto: código;quantidade', fn: () => txtSessao(s) });
+  ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: s.status === 'aprovada' ? 'Uma linha por produto: código;quantidade' : 'Com o que foi lido até agora: código;quantidade', fn: () => txtSessao(s) });
   if (s.status === 'aberta') {
     ops.push({ ic: '#i-ok', t: 'Finalizar parcialmente', s: 'Bloqueia e aguarda aprovação', fn: async () => { await garantirEnvio(); aplicar((await api('finalizar', { sessao: s.id })).sessao, 'Finalizado parcialmente.'); } });
     ops.push({ ic: '#i-ok', t: 'Finalizar e aprovar', s: 'Fica totalmente finalizada, pronta para o txt', confirmar: 'Toque de novo para finalizar e aprovar', fn: async () => { await garantirEnvio(); await api('finalizar', { sessao: s.id }); aplicar((await api('aprovar', { sessao: s.id })).sessao, 'Totalmente finalizada.'); } });
@@ -70,7 +84,7 @@ function opsSessao(s, aplicar) {
 }
 function opsReq(q, feito) {
   const adm = pode('acessos'), ops = [];
-  if (q.status === 'recebida') ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: 'O que foi enviado à loja: código;quantidade', fn: () => txtSessao({ id: q.sessao }, arqReq(q)) });
+  ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: q.sessao ? 'O que foi separado: código;quantidade' : 'O que foi pedido: código;quantidade', fn: () => txtReq(q) });
   if (q.status === 'em_separacao' || q.status === 'liberada') ops.push({ ic: '#i-caixa', t: 'Marcar como recebida', s: q.status === 'em_separacao' ? 'Libera o que foi separado e dá como recebido na loja' : 'Dá como recebida na loja, sem esperar a vendedora', confirmar: 'Toque de novo para marcar como recebida', fn: async () => feito(await api('reqReceber', { req: q.id }), 'Requisição ' + q.numero + ' recebida. Transferência totalmente finalizada.') });
   if (q.sessao && q.status !== 'cancelada') ops.push({ ic: '#i-contar', t: 'Revisar e alterar quantidades', s: 'Corrige o que foi enviado sem reabrir', fn: async () => { setTimeout(() => abrirRevisao({ tipo: 'req', q }), 50); } });
   if (q.status === 'recebida') ops.push({ ic: '#i-voltar-c', t: 'Reabrir', s: 'Volta para A caminho da loja', confirmar: 'Toque de novo para reabrir', fn: async () => feito(await api('reqReabrir', { req: q.id }), 'Requisição reaberta: a caminho da loja.') });
@@ -85,16 +99,16 @@ $('rd-ger').onclick = () => {
   const q = REQ_ATUAL; if (!q) return;
   abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], opsReq(q, (j, msg) => { atualizarReq(j.requisicao); atualizarCacheReq(j.requisicao); toast(msg); if (j.requisicao.status === 'excluida') location.hash = '#gestao'; }));
 };
-$('rd-txt').onclick = async () => { const q = REQ_ATUAL; if (!q) return; ocupado($('rd-txt'), true); try { await txtSessao({ id: q.sessao }, arqReq(q)); } catch (e) { $('rd-msg').textContent = e.message; } ocupado($('rd-txt'), false); };
+$('rd-txt').onclick = async () => { const q = REQ_ATUAL; if (!q) return; ocupado($('rd-txt'), true); try { await txtReq(q); } catch (e) { $('rd-msg').textContent = e.message; } ocupado($('rd-txt'), false); };
 $('rd-rev').onclick = () => REQ_ATUAL && abrirRevisao({ tipo: 'req', q: REQ_ATUAL, volta: '#req' });
 
-/* botões de gerenciar e de txt nas linhas das listas (só gestão) */
+/* botões de txt (gestão e estoque) e de gerenciar (gestão) nas linhas das listas */
 const acharSes = id => [...ABERTAS, ...PENDENTES, ...(HIST ? HIST.sessoes : [])].find(x => x.id === id);
 const acharReq = id => [...REQS, ...(HIST ? HIST.requisicoes : [])].find(x => x.id === id);
 function botoesLinha(tipo, o) {
-  if (!pode('gestao')) return '';
-  const txt = tipo === 'ses' ? o.status === 'aprovada' : o.status === 'recebida';
-  return (txt ? `<button class="linha-mais txt-b" data-txt-${tipo}="${esc(o.id)}" aria-label="Baixar txt"><svg><use href="#i-baixar"/></svg></button>` : '') + `<button class="linha-mais" data-mais-${tipo}="${esc(o.id)}" aria-label="Gerenciar"><svg><use href="#i-mais-h"/></svg></button>`;
+  if (!podeTxt()) return '';
+  const txt = o.status !== 'excluida';
+  return (txt ? `<button class="linha-mais txt-b" data-txt-${tipo}="${esc(o.id)}" aria-label="Baixar txt" data-dica="Baixar txt"><svg><use href="#i-baixar"/></svg></button>` : '') + (!pode('gestao') ? '' : `<button class="linha-mais" data-mais-${tipo}="${esc(o.id)}" aria-label="Gerenciar"><svg><use href="#i-mais-h"/></svg></button>`);
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-mais-ses],[data-mais-req],[data-txt-ses],[data-txt-req]'); if (!b) return;
@@ -103,7 +117,7 @@ document.addEventListener('click', async e => {
   if (d.maisSes) { const s = acharSes(d.maisSes); if (s) abrirGer(nomeS(s), dataBR(s.data) + ' · ' + ST[s.status][0], opsSessao(s, aplicarNaLista)); return; }
   if (d.maisReq) { const q = acharReq(d.maisReq); if (q) abrirGer('Requisição ' + q.numero, (REQST[q.status] || [q.status])[0], opsReq(q, (j, msg) => { atualizarCacheReq(j.requisicao); toast(msg); desenharInicio(); })); return; }
   b.classList.add('indo');
-  try { if (d.txtSes) await txtSessao(acharSes(d.txtSes)); else { const q = acharReq(d.txtReq); await txtSessao({ id: q.sessao }, arqReq(q)); } } catch (err) { toast(err.message); }
+  try { if (d.txtSes) await txtSessao(acharSes(d.txtSes)); else await txtReq(acharReq(d.txtReq)); } catch (err) { toast(err.message); }
   b.classList.remove('indo');
 }, true);
 

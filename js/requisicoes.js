@@ -65,8 +65,10 @@ let REQ_ATUAL = null;
 function desenharReq(q) {
   REQ_ATUAL = q;
   $('rd-ger').hidden = !pode('gestao') || q.status === 'excluida';
-  $('rd-adm').hidden = !pode('gestao') || !q.sessao || ['cancelada', 'excluida', 'pendente'].includes(q.status);
-  $('rd-txt').hidden = q.status !== 'recebida'; $('rd-rev').hidden = false;
+  // txt em qualquer situação para gestão e estoque; revisar quantidades só a gestão, com separação começada
+  const rev = pode('gestao') && !!q.sessao && !['cancelada', 'excluida', 'pendente'].includes(q.status);
+  $('rd-txt').hidden = !podeTxt() || q.status === 'excluida'; $('rd-rev').hidden = !rev;
+  $('rd-adm').hidden = $('rd-txt').hidden && !rev;
   $('rd-tit').textContent = 'Requisição ' + q.numero; $('rd-sub').textContent = 'Pedida por ' + q.criadaPor + ' · ' + new Date(q.criadaEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const ordem = ['pendente', 'em_separacao', 'liberada', 'recebida'], pos = ordem.indexOf(q.status);
   for (const li of $('rd-etapas').children) { const k = ordem.indexOf(li.dataset.st); li.className = k < pos ? 'feita' : k === pos ? 'atual' : ''; }

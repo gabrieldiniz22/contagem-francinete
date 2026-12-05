@@ -203,6 +203,8 @@ function desenharRz() {
   if (q.status === 'enviada' && q.criadaPor === AUTH.nome && !pode('gestao')) { ac2.hidden = false; ac2.textContent = 'Cancelar requisição'; ac2.className = 'btn perigo'; ac2.dataset.a = 'cancelar'; tem = true; }
   $('rz-rodape').hidden = !tem;
   $('rz-ger').hidden = !pode('gestao');
+  // txt em qualquer situação para gestão e estoque (o rodapé já oferece quando está atendida ou lançada)
+  $('rz-txt').hidden = !pode('lancar') || q.status === 'excluida' || ac.dataset.a === 'lancar' || ac.dataset.a === 'txt';
   validarRz();
 }
 function validarRz() {
@@ -264,6 +266,13 @@ $('rz-acao').onclick = async () => {
     desenharRz();
   } catch (err) { $('rz-msg').textContent = err.message; }
   ocupado(btn, false);
+};
+const AVISO_RZ = { enviada: 'Ainda não separada: o arquivo tem o que foi pedido.', em_separacao: 'Separação em andamento: o arquivo tem o que foi pedido.', cancelada: 'Requisição cancelada: importe só se tiver certeza.' };
+$('rz-txt').onclick = async () => {
+  const q = RZ, b = $('rz-txt'); if (!q) return; ocupado(b, true);
+  try { const t = (await api('rczTxt', { ids: [q.id] })).txt; if (!t) throw new Error('Nada para exportar nesta requisição.'); avisoTxt(arqRz(q), t, AVISO_RZ[q.status]); }
+  catch (e) { toast(e.message, { tipo: 'erro' }); }
+  ocupado(b, false);
 };
 $('rz-acao2').onclick = async () => {
   if ($('rz-acao2').dataset.a !== 'cancelar' || !confirmarDuplo($('rz-acao2'), 'Toque de novo para cancelar')) return;

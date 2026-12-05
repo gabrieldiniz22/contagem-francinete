@@ -71,6 +71,7 @@ function entrarLeitura() {
   $('r-ger').hidden = true;
   if (rq) { api('reqIniciar', { req: rq.id }, true).then(j => { if (!ATUAL || j.sessao.id !== s.id) return; ATUAL.req = j.requisicao; ATUAL.sessao = j.sessao; LS.set('atual', ATUAL); const m = meus(); if (!Object.keys(m).length && j.minhas && Object.keys(j.minhas).length) LS.set('meus_' + s.id, j.minhas); lista(); aplicarTrava(); }).catch(() => {}); return; }
   $('r-ger').hidden = !pode('gestao') || !!s.requisicao;
+  $('r-txt').hidden = !podeTxt() || !!s.requisicao || s.status === 'excluida';
   api('sessao', { sessao: s.id }, true).then(j => {
     if (!ATUAL || j.sessao.id !== s.id) return;
     const mudou = ATUAL.sessao.status !== j.sessao.status;
@@ -270,6 +271,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter') { confirmarQtd(); e.preventDefault(); }
   else if (e.key === 'Escape') fecharTeclado();
 });
+
+$('r-txt').onclick = async () => { if (!ATUAL) return; const b = $('r-txt'); ocupado(b, true); try { await enviar().catch(() => {}); await txtSessao(ATUAL.sessao); } catch (e) { toast(e.message, { tipo: 'erro' }); } ocupado(b, false); };
 
 /* finalizar */
 $('r-final').onclick = () => { location.hash = '#finalizar'; };

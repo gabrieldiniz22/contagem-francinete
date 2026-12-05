@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261205b">
+<link rel="stylesheet" href="style.css?v=20261205c">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -110,11 +110,11 @@
         <h2 class="sec">Ferramentas</h2>
         <ul class="lista-linhas">
           <li class="so-cozinha"><a href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz">Separação, txt do Cloudfy e histórico</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li class="so-cozinha" id="li-insumos"><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li id="li-posicao"><a href="#posicao"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Posição de estoque</strong><small id="g-pos">Relatórios do Cloudfy para análise</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-cozinha so-gestao" id="li-insumos"><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao"><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao"><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao" id="li-posicao"><a href="#posicao"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Posição de estoque</strong><small id="g-pos">Relatórios do Cloudfy para análise</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
@@ -159,7 +159,7 @@
 <nav class="abas" id="abas" hidden aria-label="Navegação principal">
   <a href="#inicio" data-aba="inicio"><svg><use href="#i-casa"/></svg><span>Início</span><b class="badge" hidden></b></a>
   <button class="mov" id="mov" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="mov-ic"><svg><use href="#i-mais"/></svg></span><span>Movimentar</span></button>
-  <a href="#gestao" data-aba="gestao"><svg><use href="#i-balanca"/></svg><span>Gestão</span><b class="badge" hidden></b></a>
+  <a href="#gestao" data-aba="gestao"><svg><use href="#i-balanca"/></svg><span id="aba-gestao-rot">Gestão</span><b class="badge" hidden></b></a>
   <a href="#conta" data-aba="conta"><svg><use href="#i-pessoa"/></svg><span>Conta</span><b class="badge" hidden></b></a>
 </nav>
 
@@ -195,7 +195,7 @@
 
 <!-- leitura -->
 <section id="v-leitura" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><div class="barra-dir"><span class="sync" id="sync-2"></span><button class="ger" id="r-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit"></strong><span id="r-sub"></span></div><div class="barra-dir"><span class="sync" id="sync-2"></span><button class="ger" id="r-txt" type="button" aria-label="Baixar txt" data-dica="Baixar txt" hidden><svg><use href="#i-baixar"/></svg></button><button class="ger" id="r-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
   <main class="conteudo leitura">
     <div class="alerta" id="alerta-2" hidden></div>
     <div class="pedido" id="pedido" hidden><div class="pedido-cab"><h2 class="sec">Pedido</h2><span id="pedido-prog"></span></div><ul class="lidos" id="pedido-lista"></ul></div>
@@ -616,7 +616,7 @@
 
 <!-- cozinha: requisição -->
 <section id="v-rcz" class="tela" hidden>
-  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rz-tit">Requisição</strong><span id="rz-sub"></span></div><div class="barra-dir"><button class="ger" id="rz-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rz-tit">Requisição</strong><span id="rz-sub"></span></div><div class="barra-dir"><button class="ger" id="rz-txt" type="button" aria-label="Baixar txt" data-dica="Baixar txt" hidden><svg><use href="#i-baixar"/></svg></button><button class="ger" id="rz-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
   <main class="conteudo estreito">
     <ol class="etapas quatro" id="rz-etapas" aria-label="Situação">
       <li data-st="enviada"><span></span>Enviada</li>
@@ -731,19 +731,19 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261205b"></script>
-<script src="planilha.js?v=20261205b"></script>
-<script src="js/nucleo.js?v=20261205b"></script>
-<script src="js/inicio.js?v=20261205b"></script>
-<script src="js/requisicoes.js?v=20261205b"></script>
-<script src="js/operacao.js?v=20261205b"></script>
-<script src="js/gestao.js?v=20261205b"></script>
-<script src="js/acoes.js?v=20261205b"></script>
-<script src="js/posicao.js?v=20261205b"></script>
-<script src="js/acessos.js?v=20261205b"></script>
-<script src="js/compras.js?v=20261205b"></script>
-<script src="js/cozinha.js?v=20261205b"></script>
-<script src="js/bipe.js?v=20261205b"></script>
-<script src="js/iniciar.js?v=20261205b"></script>
+<script src="config.js?v=20261205c"></script>
+<script src="planilha.js?v=20261205c"></script>
+<script src="js/nucleo.js?v=20261205c"></script>
+<script src="js/inicio.js?v=20261205c"></script>
+<script src="js/requisicoes.js?v=20261205c"></script>
+<script src="js/operacao.js?v=20261205c"></script>
+<script src="js/gestao.js?v=20261205c"></script>
+<script src="js/acoes.js?v=20261205c"></script>
+<script src="js/posicao.js?v=20261205c"></script>
+<script src="js/acessos.js?v=20261205c"></script>
+<script src="js/compras.js?v=20261205c"></script>
+<script src="js/cozinha.js?v=20261205c"></script>
+<script src="js/bipe.js?v=20261205c"></script>
+<script src="js/iniciar.js?v=20261205c"></script>
 </body>
 </html>

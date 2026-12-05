@@ -55,6 +55,8 @@ const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcia
 const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const PODE = { lancar: ['admin', 'gerente', 'estoquista'], requisitar: ['admin', 'gerente', 'vendedora', 'colaborador', 'requisitante'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'], acessos: ['admin'] };
 const pode = a => !!(AUTH && PODE[a].includes(AUTH.papel));
+// txt do Cloudfy e histórico: gestão e estoquista, em qualquer situação da operação
+const podeTxt = () => pode('gestao') || pode('lancar');
 const PAPEIS = [['admin', 'Administrador', 'Tudo, inclusive produtos e acessos'], ['gerente', 'Gerente', 'Operação, aprovação e arquivo do Cloudfy'], ['estoquista', 'Estoquista', 'Separa requisições, faz transferências e contagens'], ['vendedora', 'Vendedora', 'Pede ao estoque, recebe e faz contagens'], ['colaborador', 'Colaborador', 'Toda a operação, sem aprovação'], ['requisitante', 'Requisitante', 'Pede insumos ao estoque (cozinha, bar, salão)']];
 const nomePapel = p => (PAPEIS.find(x => x[0] === p) || [p, 'Equipe'])[1];
 const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };

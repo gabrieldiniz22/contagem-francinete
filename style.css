@@ -624,3 +624,4 @@ body.casa-cozinha .so-loja{display:none!important}
 .bp-prod strong{font-size:17px}.bp-prod small{color:var(--texto-2);font-size:13px}
 .bp-rot{margin:18px 4px 6px}
 #bp .nota{font-size:13px;color:var(--texto-2);margin:10px 4px 0}
+#toast{overflow-wrap:anywhere}

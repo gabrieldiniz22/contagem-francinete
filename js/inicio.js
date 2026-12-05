@@ -4,15 +4,20 @@
 let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_ALVO = '';
 const ABAS_RAIZ = { inicio: 'Início', gestao: 'Gestão', conta: 'Conta' };
 let ABA = 'inicio', CARREGADO = false;
-const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'gestao' && pode('gestao'));
+// estoquista vê a aba como Histórico: lista de operações com txt, sem as ferramentas da gestão
+const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'gestao' && podeTxt());
 // barra com três posições: Início, Movimentar e a terceira, que é Gestão para quem aprova e Conta para os demais.
 // Conta continua sempre a um toque, no círculo com as iniciais.
-const foraDaBarra = a => (a === 'gestao' && !pode('gestao')) || (a === 'conta' && pode('gestao'));
+const foraDaBarra = a => (a === 'gestao' && !podeTxt()) || (a === 'conta' && podeTxt());
 const pl = (n, um, varios) => `<b>${n}</b> ${n === 1 ? um : varios}`;
 const iniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 function desenharInicio() {
   if (!abaPermitida(ABA)) ABA = 'inicio';
-  $('tit-aba').textContent = ABAS_RAIZ[ABA];
+  const gest = pode('gestao');
+  $('tit-aba').textContent = ABA === 'gestao' && !gest ? 'Histórico' : ABAS_RAIZ[ABA];
+  $('aba-gestao-rot').textContent = gest ? 'Gestão' : 'Histórico';
+  for (const li of document.querySelectorAll('#gestao .so-gestao')) li.hidden = !gest;
+  $('gestao').hidden = !gest && !(cozinha() && (pode('separar') || pode('lancar')));
   for (const p of document.querySelectorAll('.painel-aba')) p.hidden = p.dataset.aba !== ABA;
   for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba) || foraDaBarra(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
   $('avatar-ini').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
