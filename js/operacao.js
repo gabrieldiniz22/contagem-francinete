@@ -9,6 +9,7 @@ function desenharDestinos() {
   const atual = (document.querySelector('input[name=para]:checked') || {}).value;
   const outros = UNI.locais.filter(l => l.id !== de);
   $('n-para').innerHTML = opcoesLocais('para', outros.some(l => l.id === atual) ? atual : (outros[0] || {}).id, de);
+  recolher($('n-para'), 'Escolher o destino');
 }
 function prepNovo(qual) {
   NOVO = qual; const t = qual === 'transferencia';
@@ -17,8 +18,10 @@ function prepNovo(qual) {
   $('n-local-bloco').hidden = t; $('n-dir-bloco').hidden = !t;
   $('n-de').innerHTML = opcoesLocais('de', (UNI.locais[0] || {}).id); desenharDestinos();
   $('n-local').innerHTML = opcoesLocais('local', UNI.locais.length === 1 ? UNI.locais[0].id : '');
+  recolher($('n-de'), 'Escolher a origem'); recolher($('n-local'), 'Escolher o local');
   $('n-data').value = ''; $('n-msg').textContent = '';
   const m = LS.get('modo', ''); for (const r of document.querySelectorAll('input[name=modo]')) r.checked = r.value === m;
+  recolher($('n-modo'), 'Escolher como ler');
 }
 $('n-ir').onclick = async () => {
   const data = $('n-data').value;

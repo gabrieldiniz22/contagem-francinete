@@ -97,7 +97,7 @@ function mudarRn(c, q, li) {
   if (li) { li.classList.toggle('tem', q > 0); li.querySelector('.menos').disabled = !(q > 0); }
   desenharRnTotal();
   const cat = (porIns()[c] || {}).cat, b = [...$('rn-cats').children].find(x => x.dataset.cat === cat);
-  if (b) { const k = INS.filter(x => x.cat === cat && RN[x.c] > 0).length; let s = b.querySelector('b'); if (k) { if (!s) { s = document.createElement('b'); b.appendChild(s); } s.textContent = k; } else if (s) s.remove(); }
+  if (b) { const k = INS.filter(x => x.cat === cat && RN[x.c] > 0).length; let s = b.querySelector('b'); if (k) { if (!s) { s = document.createElement('b'); b.appendChild(s); } if (s.textContent !== String(k)) { s.textContent = k; s.classList.remove('salta'); s.offsetWidth; s.classList.add('salta'); } } else if (s) s.remove(); }
 }
 $('rn-lista').addEventListener('click', e => {
   const b = e.target.closest('button[data-d]'); if (!b) return;

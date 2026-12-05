@@ -117,6 +117,49 @@ function dialogo(o) {
   });
 }
 
+/* balão de escolha: uma lista de opções (radio) fica recolhida mostrando só a escolhida; tocar abre a mesma
+   lista no lugar (expandir o mesmo elemento), escolher fecha de novo com um pulso de confirmação.
+   Menos opções à vista de uma vez (lei de Hick) e o resto da tela continua no foco. */
+function recolher(el, vazio) {
+  if (!el) return;
+  el.classList.add('recolhe', 'fechado');
+  if (!el.querySelector('.opcao-vazia')) el.insertAdjacentHTML('afterbegin', `<button type="button" class="opcao opcao-vazia"><span><strong>${esc(vazio || 'Escolher')}</strong></span></button>`);
+  else el.querySelector('.opcao-vazia strong').textContent = vazio || 'Escolher';
+  if (el.dataset.recolhe) return; el.dataset.recolhe = '1';
+  const animar = (abrir) => {
+    const h0 = el.offsetHeight; el.classList.toggle('fechado', !abrir); const h1 = el.offsetHeight;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || h0 === h1) return;
+    el.style.height = h0 + 'px'; el.offsetHeight; el.style.transition = 'height .34s var(--curva)'; el.style.height = h1 + 'px';
+    setTimeout(() => { el.style.height = ''; el.style.transition = ''; }, 360);
+  };
+  el.addEventListener('click', e => {
+    if (!el.classList.contains('fechado')) {
+      // tocar de novo na que já estava escolhida também fecha
+      if (e.target.closest('.opcao:not(.opcao-vazia)')) setTimeout(() => { if (!el.classList.contains('fechado')) animar(false); }, 260);
+      return;
+    }
+    e.preventDefault(); e.stopPropagation(); animar(true);
+  }, true);
+  el.addEventListener('change', e => {
+    if (!e.target.matches('input[type=radio]')) return;
+    const op = e.target.closest('.opcao');
+    setTimeout(() => { animar(false); op.classList.remove('pulso'); op.offsetWidth; op.classList.add('pulso'); }, 170);
+  });
+}
+
+/* quando uma lista troca o esqueleto pelo conteúdo, o conteúdo entra revelado de cima para baixo */
+function revelarAoCarregar(ids) {
+  for (const id of ids) {
+    const el = $(id); if (!el) continue; let tinha = !!el.querySelector('.esq');
+    new MutationObserver(() => {
+      const tem = !!el.querySelector('.esq');
+      if (tinha && !tem && el.children.length) { el.classList.remove('revela'); el.offsetWidth; el.classList.add('revela'); setTimeout(() => el.classList.remove('revela'), 600); }
+      tinha = tem;
+    }).observe(el, { childList: true });
+  }
+}
+document.addEventListener('DOMContentLoaded', () => revelarAoCarregar(['historico', 'rs-lista', 'in-lista', 'rn-lista', 'cp-lista', 'us-ativos', 'andamento', 'reqs', 'rz-itens', 'rv-lista', 'f-lista', 'lista', 'tarefas', 'rd-itens', 'ps-tab', 'c-tab']));
+
 /* dica (tooltip): só em computador, ao passar o mouse ou chegar pelo teclado em botões só de ícone
    e em elementos com data-dica. No celular não aparece: os botões têm texto ou aria-label. */
 const COM_MOUSE = matchMedia('(hover: hover) and (pointer: fine)');

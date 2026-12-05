@@ -1,22 +1,22 @@
 /* Ethos Controle
    Base: linguagem dos apps da Apple (listas agrupadas, fonte do sistema, uma cor de destaque por unidade).
-   Paleta quente e clara: fundo areia, cartões brancos, texto em tinta quente, argila como destaque.
+   Paleta: fundo creme (#F3EEE3), texto em tinta preta (#111111), cartões brancos, argila como destaque.
    Movimento: uma curva só para tudo (a das folhas do iOS), durações curtas, respeitando "reduzir movimento". */
 :root{
   --acento:#B4532A;--acento-forte:#933F1C;--acento-suave:#F6E8E0;--acento-txt:#8C3B19;
-  --fundo:#F5F3F0;--celula:#FFFFFF;--celula-2:#EFEBE6;
-  --texto:#1F1C19;--texto-2:#716860;--texto-3:#B7AEA6;
-  --sep:rgba(31,28,25,.09);--trilho:rgba(31,28,25,.06);
+  --fundo:#F3EEE3;--celula:#FFFFFF;--celula-2:#ECE6D9;
+  --texto:#111111;--texto-2:#625C53;--texto-3:#A9A196;
+  --sep:rgba(17,17,17,.09);--trilho:rgba(17,17,17,.06);
   --verde:#2E7A4C;--verde-suave:#E4F1E8;--verde-vivo:#3E9A62;
   --vermelho:#B5352A;--vermelho-suave:#F8E5E2;
   --ambar:#93600A;--ambar-suave:#FAEFD7;--ambar-vivo:#D99A28;
   --azul:#2D5D86;--azul-suave:#E5EDF5;
   --roxo:#6A4A8C;--roxo-suave:#EEE8F5;
-  --barra:rgba(250,248,246,.8);
+  --barra:rgba(243,238,227,.84);
   --raio:14px;
   --curva:cubic-bezier(.32,.72,0,1);
-  --sombra-1:0 1px 2px rgba(31,28,25,.05);
-  --sombra-2:0 12px 32px rgba(31,28,25,.12),0 2px 6px rgba(31,28,25,.06);
+  --sombra-1:0 1px 2px rgba(17,17,17,.05);
+  --sombra-2:0 12px 32px rgba(17,17,17,.12),0 2px 6px rgba(17,17,17,.06);
   color-scheme:light;
 }
 *{box-sizing:border-box;min-width:0}
@@ -174,7 +174,7 @@ select.carregando{color:transparent;background:linear-gradient(90deg,var(--celul
 .modos{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--trilho);padding:3px;border-radius:11px;position:relative}
 .modos button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:500;cursor:pointer;color:var(--texto-2);transition:background .25s var(--curva),color .2s,box-shadow .25s}
 .modos button svg{width:17px;height:17px}
-.modos button[aria-selected=true]{background:var(--celula);color:var(--texto);font-weight:600;box-shadow:0 2px 6px rgba(31,28,25,.1),0 1px 1px rgba(31,28,25,.04)}
+.modos button[aria-selected=true]{background:var(--celula);color:var(--texto);font-weight:600;box-shadow:0 2px 6px rgba(17,17,17,.1),0 1px 1px rgba(17,17,17,.04)}
 .painel{margin-top:14px}
 .pistola{display:flex;align-items:center;gap:12px;padding:16px;min-height:60px;border-radius:var(--raio);background:var(--celula);box-shadow:var(--sombra-1);cursor:text;position:relative}
 .pistola input{position:absolute;opacity:0;inset:0;min-height:0;cursor:text;box-shadow:none}
@@ -191,7 +191,7 @@ select.carregando{color:transparent;background:linear-gradient(90deg,var(--celul
 .visor.lido::after{content:"";position:absolute;inset:0;background:rgba(62,154,98,.25);pointer-events:none}
 .visor-dica{margin:8px 16px 0;font-size:13px;color:var(--texto-2);text-align:center}
 .chave{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:12px;padding:12px 16px;background:var(--celula);border-radius:var(--raio);font-size:17px;cursor:pointer;box-shadow:var(--sombra-1)}
-.chave input{appearance:none;-webkit-appearance:none;width:51px;height:31px;min-height:0;padding:0;border-radius:16px;background:rgba(31,28,25,.12);position:relative;order:2;margin-left:auto;transition:background .25s;cursor:pointer;flex:none;box-shadow:none}
+.chave input{appearance:none;-webkit-appearance:none;width:51px;height:31px;min-height:0;padding:0;border-radius:16px;background:rgba(17,17,17,.12);position:relative;order:2;margin-left:auto;transition:background .25s;cursor:pointer;flex:none;box-shadow:none}
 .chave input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.06);transition:transform .3s var(--curva)}
 .chave input:checked{background:var(--verde-vivo)}
 .chave input:checked::after{transform:translateX(20px)}
@@ -214,7 +214,7 @@ select.carregando{color:transparent;background:linear-gradient(90deg,var(--celul
 .ultimo::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:transparent;transition:background .2s}
 .ultimo.ok::before{background:var(--verde-vivo)}
 .ultimo.err::before{background:var(--vermelho)}.ultimo.err .u-nome,.ultimo.err .u-qt{color:var(--vermelho)}
-@media (prefers-reduced-motion:no-preference){.ultimo.pulso{animation:pulso .45s var(--curva)}@keyframes pulso{from{transform:scale(1.025);box-shadow:0 8px 24px rgba(31,28,25,.12)}to{transform:none}}}
+@media (prefers-reduced-motion:no-preference){.ultimo.pulso{animation:pulso .45s var(--curva)}@keyframes pulso{from{transform:scale(1.025);box-shadow:0 8px 24px rgba(17,17,17,.12)}to{transform:none}}}
 .ultimo.ok{cursor:pointer}
 .ultimo.ok .u-qt{display:flex;flex-direction:column;align-items:center;line-height:1}
 .ultimo.ok .u-qt::after{content:"toque para a quantidade";font-size:11px;font-weight:500;letter-spacing:0;color:var(--texto-2);margin-top:5px}
@@ -269,11 +269,11 @@ select.carregando{color:transparent;background:linear-gradient(90deg,var(--celul
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- folhas (teclado e Movimentar) ---------- */
-.folha{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(31,28,25,0);transition:background .3s var(--curva)}
-.folha.on{background:rgba(31,28,25,.32)}
-.folha-caixa{width:100%;max-width:480px;background:var(--fundo);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(31,28,25,.18);transform:translateY(100%);transition:transform .42s var(--curva)}
+.folha{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(17,17,17,0);transition:background .3s var(--curva)}
+.folha.on{background:rgba(17,17,17,.32)}
+.folha-caixa{width:100%;max-width:480px;background:var(--fundo);border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(17,17,17,.18);transform:translateY(100%);transition:transform .42s var(--curva)}
 .folha.on .folha-caixa{transform:none}
-.folha-caixa::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:rgba(31,28,25,.16);margin:0 auto 14px}
+.folha-caixa::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:rgba(17,17,17,.16);margin:0 auto 14px}
 @media (prefers-reduced-motion:reduce){.folha-caixa,.folha{transition:none}}
 @media (min-width:600px){.folha{align-items:center}.folha-caixa{border-radius:24px;margin:16px}}
 .folha-tit{margin:0 4px 12px;font-size:20px;font-weight:700;letter-spacing:-.01em}
@@ -329,7 +329,7 @@ select.carregando{color:transparent;background:linear-gradient(90deg,var(--celul
 .vazio-aba svg{width:28px;height:28px;color:var(--acento);margin-bottom:6px}
 body.com-abas{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 
-.abas{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:stretch;gap:0;padding:6px;border-radius:34px;background:var(--barra);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--sombra-2),0 0 0 .5px rgba(31,28,25,.08);width:min(calc(100% - 24px),480px)}
+.abas{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:stretch;gap:0;padding:6px;border-radius:34px;background:var(--barra);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--sombra-2),0 0 0 .5px rgba(17,17,17,.08);width:min(calc(100% - 24px),480px)}
 @media (prefers-reduced-motion:no-preference){.abas.entra{animation:abaSobe .5s var(--curva) both}@keyframes abaSobe{from{transform:translate(-50%,120%)}to{transform:translateX(-50%)}}}
 .abas a{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px 6px;border-radius:26px;color:var(--texto-2);font-size:10.5px;font-weight:600;min-height:54px}
 .abas a svg{width:23px;height:23px}
@@ -567,3 +567,54 @@ body.casa-cozinha .so-loja{display:none!important}
 /* dica (tooltip), só com mouse */
 .dica{position:fixed;z-index:120;max-width:260px;padding:6px 10px;border-radius:8px;background:rgba(39,34,30,.94);color:#fff;font-size:13px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .15s}
 .dica.on{opacity:1}
+
+/* ---------- balão de escolha (opções recolhidas) ---------- */
+.opcoes.recolhe{overflow:hidden}
+.opcao-vazia{display:none;width:100%;border:0;background:none;text-align:left;font:inherit;color:var(--texto-2)}
+.recolhe.fechado .opcao{display:none}
+.recolhe.fechado .opcao:has(input:checked){display:flex}
+.recolhe.fechado:not(:has(input:checked)) .opcao-vazia{display:flex}
+.recolhe.fechado .opcao::before{display:none}
+/* fechado: no lugar do visto, uma seta indicando que abre */
+.recolhe.fechado .opcao::after,.recolhe.fechado .opcao-vazia::after{opacity:1;width:8px;height:8px;border-color:var(--texto-3);border-width:0 2px 2px 0;transform:translateY(-75%) rotate(45deg)}
+.recolhe:not(.fechado) .opcao{animation:surge .3s var(--curva) both}
+.recolhe:not(.fechado) .opcao:nth-child(3){animation-delay:.03s}.recolhe:not(.fechado) .opcao:nth-child(4){animation-delay:.06s}.recolhe:not(.fechado) .opcao:nth-child(5){animation-delay:.09s}.recolhe:not(.fechado) .opcao:nth-child(n+6){animation-delay:.12s}
+@keyframes surge{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+/* pulso de confirmação ao escolher */
+.pulso{animation:pulso .45s var(--curva)}
+@keyframes pulso{0%{background:var(--acento-suave)}40%{transform:scale(1.015)}100%{background:var(--celula);transform:none}}
+
+/* ---------- toque, hover e áreas de toque ----------
+   Antecipação e "squash": o botão afunda um pouco ao pressionar e volta com leve passagem do ponto (follow-through).
+   Hover só em aparelhos com mouse. Áreas de toque de pelo menos 44px (lei de Fitts). */
+@media (prefers-reduced-motion:no-preference){
+  .btn:active:not(:disabled),.mov:active,.rn-cats button:active,.cp-chips button:active,.passo button:active,.tf-teclas button:active{transform:scale(.96)}
+  .btn,.mov,.rn-cats button,.cp-chips button,.passo button{transition:transform .32s cubic-bezier(.34,1.56,.64,1),background-color .2s,box-shadow .2s,color .2s}
+  .folha.on .folha-caixa{transition-timing-function:cubic-bezier(.32,1.15,.4,1)}
+}
+@media (hover:hover) and (pointer:fine){
+  .btn.pri:hover:not(:disabled){background:var(--acento-forte)}
+  .btn:not(.pri):hover:not(:disabled){filter:brightness(.97)}
+  .lista-linhas button:hover,.lista-linhas a:hover,.opcao:hover,.opcao-vazia:hover{background:#FBF9F5}
+  .rn-cats button:hover,.cp-chips button:hover{border-color:var(--texto-3)}
+  .abas a:hover{color:var(--texto)}
+  .ger:hover,.linha-mais:hover,.ic-btn:hover{background:var(--trilho)}
+  .tab tbody tr:hover td{background:#FBF9F5}
+  .cp-sug[data-usar]:hover b{color:var(--acento)}
+  .avatar:hover{box-shadow:0 0 0 3px var(--acento-suave)}
+}
+.ger,.linha-mais,.ic-btn{min-width:44px;min-height:44px;border-radius:22px}
+.lista-linhas .passo button{width:44px;height:44px;border-radius:22px}
+/* profundidade (solid drawing): cartões com sombra em duas camadas, folhas mais elevadas */
+.lista-linhas,.opcoes,.kpis>div{box-shadow:0 1px 2px rgba(17,17,17,.04),0 2px 8px rgba(17,17,17,.03)}
+/* conteúdo que chega depois do esqueleto aparece com máscara de cima para baixo (reveal with masks) */
+@media (prefers-reduced-motion:no-preference){
+  .revela{animation:revela .5s var(--curva) both}
+  @keyframes revela{from{clip-path:inset(0 0 100% 0);opacity:.4}to{clip-path:inset(0 0 0 0);opacity:1}}
+  /* ação secundária: contador que muda dá um salto (exaggerated feedback) */
+  .salta{animation:salta .4s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes salta{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+  /* troca de conteúdo do botão (rótulo, carregando, feito) com fade e desfoque */
+  .btn.carregando>*{filter:blur(2px)}
+  .btn>*{transition:filter .2s,opacity .2s}
+}
