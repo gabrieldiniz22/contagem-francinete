@@ -245,9 +245,10 @@ $('lista').onclick = e => {
 };
 /* quantidade de uma leitura: toque no número do último lido */
 let ULT = null, TF = '';
-let TF_CB = null, TF_MIN = 1;
+let TF_CB = null, TF_MIN = 1, TF_VAZIO = null;
 function abrirTecladoPara(nome, q, cb, rotulo, minimo) {
-  TF = ''; TF_CB = cb; TF_MIN = minimo === 0 ? 0 : 1; $('tf-nome').textContent = nome; $('tf-visor').textContent = fq(q);
+  // q === null: visor começa com "–"; confirmar em branco mantém o valor de TF_VAZIO
+  TF = ''; TF_CB = cb; TF_MIN = minimo === 0 ? 0 : 1; TF_VAZIO = null; $('tf-nome').textContent = nome; $('tf-visor').textContent = q === null ? '–' : fq(q);
   // vírgula para quantidades em kg nas unidades de cozinha; na loja tudo é unidade
   const vir = $('tf-teclas').querySelector('[data-k="C"],[data-k=","]'); if (vir) { vir.dataset.k = cozinha() ? ',' : 'C'; vir.textContent = cozinha() ? ',' : 'Limpar'; }
   $('tf-rot').textContent = rotulo || 'Quantas unidades nesta leitura?';
@@ -255,11 +256,14 @@ function abrirTecladoPara(nome, q, cb, rotulo, minimo) {
 }
 function abrirTeclado() {
   if (!ULT || travada()) return;
-  abrirTecladoPara(ULT.n, ULT.q, n => {
+  // o bipe já contou 1; o visor começa vazio e o número digitado vira a quantidade desta leitura.
+  // Em branco, cancelar ou fechar: continua valendo o que já estava (1 no bipe simples).
+  abrirTecladoPara(ULT.n, null, n => {
     const d = n - ULT.q;
     if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
     mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + fq(n) + (n === 1 ? ' unidade' : ' unidades'), meus()[ULT.c] || 0);
-  });
+  }, 'Quantas unidades nesta leitura? Em branco, fica ' + fq(ULT.q) + '.');
+  TF_VAZIO = ULT.q;
 }
 function fecharTeclado() {
   fecharFolha('tf');
@@ -271,13 +275,14 @@ function tecla(k) {
   else if (k === 'B') TF = TF.slice(0, -1);
   else if (k === ',') { if (!TF.includes(',')) TF = (TF || '0') + ','; }
   else if (TF.includes(',') ? TF.split(',')[1].length < 3 : TF.length < 5) TF = (TF === '0' ? '' : TF) + k;
-  $('tf-visor').textContent = TF || '0';
+  $('tf-visor').textContent = TF || (TF_VAZIO !== null ? '–' : '0');
 }
 async function confirmarQtd() {
+  if (!TF && TF_VAZIO !== null) { fecharTeclado(); return; } // em branco: fica como estava
   const n = arred(parseFloat(String(TF || $('tf-visor').textContent).replace(',', '.')));
   if (!(n >= TF_MIN) && !(TF_MIN === 1 && n > 0 && cozinha())) { toast(TF_MIN ? 'Informe pelo menos 1. Para retirar, use o − na lista.' : 'Informe a quantidade.'); return; }
   // número fora do comum quase sempre é código de barras que caiu no campo: pede confirmação
-  if (n >= 1000 && !(await dialogo({ titulo: 'Confirmar ' + fq(n) + '?', texto: 'É uma quantidade alta para um produto. Se foi um código de barras lido por engano, toque em Corrigir.', ok: 'Confirmar ' + fq(n), cancelar: 'Corrigir' }))) { TF = ''; $('tf-visor').textContent = '0'; return; }
+  if (n >= 1000 && !(await dialogo({ titulo: 'Confirmar ' + fq(n) + '?', texto: 'É uma quantidade alta para um produto. Se foi um código de barras lido por engano, toque em Corrigir.', ok: 'Confirmar ' + fq(n), cancelar: 'Corrigir' }))) { TF = ''; $('tf-visor').textContent = TF_VAZIO !== null ? '–' : '0'; return; }
   const cb = TF_CB; fecharTeclado(); if (cb) cb(n);
 }
 $('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
@@ -299,7 +304,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter') {
     e.preventDefault();
     if (TF_RAJ.n >= 4 && agora - TF_RAJ.ult < 80 && (TF_RAJ.ult - TF_RAJ.ini) / (TF_RAJ.n - 1) < 45) {
-      TF = TF_RAJ.antes; $('tf-visor').textContent = TF || '0'; TF_RAJ.n = 0; som(false);
+      TF = TF_RAJ.antes; $('tf-visor').textContent = TF || (TF_VAZIO !== null ? '–' : '0'); TF_RAJ.n = 0; som(false);
       toast('Código bipado com a quantidade aberta. Confirme a quantidade e bipe de novo.', { tipo: 'aviso' });
       return;
     }
