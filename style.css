@@ -630,3 +630,6 @@ body.casa-cozinha .so-loja{display:none!important}
 .nc-acoes{display:flex;gap:8px;padding:0 16px 14px 60px}
 .nc-acoes .btn{flex:1;min-height:40px;font-size:15px}
 #ncv-busca{width:100%;margin-top:8px}
+/* quantidade da lista: tocar abre o teclado para escrever o total */
+#lista .l-qt{cursor:pointer;padding:6px 10px;margin:-6px 0;border-radius:10px;background:var(--trilho);min-width:44px;text-align:center}
+@media (hover:hover) and (pointer:fine){#lista .l-qt:hover{background:var(--acento-suave);color:var(--acento-txt)}}

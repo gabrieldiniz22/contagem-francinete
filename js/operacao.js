@@ -181,11 +181,12 @@ function mostrar(cls, nome, det, qt) {
   const u = $('ultimo'); u.className = 'ultimo ' + cls; u.innerHTML = `<div class="u-nome">${esc(nome)}</div><div class="u-det">${esc(det)}</div><div class="u-qt">${esc(qt)}</div>`;
   void u.offsetWidth; u.classList.add('pulso');
 }
-function registrar(c, q, lido) {
+// subir: produto bipado vai para o topo da lista; ajustes pelo + e −, pela quantidade ou pela correção não mexem na posição
+function registrar(c, q, lido, subir) {
   const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
   const m = meus(); m[c] = arred((m[c] || 0) + q); if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
   // só produto lido pela primeira vez entra no topo; somar, tirar ou informar quantidade não muda a posição
-  if (q > 0 && !ordem().includes(c)) { const o = ordem(); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
+  if (q > 0 && (subir || !ordem().includes(c))) { const o = ordem().filter(k => k !== c); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
   lista(c); agendarEnvio(); atualizarCancelar();
 }
 function ler(valor, origem) {
@@ -198,7 +199,7 @@ function ler(valor, origem) {
     const k = 'nr_' + SID(); const nr = LS.get(k, {}); nr[v] = (nr[v] || 0) + 1; LS.set(k, nr);
     som(false); mostrar('err', 'Código não cadastrado', v + ' · separe o produto; a gestão foi avisada', '!'); lista(); enviarNC(SID()); return false;
   }
-  registrar(p.c, q, v); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: 1, origem: origem || '' };
+  registrar(p.c, q, v, true); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: 1, origem: origem || '' };
   mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
   return true;
 }
@@ -219,12 +220,24 @@ function lista(destaque) {
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
   const un = ks.reduce((a, k) => a + m[k], 0);
   $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
-  $('lista').innerHTML = ks.length ? ks.map(k => `<li class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt">${fq(m[k])}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
-    : '<li class="vazio">Os produtos lidos aparecem aqui. Cada produto novo entra no topo e depois fica no lugar.</li>';
+  $('lista').innerHTML = ks.length ? ks.map(k => `<li data-k="${esc(k)}" class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt" role="button" tabindex="0" aria-label="Editar quantidade" data-dica="Tocar para escrever a quantidade">${fq(m[k])}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
+    : '<li class="vazio">Os produtos lidos aparecem aqui. Cada bipe leva o produto ao topo; toque no número para escrever a quantidade.</li>';
   const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
   $('nr-bloco').hidden = !nk.length; $('nr').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', ');
 }
 $('lista').onclick = e => {
+  // tocar no número abre o teclado para escrever a quantidade total daquele produto
+  const t = e.target.closest('.l-qt');
+  if (t) {
+    const c = t.closest('li').dataset.k; if (!c) return;
+    if (travada()) { toast('Contagem finalizada. Reabra para alterar.'); return; }
+    const atual = meus()[c] || 0;
+    abrirTecladoPara(nomeDe(c), atual, n => {
+      const d = arred(n - (meus()[c] || 0));
+      if (d) { registrar(c, d, 'quantidade corrigida'); som(true); toast(nomeDe(c) + ': ' + fq(n) + (n === 1 ? ' unidade.' : ' unidades.'), { tipo: 'ok' }); }
+    }, 'Quantidade total contada deste produto', 0);
+    return;
+  }
   const b = e.target.closest('button[data-c]'); if (!b) return; const c = b.dataset.c, q = +b.dataset.q;
   if (travada()) { toast('Contagem finalizada. Reabra para alterar.'); return; }
   if (q < 0 && !(meus()[c] > 0)) return;
@@ -260,9 +273,11 @@ function tecla(k) {
   else if (TF.includes(',') ? TF.split(',')[1].length < 3 : TF.length < 5) TF = (TF === '0' ? '' : TF) + k;
   $('tf-visor').textContent = TF || '0';
 }
-function confirmarQtd() {
+async function confirmarQtd() {
   const n = arred(parseFloat(String(TF || $('tf-visor').textContent).replace(',', '.')));
   if (!(n >= TF_MIN) && !(TF_MIN === 1 && n > 0 && cozinha())) { toast(TF_MIN ? 'Informe pelo menos 1. Para retirar, use o − na lista.' : 'Informe a quantidade.'); return; }
+  // número fora do comum quase sempre é código de barras que caiu no campo: pede confirmação
+  if (n >= 1000 && !(await dialogo({ titulo: 'Confirmar ' + fq(n) + '?', texto: 'É uma quantidade alta para um produto. Se foi um código de barras lido por engano, toque em Corrigir.', ok: 'Confirmar ' + fq(n), cancelar: 'Corrigir' }))) { TF = ''; $('tf-visor').textContent = '0'; return; }
   const cb = TF_CB; fecharTeclado(); if (cb) cb(n);
 }
 $('ultimo').onclick = () => { if ($('ultimo').classList.contains('ok')) abrirTeclado(); };
@@ -270,11 +285,26 @@ $('tf-teclas').onclick = e => { const b = e.target.closest('button[data-k]'); if
 $('tf-ok').onclick = confirmarQtd;
 $('tf-cancel').onclick = fecharTeclado;
 $('tf').onclick = e => { if (e.target === $('tf')) fecharTeclado(); };
+// a pistola digita o código inteiro em poucos milissegundos; se isso acontecer com o teclado de quantidade aberto,
+// o código é descartado e a quantidade volta ao que estava, em vez de virar um número como 10539
+const TF_RAJ = { ini: 0, ult: 0, n: 0, antes: '' };
 document.addEventListener('keydown', e => {
-  if (!folhaAberta('tf')) return;
-  if (/^[0-9]$/.test(e.key)) { tecla(e.key); e.preventDefault(); }
+  if (!folhaAberta('tf') || DLG) return;
+  const agora = performance.now();
+  if (/^[0-9]$/.test(e.key)) {
+    if (agora - TF_RAJ.ult > 60) { TF_RAJ.ini = agora; TF_RAJ.n = 0; TF_RAJ.antes = TF; }
+    TF_RAJ.n++; TF_RAJ.ult = agora; tecla(e.key); e.preventDefault();
+  }
   else if (e.key === 'Backspace') { tecla('B'); e.preventDefault(); }
-  else if (e.key === 'Enter') { confirmarQtd(); e.preventDefault(); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (TF_RAJ.n >= 4 && agora - TF_RAJ.ult < 80 && (TF_RAJ.ult - TF_RAJ.ini) / (TF_RAJ.n - 1) < 45) {
+      TF = TF_RAJ.antes; $('tf-visor').textContent = TF || '0'; TF_RAJ.n = 0; som(false);
+      toast('Código bipado com a quantidade aberta. Confirme a quantidade e bipe de novo.', { tipo: 'aviso' });
+      return;
+    }
+    TF_RAJ.n = 0; confirmarQtd();
+  }
   else if (e.key === 'Escape') fecharTeclado();
 });
 
