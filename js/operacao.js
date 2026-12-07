@@ -152,6 +152,12 @@ async function totaisEquipe() {
     $('lista').innerHTML = ks.length ? ks.map(k => `<li><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}</small></div><div class="l-qt">${fq(r.totais[k])}</div></li>`).join('') : '<li class="vazio">Nenhum produto lido.</li>';
   } catch (e) { $('lista').innerHTML = '<li class="vazio">' + esc(e.message) + '</li>'; }
 }
+// manda os códigos não cadastrados desta operação para a gestão (total do aparelho; sem internet, vai na próxima leitura ou ao finalizar)
+let NC_T = null;
+function enviarNC(sid) {
+  clearTimeout(NC_T);
+  NC_T = setTimeout(() => { const nr = LS.get('nr_' + sid, {}); if (Object.keys(nr).length) api('naoCadastrados', { sessao: sid, codigos: nr }).catch(() => {}); }, 1500);
+}
 function ultimoVazio() { const u = $('ultimo'); u.className = 'ultimo'; u.innerHTML = '<div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div>'; }
 
 /* forma de leitura */
@@ -190,7 +196,7 @@ function ler(valor, origem) {
   const p = achar(v);
   if (!p) {
     const k = 'nr_' + SID(); const nr = LS.get(k, {}); nr[v] = (nr[v] || 0) + 1; LS.set(k, nr);
-    som(false); mostrar('err', 'Código não cadastrado', v + ' · não entrou na contagem', '!'); lista(); return false;
+    som(false); mostrar('err', 'Código não cadastrado', v + ' · separe o produto; a gestão foi avisada', '!'); lista(); enviarNC(SID()); return false;
   }
   registrar(p.c, q, v); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: 1, origem: origem || '' };
   mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
@@ -311,7 +317,9 @@ $('f-ok').onclick = async () => {
   const s = ATUAL.sessao; ocupado($('f-ok'), true);
   try {
     const nr = LS.get('nr_' + s.id, {});
-    LS.del('nr_' + s.id); // códigos não cadastrados são aviso para quem opera; não vão para a gestão
+    // códigos não cadastrados vão para a gestão vincular ao produto certo
+    if (Object.keys(nr).length) await api('naoCadastrados', { sessao: s.id, codigos: nr }).catch(() => {});
+    LS.del('nr_' + s.id);
     if (ATUAL.req) {
       const q = await api('reqLiberar', { req: ATUAL.req.id });
       const k = REQS.findIndex(x => x.id === q.requisicao.id); if (k >= 0) REQS[k] = q.requisicao; LS.set('reqs', REQS);

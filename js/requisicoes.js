@@ -136,7 +136,7 @@ async function atualizarInicio() {
     if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
     LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; guardarAuth();
     ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
-    PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES);
+    PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES); if (j.nc !== undefined) { NC_N = j.nc; LS.set('ncN', NC_N); }
     REQS = j.requisicoes || []; LS.set('reqs', REQS);
     if (j.unidade) definirUnidade(j.unidade);
     if (j.insumos) { INS = j.insumos; LS.set('ins', INS); if (TELA === 'rcznova') prepRczNova(); }

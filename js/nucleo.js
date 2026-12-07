@@ -235,7 +235,7 @@ const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
+const TELAS = ['nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
 // profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
 const PROF = { unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1 };
 let TELA = '';
@@ -255,7 +255,7 @@ function rota() {
   const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
   if (folhaAberta('mv')) fecharMov();
-  for (const f of ['pdf', 'cif', 'vdf', 'rcar', 'insf', 'bp']) if (folhaAberta(f)) fecharFolha(f);
+  for (const f of ['pdf', 'cif', 'vdf', 'rcar', 'insf', 'bp', 'ncv']) if (folhaAberta(f)) fecharFolha(f);
   if (DLG) DLG(false); esconderDica();
   if (cozinha()) {
     if (h === 'rcz-nova' && pode('requisitar')) { mostrarTela('rcznova'); prepRczNova(); return; }
@@ -274,6 +274,7 @@ function rota() {
   if (adm && h === 'revisar' && REV) { mostrarTela('revisar'); prepRevisar(); return; }
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
+  if (adm && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
   if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
   if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }

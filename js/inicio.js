@@ -25,6 +25,7 @@ function desenharInicio() {
   $('conta-nome').textContent = AUTH.nome; $('quem').textContent = nomePapel(AUTH.papel) + ' · ' + UNI.nome;
   $('unidade').textContent = UNI.nome; $('unidade').classList.toggle('trocavel', UNIS.length > 1);
   $('conta-uni-b').hidden = UNIS.length < 2; $('conta-uni').textContent = UNI.nome;
+  desenharNCBadge();
   $('li-produtos').hidden = !pode('produtos'); $('li-pessoas').hidden = !pode('acessos');
   $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
   if (cozinha()) desenharInicioCozinha(); else desenharReqs();

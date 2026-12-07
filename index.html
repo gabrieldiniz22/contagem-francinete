@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261205c">
+<link rel="stylesheet" href="style.css?v=20261207">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -116,6 +116,7 @@
           <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao" id="li-posicao"><a href="#posicao"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Posição de estoque</strong><small id="g-pos">Relatórios do Cloudfy para análise</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-nc" class="so-gestao"><a href="#nao-cadastrados"><svg class="ic"><use href="#i-alerta"/></svg><span class="txt"><strong>Códigos sem cadastro</strong><small id="g-nc">Lidos e não encontrados no cadastro</small></span><b class="badge" id="nc-badge" hidden></b><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
       </div>
@@ -239,7 +240,7 @@
     </div>
     <div class="ultimo" id="ultimo" aria-live="polite"><div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div></div>
 
-    <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. Separe o produto e avise o administrador.</small></div>
+    <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. A gestão recebe a lista para ligar ao produto certo e somar depois. Separe o produto.</small></div>
 
     <div class="lidos-cab"><h2 class="sec" id="lidos-tit">Lidos por você</h2><span id="resumo"></span></div>
     <ul class="lidos" id="lista"></ul>
@@ -257,7 +258,7 @@
     <p class="aviso-txt erro" id="f-pend" role="alert"></p>
     <div id="f-nr" hidden>
       <h2 class="sec">Códigos não cadastrados</h2>
-      <div class="nr"><strong id="f-nr-lista"></strong><small>Esses produtos não entram no arquivo. Separe-os para o administrador cadastrar no Cloudfy.</small></div>
+      <div class="nr"><strong id="f-nr-lista"></strong><small>Ainda não entram no arquivo. A gestão recebe a lista para ligar cada código ao produto certo e somar à contagem.</small></div>
       <label class="chave"><input type="checkbox" id="f-nr-ok"> Separei esses produtos</label>
     </div>
     <h2 class="sec">Confira o que foi lido</h2>
@@ -383,6 +384,25 @@
 </section>
 
 <!-- produtos -->
+<section id="v-nc" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Códigos sem cadastro</strong><span id="nc-sub"></span></div><div class="barra-dir"><button class="ger" id="nc-copiar" type="button" aria-label="Copiar lista" data-dica="Copiar lista"><svg><use href="#i-arquivo"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Códigos lidos que não estão no cadastro. Ligue cada um ao produto certo: o código de barras entra no cadastro do Ethos e as leituras somam nas operações em que apareceu. Depois, cadastre o mesmo código no Cloudfy.</p>
+    <ul class="lista-linhas" id="nc-lista"></ul>
+  </main>
+</section>
+
+<div class="folha" id="ncv" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="ncv-tit">
+    <p class="folha-tit" id="ncv-tit">Ligar código</p>
+    <p class="ajuda" id="ncv-sub"></p>
+    <input id="ncv-busca" type="search" placeholder="Nome ou código do produto" autocomplete="off">
+    <ul class="lista-linhas" id="ncv-res" style="margin-top:8px;max-height:46vh;overflow:auto"></ul>
+    <label class="chave" style="margin-top:10px"><input type="checkbox" id="ncv-somar" checked> Somar as leituras às operações</label>
+    <button class="btn neutro cheio" id="ncv-fechar" style="margin-top:12px">Cancelar</button>
+  </div>
+</div>
+
 <section id="v-produtos" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Produtos</strong><span id="p-sub"></span></div></header>
   <main class="conteudo estreito">
@@ -731,19 +751,20 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261205c"></script>
-<script src="planilha.js?v=20261205c"></script>
-<script src="js/nucleo.js?v=20261205c"></script>
-<script src="js/inicio.js?v=20261205c"></script>
-<script src="js/requisicoes.js?v=20261205c"></script>
-<script src="js/operacao.js?v=20261205c"></script>
-<script src="js/gestao.js?v=20261205c"></script>
-<script src="js/acoes.js?v=20261205c"></script>
-<script src="js/posicao.js?v=20261205c"></script>
-<script src="js/acessos.js?v=20261205c"></script>
-<script src="js/compras.js?v=20261205c"></script>
-<script src="js/cozinha.js?v=20261205c"></script>
-<script src="js/bipe.js?v=20261205c"></script>
-<script src="js/iniciar.js?v=20261205c"></script>
+<script src="config.js?v=20261207"></script>
+<script src="planilha.js?v=20261207"></script>
+<script src="js/nucleo.js?v=20261207"></script>
+<script src="js/inicio.js?v=20261207"></script>
+<script src="js/requisicoes.js?v=20261207"></script>
+<script src="js/operacao.js?v=20261207"></script>
+<script src="js/gestao.js?v=20261207"></script>
+<script src="js/acoes.js?v=20261207"></script>
+<script src="js/posicao.js?v=20261207"></script>
+<script src="js/acessos.js?v=20261207"></script>
+<script src="js/compras.js?v=20261207"></script>
+<script src="js/cozinha.js?v=20261207"></script>
+<script src="js/naocad.js?v=20261207"></script>
+<script src="js/bipe.js?v=20261207"></script>
+<script src="js/iniciar.js?v=20261207"></script>
 </body>
 </html>
