@@ -388,6 +388,8 @@ async function prepInsumos() {
   try { const j = await api('insumos', {}, !!INS.length); INS = j.insumos; LS.set('ins', INS); desenharInsumos(); } catch (e) { $('in-msg').textContent = e.message; }
 }
 function desenharInsumos() {
+  // a lista inteira só serve para o cadastro inicial; depois, fica recolhida
+  $('in-imp').hidden = !!INS.length && !IN_IMP; $('in-imp-b').hidden = !INS.length || IN_IMP;
   const fora = INS.filter(x => !x.ativo).length;
   $('in-sub').textContent = INS.length ? `${INS.length} insumos${fora ? ' · ' + fora + ' fora da lista' : ''}` : 'Nenhum insumo';
   const termos = semAcentoTxt($('in-busca').value).split(/\s+/).filter(Boolean);
@@ -399,22 +401,53 @@ function desenharInsumos() {
 $('in-busca').oninput = desenharInsumos;
 $('in-lista').onclick = e => {
   const b = e.target.closest('button[data-ins]'); if (!b) return; const x = INS.find(i => i.c === b.dataset.ins); if (!x) return;
-  INS_ALVO = x; $('insf-tit').textContent = x.n; $('insf-sub').textContent = 'Código do Cloudfy ' + x.c;
+  INS_ALVO = x; abrirFichaIns(x);
+};
+function abrirFichaIns(x) {
+  $('insf-tit').textContent = x.novo ? 'Novo insumo' : x.n; $('insf-sub').textContent = 'Código do Cloudfy ' + x.c + (x.novo ? ' · ' + nomeDe(x.c) : '');
   $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = x.ativo; $('insf-msg').textContent = '';
   desenharFotoInsf();
   $('insf-cats').innerHTML = [...new Set(INS.map(i => i.cat))].map(c => `<option value="${esc(c)}">`).join('');
-  abrirFolha('insf');
-};
+  $('insf-ok').textContent = x.novo ? 'Adicionar à lista' : 'Salvar';
+  $('insf-excluir').hidden = !!x.novo; document.querySelector('#insf .insf-foto').hidden = !!x.novo;
+  abrirFolha('insf'); if (x.novo) setTimeout(() => $('insf-cat').focus(), 80);
+}
 $('insf-ok').onclick = async () => {
   const f = lerQtd($('insf-f').value);
   if (Number.isNaN(f) || f === 0) { $('insf-msg').textContent = 'Fator inválido. Deixe em branco quando a unidade for a mesma do Cloudfy.'; return; }
   const x = Object.assign({}, INS_ALVO, { n: $('insf-n').value.trim(), cat: $('insf-cat').value.trim() || 'Outros', u: $('insf-u').value.trim().toUpperCase(), f: f || 1, ativo: $('insf-ativo').checked });
   if (!x.n) { $('insf-msg').textContent = 'O nome não pode ficar vazio.'; return; }
   ocupado($('insf-ok'), true);
-  try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast('Insumo salvo.'); } catch (e) { $('insf-msg').textContent = e.message; }
+  try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast(INS_ALVO.novo ? x.n + ' entrou na lista de requisição.' : 'Insumo salvo.', { tipo: 'ok' }); if (INS_ALVO.novo && LS.get('prodNovos', []).some(c => porCod[c] && !INS.some(i => i.c === c))) setTimeout(abrirNovoIns, 300); } catch (e) { $('insf-msg').textContent = e.message; }
   ocupado($('insf-ok'), false);
 };
 $('insf-fechar').onclick = () => fecharFolha('insf');
+let IN_IMP = false;
+$('in-imp-b').onclick = () => { IN_IMP = true; desenharInsumos(); };
+/* adicionar insumo a partir do cadastro de produtos: busca, escolhe e completa como é pedido */
+const titulo = t => String(t).toLowerCase().replace(/(^|\s)\S/, m => m.toUpperCase());
+function abrirNovoIns() { $('insn-busca').value = ''; buscarNovoIns(); abrirFolha('insn'); setTimeout(() => $('insn-busca').focus(), 80); }
+function buscarNovoIns() {
+  const ja = new Set(INS.map(i => i.c)), raw = $('insn-busca').value.trim(), t = semAc(raw).split(/\s+/).filter(Boolean);
+  const novos = LS.get('prodNovos', []).filter(c => porCod[c] && !ja.has(c));
+  let lista, cab = '';
+  if (!t.length) { lista = novos.map(c => porCod[c]); cab = lista.length ? '<li class="sec-li">Novos no último envio de produtos</li>' : ''; }
+  else { const p = achar(raw); lista = (p ? [p] : []).concat(CAT.filter(p => { const n = semAc(p.n); return t.every(w => n.includes(w) || p.c === w); })).filter((p, i, a) => a.indexOf(p) === i).slice(0, 30); }
+  $('insn-res').innerHTML = cab + lista.map(p => `<li><button data-p="${esc(p.c)}"${ja.has(p.c) ? ' disabled' : ''}><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${ja.has(p.c) ? ' · já é insumo' : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
+    || (raw ? '<li class="vazio">Nenhum produto encontrado. Se for novo, envie a lista do Cloudfy em Gestão > Produtos primeiro.</li>' : '<li class="vazio">Busque pelo nome, código ou bipe o código de barras.</li>');
+}
+$('insn-busca').oninput = buscarNovoIns;
+$('insn-busca').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('insn-res').querySelector('button[data-p]:not([disabled])'); if (b) b.click(); } };
+$('in-novo').onclick = abrirNovoIns;
+$('insn-fechar').onclick = () => fecharFolha('insn');
+$('insn').onclick = e => { if (e.target === $('insn')) fecharFolha('insn'); };
+$('insn-res').onclick = e => {
+  const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return;
+  const p = porCod[b.dataset.p]; fecharFolha('insn');
+  const u = /\bKG\b/i.test(p.n) ? 'KG' : /\b(L|LT|LITRO)\b/i.test(p.n) ? 'L' : 'UN';
+  INS_ALVO = { c: p.c, n: titulo(p.n.replace(/^[BPC]\.\s*/, '')), cat: '', u, f: 1, ativo: true, novo: true };
+  abrirFichaIns(INS_ALVO);
+};
 // foto própria do insumo: escolhe ou tira com o celular, reduz para 160px e guarda no cadastro
 function desenharFotoInsf() {
   const x = INS_ALVO; if (!x) return;

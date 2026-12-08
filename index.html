@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261208g">
+<link rel="stylesheet" href="style.css?v=20261208h">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -710,7 +710,10 @@
 <section id="v-insumos" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Insumos</strong><span id="in-sub"></span></div></header>
   <main class="conteudo estreito">
-    <ul class="lista-linhas">
+    <button class="btn pri cheio" id="in-novo" type="button" style="margin-top:12px">Adicionar insumo do cadastro</button>
+    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. Produto novo entra primeiro em Gestão > Produtos, pelo envio da lista do Cloudfy.</p>
+    <button class="btn neutro" id="in-imp-b" type="button" style="margin-top:8px;min-height:40px;font-size:15px" hidden>Importar uma lista inteira</button>
+    <ul class="lista-linhas" id="in-imp">
       <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Enviar lista de insumos</strong><small>CSV ou Excel com código do Cloudfy, nome, categoria e unidade</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="in-arq"></label></li>
       <li id="in-desf-li" hidden><button id="in-desfazer"><svg class="ic"><use href="#i-voltar"/></svg><span class="txt"><strong>Desfazer o último envio</strong><small>Volta a lista anterior</small></span></button></li>
     </ul>
@@ -730,6 +733,15 @@
     <button class="btn pri cheio grande" id="rcar-enviar" style="margin-top:12px">Enviar requisição</button>
     <p class="aviso-txt erro" id="rcar-msg" role="alert"></p>
     <button class="btn neutro cheio" id="rcar-fechar" style="margin-top:8px">Continuar escolhendo</button>
+  </div>
+</div>
+
+<div class="folha" id="insn" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insn-tit">
+    <p class="folha-tit" id="insn-tit">Adicionar insumo</p>
+    <input id="insn-busca" type="search" placeholder="Nome, código ou código de barras" autocomplete="off">
+    <ul class="lista-linhas" id="insn-res" style="margin-top:8px;max-height:52vh;overflow:auto"></ul>
+    <button class="btn neutro cheio" id="insn-fechar" style="margin-top:12px">Fechar</button>
   </div>
 </div>
 
@@ -794,22 +806,22 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261208g"></script>
-<script src="planilha.js?v=20261208g"></script>
-<script src="js/nucleo.js?v=20261208g"></script>
-<script src="js/inicio.js?v=20261208g"></script>
-<script src="js/requisicoes.js?v=20261208g"></script>
-<script src="js/operacao.js?v=20261208g"></script>
-<script src="js/gestao.js?v=20261208g"></script>
-<script src="js/acoes.js?v=20261208g"></script>
-<script src="js/posicao.js?v=20261208g"></script>
-<script src="js/acessos.js?v=20261208g"></script>
-<script src="js/compras.js?v=20261208g"></script>
-<script src="js/cozinha.js?v=20261208g"></script>
-<script src="js/naocad.js?v=20261208g"></script>
-<script src="js/txtgrupos.js?v=20261208g"></script>
-<script src="js/embalagens.js?v=20261208g"></script>
-<script src="js/bipe.js?v=20261208g"></script>
-<script src="js/iniciar.js?v=20261208g"></script>
+<script src="config.js?v=20261208h"></script>
+<script src="planilha.js?v=20261208h"></script>
+<script src="js/nucleo.js?v=20261208h"></script>
+<script src="js/inicio.js?v=20261208h"></script>
+<script src="js/requisicoes.js?v=20261208h"></script>
+<script src="js/operacao.js?v=20261208h"></script>
+<script src="js/gestao.js?v=20261208h"></script>
+<script src="js/acoes.js?v=20261208h"></script>
+<script src="js/posicao.js?v=20261208h"></script>
+<script src="js/acessos.js?v=20261208h"></script>
+<script src="js/compras.js?v=20261208h"></script>
+<script src="js/cozinha.js?v=20261208h"></script>
+<script src="js/naocad.js?v=20261208h"></script>
+<script src="js/txtgrupos.js?v=20261208h"></script>
+<script src="js/embalagens.js?v=20261208h"></script>
+<script src="js/bipe.js?v=20261208h"></script>
+<script src="js/iniciar.js?v=20261208h"></script>
 </body>
 </html>

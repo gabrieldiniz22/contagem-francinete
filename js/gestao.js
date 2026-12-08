@@ -161,7 +161,7 @@ function desenharPrevia() {
   try { m = Planilha.montar(d.dados, mapa); c = Planilha.comparar(m.itens, CAT); } catch (e) { erro = e.message; }
   $('pv-msg').textContent = erro; $('pv-ok').disabled = !!erro || !m || !m.itens.length;
   if (erro) { $('pv-kpis').innerHTML = ''; $('pv-alertas').innerHTML = ''; $('pv-novos-b').hidden = $('pv-alt-b').hidden = true; return; }
-  PV.m = m;
+  PV.m = m; PV.novos = c.novos.map(p => p.c);
   const subst = $('pv-subst').checked;
   $('pv-kpis').innerHTML = `<div><b>${m.itens.length}</b><span>na lista</span></div><div><b>${c.novos.length}</b><span>novos</span></div><div><b>${c.alterados.length}</b><span>atualizados</span></div>` + (subst ? `<div><b class="${c.mantidos ? 'neg' : ''}">${c.mantidos}</b><span>saem do app</span></div>` : `<div><b>${c.mantidos}</b><span>ficam como estão</span></div>`);
   const al = [];
@@ -196,6 +196,12 @@ $('pv-ok').onclick = async () => {
     LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos);
     ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados` + (j.removidos ? `, ${j.removidos} removidos.` : `, ${j.mantidos} mantidos.`), 5000);
     await prepProdutos();
+    // na cozinha, produto novo pode virar insumo de requisição: oferece logo depois do envio
+    const novos = (PV.novos || []).filter(cd => porCod[cd] && !INS.some(i => i.c === cd));
+    if (cozinha() && novos.length) {
+      LS.set('prodNovos', novos);
+      if (await dialogo({ titulo: novos.length + (novos.length === 1 ? ' produto novo no cadastro' : ' produtos novos no cadastro'), texto: 'Algum deles é insumo que a cozinha ou o bar vão pedir? Você escolhe quais entram na lista de requisição.', itens: novos.slice(0, 6).map(cd => [porCod[cd].n, cd]).concat(novos.length > 6 ? [['e mais', String(novos.length - 6)]] : []), ok: 'Escolher insumos', cancelar: 'Agora não' })) { location.hash = '#insumos'; setTimeout(abrirNovoIns, 400); }
+    }
   } catch (err) { ocupado($('pv-ok'), false); $('pv-msg').textContent = err.message; }
 };
 $('p-desfazer').onclick = async () => {
