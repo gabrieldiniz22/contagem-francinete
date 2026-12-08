@@ -62,7 +62,7 @@ const nomePapel = p => (PAPEIS.find(x => x[0] === p) || [p, 'Equipe'])[1];
 const REQST = { pendente: ['Pedida', 'st-aberta'], em_separacao: ['Em separação', 'st-parcial'], liberada: ['A caminho da loja', 'st-roxo'], recebida: ['Recebida', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };
 const reqPill = q => { const x = REQST[q.status] || [q.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
 const ehTransf = s => tipoInfo(s.tipo).tr;
-const titS = s => (ehTransf(s) ? 'Transferência ' + (s.lote || 1) : 'Contagem');
+const titS = s => s.nome || (ehTransf(s) ? 'Transferência ' + (s.lote || 1) : 'Contagem' + ((s.lote || 1) > 1 ? ' ' + s.lote : ''));
 const nomeS = s => titS(s) + ' · ' + subTipo(s.tipo);
 const dataBR = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
 // grupo para mostrar: na Casa Francinete, os grupos de sempre; nas outras unidades, a última parte do grupo do Cloudfy
@@ -101,6 +101,8 @@ function dialogo(o) {
     $('dlg-tit').textContent = o.titulo || '';
     $('dlg-txt').textContent = o.texto || ''; $('dlg-txt').hidden = !o.texto;
     $('dlg-itens').innerHTML = (o.itens || []).map(([r, v]) => `<li><span>${esc(r)}</span><b>${esc(v)}</b></li>`).join(''); $('dlg-itens').hidden = !(o.itens || []).length;
+    // campo: pede um texto; o resultado é o texto digitado (ou false ao cancelar)
+    const cp = $('dlg-campo'); cp.hidden = !o.campo; if (o.campo) { cp.value = o.campo.valor || ''; cp.placeholder = o.campo.dica || ''; cp.maxLength = o.campo.max || 60; }
     $('dlg-copiar').hidden = !o.copiar; $('dlg-copiar').textContent = 'Copiar ' + (o.copiarRotulo || '');
     $('dlg-ok').textContent = o.ok || 'Confirmar'; $('dlg-ok').className = 'btn ' + (o.perigo ? 'perigo-cheio' : 'pri');
     $('dlg-cancel').textContent = o.cancelar || 'Cancelar'; $('dlg-cancel').hidden = o.cancelar === false;
@@ -110,12 +112,13 @@ function dialogo(o) {
       else if (e.key === 'Tab') { const f = [...d.querySelectorAll('button:not([hidden])')]; const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
     };
     DLG = fechar;
-    $('dlg-ok').onclick = () => fechar(true); $('dlg-cancel').onclick = () => fechar(false);
+    $('dlg-ok').onclick = () => fechar(o.campo ? cp.value.trim() : true);
+    cp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fechar(cp.value.trim()); } }; $('dlg-cancel').onclick = () => fechar(false);
     $('dlg-copiar').onclick = async () => { try { await navigator.clipboard.writeText(o.copiar); $('dlg-copiar').textContent = 'Copiado'; } catch (e) { $('dlg-copiar').textContent = 'Não foi possível copiar'; } };
     d.onclick = e => { if (e.target === d) fechar(false); };
     document.addEventListener('keydown', tecla, true);
     // em ação perigosa o foco começa em Cancelar: Enter sem pensar não apaga nada
-    abrirFolha('dlg'); setTimeout(() => $(o.perigo && o.cancelar !== false ? 'dlg-cancel' : 'dlg-ok').focus({ preventScroll: true }), 60);
+    abrirFolha('dlg'); setTimeout(() => { if (o.campo) { cp.focus(); cp.select(); } else $(o.perigo && o.cancelar !== false ? 'dlg-cancel' : 'dlg-ok').focus({ preventScroll: true }); }, 60);
   });
 }
 
@@ -224,18 +227,20 @@ async function api(acao, dados, silencioso) {
 }
 
 /* ---------- catálogo ---------- */
-let CAT = [], porCod = {}, porBar = {}, porNorm = {};
+let CAT = [], porCod = {}, porBar = {}, porNorm = {}, porKit = {};
 const norm = s => s.replace(/^0+(?=\d)/, '');
 function indexar(lista) {
-  CAT = lista || []; porCod = {}; porBar = {}; porNorm = {}; const amb = new Set();
-  for (const p of CAT) { p.gr = grupo(p.g); porCod[p.c] = p; for (const b of p.b) { porBar[b] = p; const n = norm(b); if (porNorm[n] && porNorm[n] !== p) amb.add(n); porNorm[n] = p; } }
+  CAT = lista || []; porCod = {}; porBar = {}; porNorm = {}; porKit = {}; const amb = new Set();
+  for (const p of CAT) { p.gr = grupo(p.g); porCod[p.c] = p; for (const [b, q] of p.k || []) porKit[b] = { p, q }; for (const b of p.b) { porBar[b] = p; const n = norm(b); if (porNorm[n] && porNorm[n] !== p) amb.add(n); porNorm[n] = p; } }
   for (const n of amb) delete porNorm[n];
 }
 const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
+// busca sem acento e sem diferença de maiúsculas (camarao acha CAMARÃO)
+const semAc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
+const TELAS = ['emb', 'nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
 // profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
 const PROF = { unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1 };
 let TELA = '';
@@ -275,6 +280,7 @@ function rota() {
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
   if (adm && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
+  if (adm && h === 'embalagens') { mostrarTela('emb'); prepEmb(); return; }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
   if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
   if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }

@@ -15,6 +15,7 @@ function prepNovo(qual) {
   NOVO = qual; const t = qual === 'transferencia';
   $('n-tit').textContent = t ? 'Nova transferência' : 'Nova contagem';
   $('n-sub').textContent = t ? 'Entre locais de estoque' : 'Inventário';
+  $('n-nome').value = '';
   $('n-local-bloco').hidden = t; $('n-dir-bloco').hidden = !t;
   $('n-de').innerHTML = opcoesLocais('de', (UNI.locais[0] || {}).id); desenharDestinos();
   $('n-local').innerHTML = opcoesLocais('local', UNI.locais.length === 1 ? UNI.locais[0].id : '');
@@ -35,12 +36,12 @@ $('n-ir').onclick = async () => {
   if (!tipo) { $('n-msg').textContent = NOVO === 'transferencia' ? 'Escolha a origem e o destino.' : 'Escolha o local: ' + UNI.locais.map(l => l.nome).join(', ') + '.'; return; }
   if (!modo) { $('n-msg').textContent = 'Escolha como vai ler os produtos.'; return; }
   ocupado($('n-ir'), true); $('n-msg').textContent = '';
-  try { await abrirOperacao(tipo, data, modo); } catch (e) { $('n-msg').textContent = e.message; BIP_PEND = null; }
+  try { await abrirOperacao(tipo, data, modo, $('n-nome').value.trim()); } catch (e) { $('n-msg').textContent = e.message; BIP_PEND = null; }
   ocupado($('n-ir'), false);
 };
 // abre (ou entra na já aberta) e vai para a leitura; usado pela tela Nova e pelo bipe no Início
-async function abrirOperacao(tipo, data, modo) {
-  const j = await api('abrir', { tipo, data });
+async function abrirOperacao(tipo, data, modo, nome) {
+  const j = await api('abrir', { tipo, data, nome: nome || '' });
   LS.set('modo', modo); LS.set(tipo.startsWith('tr:') ? 'ultTr' : 'ultInv', tipo); LS.set('ultOp', tipo);
   ATUAL = { sessao: j.sessao, modo }; LS.set('atual', ATUAL);
   if (!LS.get('meus_' + j.sessao.id, null)) LS.set('meus_' + j.sessao.id, j.minhas || {});
@@ -193,14 +194,16 @@ function ler(valor, origem) {
   const v = String(valor).replace(/\s+/g, ''); if (!v || !ATUAL) return false;
   if (travada()) { som(false); toast('Contagem finalizada. Reabra para alterar.'); return false; }
   if (folhaAberta('tf')) return false;
-  const q = 1;
-  const p = achar(v);
+  // embalagem (ex.: saco com 10 porções): o código vale várias unidades do produto
+  const kit = porKit[v] || null;
+  const q = kit ? kit.q : 1;
+  const p = kit ? kit.p : achar(v);
   if (!p) {
     const k = 'nr_' + SID(); const nr = LS.get(k, {}); nr[v] = (nr[v] || 0) + 1; LS.set(k, nr);
     som(false); mostrar('err', 'Código não cadastrado', v + ' · separe o produto; a gestão foi avisada', '!'); lista(); enviarNC(SID()); return false;
   }
-  registrar(p.c, q, v, true); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: 1, origem: origem || '' };
-  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · +' + q + ' de uma vez' : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
+  registrar(p.c, q, v, true); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q, kit: kit ? kit.q : 0, origem: origem || '' };
+  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · embalagem com ' + fq(q) : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
   return true;
 }
 function painelPedido() {
@@ -258,11 +261,14 @@ function abrirTeclado() {
   if (!ULT || travada()) return;
   // o bipe já contou 1; o visor começa vazio e o número digitado vira a quantidade desta leitura.
   // Em branco, cancelar ou fechar: continua valendo o que já estava (1 no bipe simples).
-  abrirTecladoPara(ULT.n, null, n => {
+  // na embalagem, o número digitado é de embalagens (4 sacos de 10 = 40 unidades)
+  const kit = ULT.kit > 1 ? ULT.kit : 0;
+  abrirTecladoPara(ULT.n, null, x => {
+    const n = kit ? arred(x * kit) : x;
     const d = n - ULT.q;
     if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
     mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + fq(n) + (n === 1 ? ' unidade' : ' unidades'), meus()[ULT.c] || 0);
-  }, 'Quantas unidades nesta leitura? Em branco, fica ' + fq(ULT.q) + '.');
+  }, kit ? 'Quantas embalagens de ' + fq(kit) + '? Em branco, fica ' + fq(ULT.q / kit) + (ULT.q / kit === 1 ? ' embalagem.' : ' embalagens.') : 'Quantas unidades nesta leitura? Em branco, fica ' + fq(ULT.q) + '.');
   TF_VAZIO = ULT.q;
 }
 function fecharTeclado() {
@@ -314,6 +320,21 @@ document.addEventListener('keydown', e => {
 });
 
 $('r-txt').onclick = async () => { if (!ATUAL) return; const b = $('r-txt'); ocupado(b, true); try { await enviar().catch(() => {}); await txtSessao(ATUAL.sessao); } catch (e) { toast(e.message, { tipo: 'erro' }); } ocupado(b, false); };
+
+// tocar no título dá (ou troca) o nome da operação; vale para todos os aparelhos
+$('r-tit').onclick = async () => {
+  if (!ATUAL || ATUAL.req) return;
+  const s = ATUAL.sessao;
+  const n = await dialogo({ titulo: 'Nome da operação', texto: 'Ex.: Inventário de Brutos. Em branco, volta ao nome padrão.', campo: { valor: s.nome || '', dica: titS(Object.assign({}, s, { nome: '' })) }, ok: 'Salvar' });
+  if (n === false) return;
+  try {
+    const j = await api('renomear', { sessao: s.id, nome: n });
+    s.nome = j.sessao.nome; LS.set('atual', ATUAL);
+    const a = ABERTAS.find(x => x.id === s.id); if (a) { a.nome = s.nome; LS.set('abertas', ABERTAS); }
+    $('r-tit').textContent = titS(s); toast('Nome salvo: ' + titS(s), { tipo: 'ok' });
+  } catch (e) { toast(e.message, { tipo: 'erro' }); }
+};
+$('r-tit').onkeydown = e => { if (e.key === 'Enter') $('r-tit').click(); };
 
 /* finalizar */
 $('r-final').onclick = () => { location.hash = '#finalizar'; };

@@ -633,3 +633,13 @@ body.casa-cozinha .so-loja{display:none!important}
 /* quantidade da lista: tocar abre o teclado para escrever o total */
 #lista .l-qt{cursor:pointer;padding:6px 10px;margin:-6px 0;border-radius:10px;background:var(--trilho);min-width:44px;text-align:center}
 @media (hover:hover) and (pointer:fine){#lista .l-qt:hover{background:var(--acento-suave);color:var(--acento-txt)}}
+#dlg-campo{width:100%;margin:4px 0 14px}
+/* ---------- seleção em lote e embalagens ---------- */
+.nc-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 4px 8px}
+.nc-sel .btn{min-height:40px;font-size:15px}
+.nc-chk{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin-left:-6px;cursor:pointer}
+.nc-chk input{width:22px;height:22px;accent-color:var(--acento)}
+.nc-item.sel{background:var(--acento-suave)}
+.ncv-qtd{display:flex;align-items:center;gap:10px}.ncv-qtd input{width:110px}
+.emb-escolhido{margin:8px 4px 0;font-weight:600}
+#emb-form input{width:100%}
