@@ -82,9 +82,16 @@ function desenharRn() {
   $('rn-lista').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)}</h3><ul class="lista-linhas rn-itens">${grupos[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(linhaRn).join('')}</ul>`).join('');
   desenharRnTotal();
 }
+// foto do insumo (miniatura do catálogo do OlaClick); sem foto, a inicial no lugar
+const FOTO_BASE = 'https://assets.olaclick.app/companies/products/images/150/';
+const fotoIns = c => { const x = INS.find(i => i.c === c); return x && x.ft ? FOTO_BASE + x.ft : ''; };
+const iniIns = n => `<span class="ins-foto ins-ini" aria-hidden="true">${esc(String(n || '?').charAt(0).toUpperCase())}</span>`;
+const miniIns = (c, n) => { const u = fotoIns(c); return u ? `<img class="ins-foto" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-n="${esc(n || '')}">` : iniIns(n); };
+// foto que não carrega (sem internet ou removida do OlaClick) vira a inicial
+document.addEventListener('error', e => { const t = e.target; if (t && t.classList && t.classList.contains('ins-foto') && t.tagName === 'IMG') t.outerHTML = iniIns(t.dataset.n); }, true);
 function linhaRn(x) {
   const q = RN[x.c] || 0;
-  return `<li class="rn-item${q > 0 ? ' tem' : ''}" data-c="${esc(x.c)}"><div class="rn-nome"><strong>${esc(x.n)}</strong><small>${esc(x.u || 'unidade')}${x.f && x.f !== 1 ? ' · ' + fq(x.f) + ' doses' : ''}</small></div><div class="passo"><button class="menos" data-d="-1" aria-label="Menos ${esc(x.n)}"${q > 0 ? '' : ' disabled'}>−</button><input class="rn-q" inputmode="decimal" value="${q > 0 ? qtdBR(q) : ''}" placeholder="0" aria-label="Quantidade de ${esc(x.n)}"><button class="mais" data-d="1" aria-label="Mais ${esc(x.n)}">+</button></div></li>`;
+  return `<li class="rn-item${q > 0 ? ' tem' : ''}" data-c="${esc(x.c)}">${miniIns(x.c, x.n)}<div class="rn-nome"><strong>${esc(x.n)}</strong><small>${esc(x.u || 'unidade')}${x.f && x.f !== 1 ? ' · ' + fq(x.f) + ' doses' : ''}</small></div><div class="passo"><button class="menos" data-d="-1" aria-label="Menos ${esc(x.n)}"${q > 0 ? '' : ' disabled'}>−</button><input class="rn-q" inputmode="decimal" value="${q > 0 ? qtdBR(q) : ''}" placeholder="0" aria-label="Quantidade de ${esc(x.n)}"><button class="mais" data-d="1" aria-label="Mais ${esc(x.n)}">+</button></div></li>`;
 }
 function desenharRnTotal() {
   LS.set('rnRasc', RN);
@@ -197,7 +204,7 @@ function desenharRz() {
     const l = Number(i.l), menos = atendida && l < i.q;
     if (RZ_REC) return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>liberado <b>${qtdBR(l)} ${esc(i.u)}</b></small></span><input class="rz-r" inputmode="decimal" value="${esc(qtdBR(l))}" aria-label="Recebido de ${esc(i.n)}"></div></li>`;
     const rc = recs[i.c], dif = rc && rc.d ? `<small class="rz-dif">chegou ${qtdBR(rc.r)} ${esc(i.u)} (${rc.d > 0 ? '+' : ''}${qtdBR(rc.d)})</small>` : '';
-    return `<li><div class="linha-info"><span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' doses no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
+    return `<li><div class="linha-info">${miniIns(i.c, i.n)}<span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' doses no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
   }).join('');
   // ações
   const ac = $('rz-acao'), ac2 = $('rz-acao2'); ac2.hidden = true; ac.hidden = false; ac2.className = 'btn';
@@ -387,7 +394,7 @@ function desenharInsumos() {
   const vis = INS.filter(x => termos.every(t => semAcentoTxt(x.n + ' ' + x.cat).includes(t) || x.c === t));
   if (!INS.length) { $('in-lista').innerHTML = '<div class="vazio-aba"><strong>Envie a lista de insumos</strong><span>Um CSV ou Excel com código do Cloudfy, nome, categoria e unidade. Linhas sem código ficam de fora.</span></div>'; return; }
   const g = {}; for (const x of vis) (g[x.cat] = g[x.cat] || []).push(x);
-  $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(x => `<li><button data-ins="${esc(x.c)}"><span class="txt"><strong>${esc(x.n)}</strong><small>Código ${esc(x.c)}${x.u ? ' · ' + esc(x.u) : ''}${x.ativo ? '' : ' · fora da lista'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
+  $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(x => `<li><button data-ins="${esc(x.c)}">${miniIns(x.c, x.n)}<span class="txt"><strong>${esc(x.n)}</strong><small>Código ${esc(x.c)}${x.u ? ' · ' + esc(x.u) : ''}${x.ativo ? '' : ' · fora da lista'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
 }
 $('in-busca').oninput = desenharInsumos;
 $('in-lista').onclick = e => {
