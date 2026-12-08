@@ -403,22 +403,40 @@ $('in-lista').onclick = e => {
   const b = e.target.closest('button[data-ins]'); if (!b) return; const x = INS.find(i => i.c === b.dataset.ins); if (!x) return;
   INS_ALVO = x; abrirFichaIns(x);
 };
+// ficha única do produto: códigos de barras e embalagens; na cozinha, também se pode ser pedido na requisição
 function abrirFichaIns(x) {
-  $('insf-tit').textContent = x.novo ? 'Novo insumo' : x.n; $('insf-sub').textContent = 'Código do Cloudfy ' + x.c + (x.novo ? ' · ' + nomeDe(x.c) : '');
-  $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = x.ativo; $('insf-msg').textContent = '';
-  desenharFotoInsf();
+  const p = porCod[x.c] || { c: x.c, n: x.n, gr: '', b: [] };
+  $('insf-tit').textContent = p.n; $('insf-sub').textContent = 'Código do Cloudfy ' + p.c + (p.gr ? ' · ' + p.gr : '');
+  desenharBarrasInsf(p);
+  $('insf-reqbloco').hidden = !cozinha();
+  $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = !x.novo && x.ativo; $('insf-msg').textContent = '';
+  $('insf-req').hidden = !$('insf-ativo').checked;
+  desenharFotoInsf(); document.querySelector('#insf .insf-foto').hidden = !!x.novo;
   $('insf-cats').innerHTML = [...new Set(INS.map(i => i.cat))].map(c => `<option value="${esc(c)}">`).join('');
-  $('insf-ok').textContent = x.novo ? 'Adicionar à lista' : 'Salvar';
-  $('insf-excluir').hidden = !!x.novo; document.querySelector('#insf .insf-foto').hidden = !!x.novo;
-  abrirFolha('insf'); if (x.novo) setTimeout(() => $('insf-cat').focus(), 80);
+  $('insf-ok').textContent = 'Salvar'; $('insf-ok').hidden = !cozinha();
+  abrirFolha('insf');
 }
+function desenharBarrasInsf(p) {
+  const ed = pode('produtos');
+  $('insf-barras').innerHTML = (p.b || []).map(b => `<li><div class="linha-info"><span class="txt"><strong>${esc(b)}</strong></span>${ed ? `<button class="linha-mais" data-bx="${esc(b)}" aria-label="Tirar este código de barras" data-dica="Tirar do produto"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Sem código de barras. Ao bipar um código desconhecido, ligue em Códigos sem cadastro.</li>';
+  $('insf-emb').textContent = (p.k || []).length ? 'Embalagens: ' + p.k.map(k => k[0] + ' vale ' + fq(k[1])).join(' · ') + '. Para mudar, use Gestão > Embalagens.' : '';
+}
+$('insf-ativo').onchange = () => { $('insf-req').hidden = !$('insf-ativo').checked; if ($('insf-ativo').checked && !$('insf-cat').value) setTimeout(() => $('insf-cat').focus(), 50); };
+$('insf-barras').onclick = async e => {
+  const b = e.target.closest('[data-bx]'); if (!b) return; const p = porCod[INS_ALVO.c], cod = b.dataset.bx;
+  if (!(await dialogo({ titulo: 'Tirar ' + cod + ' de ' + p.n + '?', texto: 'Ao bipar, este código deixa de contar para o produto e vai para Códigos sem cadastro. Se o Cloudfy ainda tiver o código neste produto, o próximo envio da lista traz de volta: corrija lá também.', ok: 'Tirar', perigo: true }))) return;
+  ocupado(b, true);
+  try { const j = await api('barraRemover', { produto: p.c, codigo: cod }); p.b = j.barras; indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharBarrasInsf(p); toast('Código ' + cod + ' tirado de ' + p.n + '.', { tipo: 'ok' }); }
+  catch (err) { toast(err.message, { tipo: 'erro' }); ocupado(b, false); }
+};
 $('insf-ok').onclick = async () => {
+  if (!$('insf-ativo').checked && INS_ALVO.novo) { fecharFolha('insf'); return; }
   const f = lerQtd($('insf-f').value);
   if (Number.isNaN(f) || f === 0) { $('insf-msg').textContent = 'Fator inválido. Deixe em branco quando a unidade for a mesma do Cloudfy.'; return; }
   const x = Object.assign({}, INS_ALVO, { n: $('insf-n').value.trim(), cat: $('insf-cat').value.trim() || 'Outros', u: $('insf-u').value.trim().toUpperCase(), f: f || 1, ativo: $('insf-ativo').checked });
   if (!x.n) { $('insf-msg').textContent = 'O nome não pode ficar vazio.'; return; }
   ocupado($('insf-ok'), true);
-  try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast(INS_ALVO.novo ? x.n + ' entrou na lista de requisição.' : 'Insumo salvo.', { tipo: 'ok' }); if (INS_ALVO.novo && LS.get('prodNovos', []).some(c => porCod[c] && !INS.some(i => i.c === c))) setTimeout(abrirNovoIns, 300); } catch (e) { $('insf-msg').textContent = e.message; }
+  try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast(!x.ativo ? x.n + ' saiu da requisição.' : INS_ALVO.novo ? x.n + ' entrou na requisição.' : 'Salvo.', { tipo: 'ok' }); if (typeof desenharProdLista === 'function') desenharProdLista(); if (INS_ALVO.novo && LS.get('prodNovos', []).some(c => porCod[c] && !INS.some(i => i.c === c))) setTimeout(abrirNovoIns, 300); } catch (e) { $('insf-msg').textContent = e.message; }
   ocupado($('insf-ok'), false);
 };
 $('insf-fechar').onclick = () => fecharFolha('insf');

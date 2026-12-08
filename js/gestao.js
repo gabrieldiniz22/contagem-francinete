@@ -115,6 +115,7 @@ function mostrarPrevia(on) { $('p-inicio').hidden = on; $('p-prev').hidden = !on
 async function prepProdutos() {
   PV = null; mostrarPrevia(false);
   $('p-info').textContent = CAT.length + ' produtos no app';
+  if (typeof desenharProdLista === 'function') desenharProdLista();
   $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td data-l="Produto">${esc(p.n)}</td><td data-l="Código">${esc(p.c)}</td><td data-l="Barras"><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
   // cadastros suspeitos: código com espaço ou código que é código de barras (envio antigo com colunas trocadas)
   const barrasDe = {}; for (const p of CAT) for (const b of p.b) barrasDe[b] = p.c;
@@ -200,7 +201,7 @@ $('pv-ok').onclick = async () => {
     const novos = (PV.novos || []).filter(cd => porCod[cd] && !INS.some(i => i.c === cd));
     if (cozinha() && novos.length) {
       LS.set('prodNovos', novos);
-      if (await dialogo({ titulo: novos.length + (novos.length === 1 ? ' produto novo no cadastro' : ' produtos novos no cadastro'), texto: 'Algum deles é insumo que a cozinha ou o bar vão pedir? Você escolhe quais entram na lista de requisição.', itens: novos.slice(0, 6).map(cd => [porCod[cd].n, cd]).concat(novos.length > 6 ? [['e mais', String(novos.length - 6)]] : []), ok: 'Escolher insumos', cancelar: 'Agora não' })) { location.hash = '#insumos'; setTimeout(abrirNovoIns, 400); }
+      if (await dialogo({ titulo: novos.length + (novos.length === 1 ? ' produto novo no cadastro' : ' produtos novos no cadastro'), texto: 'Algum deles é insumo que a cozinha ou o bar vão pedir? Você escolhe quais entram na lista de requisição.', itens: novos.slice(0, 6).map(cd => [porCod[cd].n, cd]).concat(novos.length > 6 ? [['e mais', String(novos.length - 6)]] : []), ok: 'Escolher insumos', cancelar: 'Agora não' })) { irProdutos('novos'); }
     }
   } catch (err) { ocupado($('pv-ok'), false); $('pv-msg').textContent = err.message; }
 };

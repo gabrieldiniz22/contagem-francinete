@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261208h">
+<link rel="stylesheet" href="style.css?v=20261208i">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -110,7 +110,7 @@
         <h2 class="sec">Ferramentas</h2>
         <ul class="lista-linhas">
           <li class="so-cozinha"><a href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz">Separação, txt do Cloudfy e histórico</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li class="so-cozinha so-gestao" id="li-insumos"><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-insumos" hidden><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao"><a href="#exportar"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Revisão</strong><small>Aprovar contagens e gerar o txt</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao"><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -453,6 +453,12 @@
       <div class="alerta" id="p-suspeitos" hidden></div>
       <button class="link-cancelar" id="p-desfazer" hidden>Desfazer a última atualização</button>
       <p class="aviso-txt" id="p-msg" role="status"></p>
+      <h2 class="sec">Cadastro</h2>
+      <input type="search" id="p-busca" placeholder="Buscar por nome, código ou código de barras" autocomplete="off">
+      <div class="cp-chips" id="p-filtro" style="margin-top:10px"></div>
+      <ul class="lista-linhas" id="p-lista" style="margin-top:8px"></ul>
+      <p class="ajuda" id="p-lista-nota"></p>
+      <button class="link-cancelar so-cozinha" id="p-imp-req" style="color:var(--texto-2)">Importar uma lista de requisição inteira (cadastro inicial)</button>
       <h2 class="sec">Mais de um código de barras</h2>
       <p class="ajuda" style="margin-bottom:8px">Todos os códigos somam no mesmo produto.</p>
       <table class="tab stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
@@ -747,17 +753,26 @@
 
 <div class="folha" id="insf" hidden>
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insf-tit">
-    <p class="folha-tit" id="insf-tit">Insumo</p>
+    <p class="folha-tit" id="insf-tit">Produto</p>
     <p class="folha-sub" id="insf-sub"></p>
-    <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
-    <label class="rot" for="insf-n" style="margin-top:0">Nome</label><input id="insf-n" autocomplete="off">
-    <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
-    <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
-    <p class="ajuda">Quantas unidades do Cloudfy há em uma unidade do pedido. Ex.: garrafa de vodka com 20 doses: 20. O txt multiplica.</p>
-    <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Aparece na requisição <small>desligado, o insumo some da lista de quem pede, mas continua cadastrado</small></label>
+    <div id="insf-prod">
+      <p class="rot" style="margin-top:4px">Códigos de barras</p>
+      <ul class="lista-linhas" id="insf-barras"></ul>
+      <p class="ajuda" id="insf-emb"></p>
+    </div>
+    <div id="insf-reqbloco">
+      <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Pode ser pedido na requisição <small>ligado, aparece para a cozinha e o bar pedirem, com o nome, a categoria e a unidade abaixo</small></label>
+      <div id="insf-req">
+        <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
+        <label class="rot" for="insf-n">Nome na requisição</label><input id="insf-n" autocomplete="off">
+        <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
+        <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
+        <p class="ajuda">Quantas unidades do Cloudfy há em uma unidade do pedido. Ex.: garrafa de vodka com 20 doses: 20. O txt multiplica.</p>
+      </div>
+    </div>
     <button class="btn pri cheio" id="insf-ok" style="margin-top:12px">Salvar</button>
     <p class="aviso-txt erro" id="insf-msg" role="alert"></p>
-    <button class="btn perigo cheio" id="insf-excluir" style="margin-top:8px">Excluir da lista</button>
+    <button class="btn perigo cheio" id="insf-excluir" style="margin-top:8px" hidden>Excluir da lista</button>
     <button class="btn neutro cheio" id="insf-fechar" style="margin-top:8px">Fechar</button>
   </div>
 </div>
@@ -806,22 +821,23 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261208h"></script>
-<script src="planilha.js?v=20261208h"></script>
-<script src="js/nucleo.js?v=20261208h"></script>
-<script src="js/inicio.js?v=20261208h"></script>
-<script src="js/requisicoes.js?v=20261208h"></script>
-<script src="js/operacao.js?v=20261208h"></script>
-<script src="js/gestao.js?v=20261208h"></script>
-<script src="js/acoes.js?v=20261208h"></script>
-<script src="js/posicao.js?v=20261208h"></script>
-<script src="js/acessos.js?v=20261208h"></script>
-<script src="js/compras.js?v=20261208h"></script>
-<script src="js/cozinha.js?v=20261208h"></script>
-<script src="js/naocad.js?v=20261208h"></script>
-<script src="js/txtgrupos.js?v=20261208h"></script>
-<script src="js/embalagens.js?v=20261208h"></script>
-<script src="js/bipe.js?v=20261208h"></script>
-<script src="js/iniciar.js?v=20261208h"></script>
+<script src="config.js?v=20261208i"></script>
+<script src="planilha.js?v=20261208i"></script>
+<script src="js/nucleo.js?v=20261208i"></script>
+<script src="js/inicio.js?v=20261208i"></script>
+<script src="js/requisicoes.js?v=20261208i"></script>
+<script src="js/operacao.js?v=20261208i"></script>
+<script src="js/gestao.js?v=20261208i"></script>
+<script src="js/acoes.js?v=20261208i"></script>
+<script src="js/posicao.js?v=20261208i"></script>
+<script src="js/acessos.js?v=20261208i"></script>
+<script src="js/compras.js?v=20261208i"></script>
+<script src="js/cozinha.js?v=20261208i"></script>
+<script src="js/naocad.js?v=20261208i"></script>
+<script src="js/txtgrupos.js?v=20261208i"></script>
+<script src="js/embalagens.js?v=20261208i"></script>
+<script src="js/produto.js?v=20261208i"></script>
+<script src="js/bipe.js?v=20261208i"></script>
+<script src="js/iniciar.js?v=20261208i"></script>
 </body>
 </html>
