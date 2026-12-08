@@ -643,3 +643,5 @@ body.casa-cozinha .so-loja{display:none!important}
 .ncv-qtd{display:flex;align-items:center;gap:10px}.ncv-qtd input{width:110px}
 .emb-escolhido{margin:8px 4px 0;font-weight:600}
 #emb-form input{width:100%}
+.rz-dif{display:block;color:var(--acento-txt);font-weight:600}
+.rz-r{width:84px;text-align:right;font-size:17px;padding:8px 10px}

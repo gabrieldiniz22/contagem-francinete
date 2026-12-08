@@ -16,7 +16,7 @@ const qtdBR = fq;
 const lerQtd = t => { const s = String(t == null ? '' : t).trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return isFinite(n) && n >= 0 ? Math.round(n * 1000) / 1000 : NaN; };
 const horaBR = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const porIns = () => { const m = {}; for (const x of INS) m[x.c] = x; return m; };
-const abrirRz = id => { RZ_ID = id; LS.set('rzId', id); location.hash = '#rcz'; };
+const abrirRz = id => { RZ_ID = id; RZ_REC = false; LS.set('rzId', id); location.hash = '#rcz'; };
 const guardarRcz = q => { const k = RCZ.findIndex(x => x.id === q.id); if (k >= 0) RCZ[k] = q; else RCZ.unshift(q); LS.set('rcz', RCZ); };
 
 /* ---------- início da cozinha ---------- */
@@ -41,7 +41,7 @@ function desenharInicioCozinha() {
 }
 function linhaRz(q, sel) {
   const n = q.itens.length;
-  return `<li${sel !== undefined ? ' class="com-sel"' : ''}>${sel !== undefined ? `<label class="sel"><input type="checkbox" data-sel="${esc(q.id)}"${sel ? ' checked' : ''} aria-label="Incluir requisição ${q.numero}"></label>` : ''}<button data-rz="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}${q.setor ? ' · ' + esc(q.setor) : ''}</strong><small>${n} ${n === 1 ? 'insumo' : 'insumos'} · ${esc(q.criadaPor)} · ${esc(horaBR(q.criadaEm))}${q.separadaPor && q.status !== 'enviada' ? ' · estoque: ' + esc(q.separadaPor) : ''}</small>${rzPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+  return `<li${sel !== undefined ? ' class="com-sel"' : ''}>${sel !== undefined ? `<label class="sel"><input type="checkbox" data-sel="${esc(q.id)}"${sel ? ' checked' : ''} aria-label="Incluir requisição ${q.numero}"></label>` : ''}<button data-rz="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}${q.setor ? ' · ' + esc(q.setor) : ''}</strong><small>${n} ${n === 1 ? 'insumo' : 'insumos'} · ${esc(q.criadaPor)} · ${esc(horaBR(q.criadaEm))}${q.separadaPor && q.status !== 'enviada' ? ' · estoque: ' + esc(q.separadaPor) : ''}${q.recebidaEm ? ' · recebida' + ((q.recebimento || {}).divergentes ? ' com diferença' : '') : ''}</small>${rzPill(q)}</span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
 }
 $('rcz-lista').onclick = e => { const b = e.target.closest('button[data-rz]'); if (b) abrirRz(b.dataset.rz); };
 $('tarefas').addEventListener('click', e => {
@@ -164,6 +164,8 @@ async function prepRcz() {
   try { const j = await api('rczObter', { req: RZ_ID }, !!RZ); RZ = j.requisicao; guardarRcz(RZ); if (TELA === 'rcz') desenharRz(); }
   catch (e) { $('rz-msg').textContent = e.message; }
 }
+let RZ_REC = false; // tela em modo de confirmar recebimento
+const podeReceber = q => (q.status === 'atendida' || q.status === 'lancada') && !q.recebidaEm && (pode('requisitar') || pode('gestao'));
 const separando = q => pode('separar') && (q.status === 'enviada' || q.status === 'em_separacao');
 function desenharRz() {
   const q = RZ; $('rz-msg').textContent = '';
@@ -176,11 +178,15 @@ function desenharRz() {
   if (q.atendidaEm && (q.status === 'atendida' || q.status === 'lancada')) info.push(`Atendida em ${horaBR(q.atendidaEm)}${parcial(q) ? ', com itens a menos' : ''}.`);
   if (q.status === 'lancada') info.push(`Lançada no Cloudfy por ${q.lancadaPor} em ${horaBR(q.lancadaEm)}.`);
   if (q.status === 'cancelada') info.push(`Cancelada por ${q.canceladaPor}.`);
+  if (q.recebidaEm) { const dv = (q.recebimento || {}).divergentes || 0; info.push(`Recebida por ${q.recebidaPor} em ${horaBR(q.recebidaEm)}${dv ? `, com diferença em ${dv} ${dv === 1 ? 'item' : 'itens'}` : ', tudo certo'}.`); }
+  if (q.recebimento && q.recebimento.obs) info.push('Recebimento: ' + q.recebimento.obs);
+  if (!podeReceber(q)) RZ_REC = false;
   $('rz-info').textContent = info.join(' ');
   $('rz-obs').textContent = q.obs ? 'Observação: ' + q.obs : '';
   const sep = separando(q), lib = LS.get(chaveLib(q.id), {});
   const atendida = q.status === 'atendida' || q.status === 'lancada';
-  $('rz-cab').textContent = sep ? 'Conferência' : 'Itens';
+  const recs = {}; for (const x of ((q.recebimento || {}).itens || [])) recs[x.c] = x;
+  $('rz-cab').textContent = sep ? 'Conferência' : RZ_REC ? 'O que chegou' : 'Itens';
   $('rz-tudo').hidden = !sep || q.status !== 'em_separacao';
   $('rz-itens').innerHTML = q.itens.map(i => {
     const ped = `${qtdBR(i.q)} ${esc(i.u)}`;
@@ -189,17 +195,22 @@ function desenharRz() {
       return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>pediu <b>${ped}</b></small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade liberada de ${esc(i.n)}"></div><input class="rz-m" placeholder="Motivo de liberar menos (ex.: acabou no estoque)" value="${esc(v.m || '')}"${menos ? '' : ' hidden'} aria-label="Motivo em ${esc(i.n)}"></li>`;
     }
     const l = Number(i.l), menos = atendida && l < i.q;
-    return `<li><div class="linha-info"><span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' doses no Cloudfy' : ''}</small></span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
+    if (RZ_REC) return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>liberado <b>${qtdBR(l)} ${esc(i.u)}</b></small></span><input class="rz-r" inputmode="decimal" value="${esc(qtdBR(l))}" aria-label="Recebido de ${esc(i.n)}"></div></li>`;
+    const rc = recs[i.c], dif = rc && rc.d ? `<small class="rz-dif">chegou ${qtdBR(rc.r)} ${esc(i.u)} (${rc.d > 0 ? '+' : ''}${qtdBR(rc.d)})</small>` : '';
+    return `<li><div class="linha-info"><span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' doses no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
   }).join('');
   // ações
   const ac = $('rz-acao'), ac2 = $('rz-acao2'); ac2.hidden = true; ac.hidden = false; ac2.className = 'btn';
   let tem = true;
-  if (sep && q.status === 'enviada') { ac.textContent = 'Começar separação'; ac.dataset.a = 'iniciar'; }
+  if (RZ_REC) { ac.textContent = 'Confirmar recebimento'; ac.dataset.a = 'receber'; ac2.hidden = false; ac2.textContent = 'Voltar'; ac2.dataset.a = 'voltar'; }
+  else if (sep && q.status === 'enviada') { ac.textContent = 'Começar separação'; ac.dataset.a = 'iniciar'; }
   else if (sep) { ac.textContent = 'Concluir separação'; ac.dataset.a = 'atender'; }
   else if (q.status === 'atendida' && pode('lancar')) { ac.textContent = 'Gerar txt e marcar como lançada'; ac.dataset.a = 'lancar'; }
   else if (q.status === 'lancada' && pode('lancar')) { ac.textContent = 'Baixar o txt de novo'; ac.dataset.a = 'txt'; }
   else if (pode('requisitar') && q.status !== 'enviada') { ac.textContent = 'Repetir este pedido'; ac.dataset.a = 'repetir'; }
   else { ac.hidden = true; tem = false; }
+  // recebimento pelo setor: opcional, aparece como segunda ação e não trava o txt nem o lançamento
+  if (!RZ_REC && podeReceber(q)) { ac2.hidden = false; ac2.textContent = 'Confirmar recebimento'; ac2.className = 'btn'; ac2.dataset.a = 'conferir'; tem = true; }
   if (q.status === 'enviada' && q.criadaPor === AUTH.nome && !pode('gestao')) { ac2.hidden = false; ac2.textContent = 'Cancelar requisição'; ac2.className = 'btn perigo'; ac2.dataset.a = 'cancelar'; tem = true; }
   $('rz-rodape').hidden = !tem;
   $('rz-ger').hidden = !pode('gestao');
@@ -214,6 +225,7 @@ function validarRz() {
   $('rz-acao').textContent = falta ? `Concluir separação · faltam ${falta}` : 'Concluir separação';
 }
 $('rz-itens').addEventListener('input', e => {
+  if (e.target.classList.contains('rz-r')) { e.target.value = e.target.value.replace(/[^\d,.]/g, '').slice(0, 8); return; }
   const li = e.target.closest('.rz-item'); if (!li) return;
   const lib = LS.get(chaveLib(RZ.id), {}), c = li.dataset.c, v = lib[c] = lib[c] || {};
   if (e.target.classList.contains('rz-l')) {
@@ -261,6 +273,14 @@ $('rz-acao').onclick = async () => {
       }
       RZ = (await api('rczAtender', { req: q.id, itens })).requisicao; guardarRcz(RZ); LS.del(chaveLib(q.id));
       toast(`Requisição ${RZ.numero} atendida.`);
+    } else if (a === 'receber') {
+      const itens = [...document.querySelectorAll('#rz-itens .rz-item')].map(li => ({ c: li.dataset.c, r: lerQtd(li.querySelector('.rz-r').value) }));
+      const ruim = itens.find(x => x.r === null || isNaN(x.r)); if (ruim) throw new Error('Informe quanto chegou de ' + (q.itens.find(i => i.c === ruim.c) || {}).n + '. Zero se não chegou.');
+      const dif = itens.filter(x => x.r !== Number((q.itens.find(i => i.c === x.c) || {}).l));
+      let obs = '';
+      if (dif.length) { obs = await dialogo({ titulo: dif.length + (dif.length === 1 ? ' item chegou diferente' : ' itens chegaram diferente'), texto: 'O estoque vai ver a diferença. Quer deixar uma observação?', campo: { dica: 'Ex.: faltou 1 garrafa', max: 300 }, ok: 'Confirmar recebimento' }); if (obs === false) { ocupado(btn, false); return; } }
+      RZ = (await api('rczReceber', { req: q.id, itens, obs })).requisicao; guardarRcz(RZ); RZ_REC = false;
+      toast(dif.length ? 'Recebimento confirmado, com diferença em ' + dif.length + (dif.length === 1 ? ' item.' : ' itens.') : 'Recebimento confirmado. Tudo certo.', { tipo: dif.length ? 'aviso' : 'ok' });
     } else if (a === 'lancar') { await lancarTxt([q.id], arqRz(q)); RZ = RCZ.find(x => x.id === q.id); toast('Txt baixado. Importe no Cloudfy.'); }
     else if (a === 'txt') { baixarTxt(arqRz(q), (await api('rczTxt', { ids: [q.id] })).txt); }
     desenharRz();
@@ -275,6 +295,9 @@ $('rz-txt').onclick = async () => {
   ocupado(b, false);
 };
 $('rz-acao2').onclick = async () => {
+  const a2 = $('rz-acao2').dataset.a;
+  if (a2 === 'conferir') { RZ_REC = true; desenharRz(); const f = document.querySelector('#rz-itens .rz-r'); if (f) f.select(); return; }
+  if (a2 === 'voltar') { RZ_REC = false; desenharRz(); return; }
   if ($('rz-acao2').dataset.a !== 'cancelar' || !confirmarDuplo($('rz-acao2'), 'Toque de novo para cancelar')) return;
   try { RZ = (await api('rczCancelar', { req: RZ.id })).requisicao; guardarRcz(RZ); desenharRz(); toast('Requisição cancelada.'); } catch (err) { $('rz-msg').textContent = err.message; }
 };
