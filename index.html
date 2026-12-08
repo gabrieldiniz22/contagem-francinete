@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261208f">
+<link rel="stylesheet" href="style.css?v=20261208g">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -737,11 +737,12 @@
   <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insf-tit">
     <p class="folha-tit" id="insf-tit">Insumo</p>
     <p class="folha-sub" id="insf-sub"></p>
+    <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
     <label class="rot" for="insf-n" style="margin-top:0">Nome</label><input id="insf-n" autocomplete="off">
     <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
     <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
     <p class="ajuda">Quantas unidades do Cloudfy há em uma unidade do pedido. Ex.: garrafa de vodka com 20 doses: 20. O txt multiplica.</p>
-    <label class="chk"><input type="checkbox" id="insf-ativo"> Pode ser pedido</label>
+    <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Aparece na requisição <small>desligado, o insumo some da lista de quem pede, mas continua cadastrado</small></label>
     <button class="btn pri cheio" id="insf-ok" style="margin-top:12px">Salvar</button>
     <p class="aviso-txt erro" id="insf-msg" role="alert"></p>
     <button class="btn perigo cheio" id="insf-excluir" style="margin-top:8px">Excluir da lista</button>
@@ -793,22 +794,22 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261208f"></script>
-<script src="planilha.js?v=20261208f"></script>
-<script src="js/nucleo.js?v=20261208f"></script>
-<script src="js/inicio.js?v=20261208f"></script>
-<script src="js/requisicoes.js?v=20261208f"></script>
-<script src="js/operacao.js?v=20261208f"></script>
-<script src="js/gestao.js?v=20261208f"></script>
-<script src="js/acoes.js?v=20261208f"></script>
-<script src="js/posicao.js?v=20261208f"></script>
-<script src="js/acessos.js?v=20261208f"></script>
-<script src="js/compras.js?v=20261208f"></script>
-<script src="js/cozinha.js?v=20261208f"></script>
-<script src="js/naocad.js?v=20261208f"></script>
-<script src="js/txtgrupos.js?v=20261208f"></script>
-<script src="js/embalagens.js?v=20261208f"></script>
-<script src="js/bipe.js?v=20261208f"></script>
-<script src="js/iniciar.js?v=20261208f"></script>
+<script src="config.js?v=20261208g"></script>
+<script src="planilha.js?v=20261208g"></script>
+<script src="js/nucleo.js?v=20261208g"></script>
+<script src="js/inicio.js?v=20261208g"></script>
+<script src="js/requisicoes.js?v=20261208g"></script>
+<script src="js/operacao.js?v=20261208g"></script>
+<script src="js/gestao.js?v=20261208g"></script>
+<script src="js/acoes.js?v=20261208g"></script>
+<script src="js/posicao.js?v=20261208g"></script>
+<script src="js/acessos.js?v=20261208g"></script>
+<script src="js/compras.js?v=20261208g"></script>
+<script src="js/cozinha.js?v=20261208g"></script>
+<script src="js/naocad.js?v=20261208g"></script>
+<script src="js/txtgrupos.js?v=20261208g"></script>
+<script src="js/embalagens.js?v=20261208g"></script>
+<script src="js/bipe.js?v=20261208g"></script>
+<script src="js/iniciar.js?v=20261208g"></script>
 </body>
 </html>

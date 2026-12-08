@@ -84,7 +84,7 @@ function desenharRn() {
 }
 // foto do insumo (miniatura do catálogo do OlaClick); sem foto, a inicial no lugar
 const FOTO_BASE = 'https://assets.olaclick.app/companies/products/images/150/';
-const fotoIns = c => { const x = INS.find(i => i.c === c); return x && x.ft ? FOTO_BASE + x.ft : ''; };
+const fotoIns = c => { const x = INS.find(i => i.c === c); return x && x.ft ? (x.ft.indexOf('data:') === 0 ? x.ft : FOTO_BASE + x.ft) : ''; };
 const iniIns = n => `<span class="ins-foto ins-ini" aria-hidden="true">${esc(String(n || '?').charAt(0).toUpperCase())}</span>`;
 const miniIns = (c, n) => { const u = fotoIns(c); return u ? `<img class="ins-foto" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-n="${esc(n || '')}">` : iniIns(n); };
 // foto que não carrega (sem internet ou removida do OlaClick) vira a inicial
@@ -401,6 +401,7 @@ $('in-lista').onclick = e => {
   const b = e.target.closest('button[data-ins]'); if (!b) return; const x = INS.find(i => i.c === b.dataset.ins); if (!x) return;
   INS_ALVO = x; $('insf-tit').textContent = x.n; $('insf-sub').textContent = 'Código do Cloudfy ' + x.c;
   $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = x.ativo; $('insf-msg').textContent = '';
+  desenharFotoInsf();
   $('insf-cats').innerHTML = [...new Set(INS.map(i => i.cat))].map(c => `<option value="${esc(c)}">`).join('');
   abrirFolha('insf');
 };
@@ -414,6 +415,38 @@ $('insf-ok').onclick = async () => {
   ocupado($('insf-ok'), false);
 };
 $('insf-fechar').onclick = () => fecharFolha('insf');
+// foto própria do insumo: escolhe ou tira com o celular, reduz para 160px e guarda no cadastro
+function desenharFotoInsf() {
+  const x = INS_ALVO; if (!x) return;
+  $('insf-img').innerHTML = miniIns(x.c, x.n).replace('class="ins-foto', 'class="ins-foto grande');
+  $('insf-tirar').hidden = !x.fp;
+}
+function reduzirFoto(arq) {
+  return new Promise((ok, erro) => {
+    const img = new Image(), url = URL.createObjectURL(arq);
+    img.onload = () => {
+      const t = 160, c = document.createElement('canvas'); c.width = t; c.height = t;
+      const lado = Math.min(img.width, img.height), sx = (img.width - lado) / 2, sy = (img.height - lado) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, lado, lado, 0, 0, t, t); URL.revokeObjectURL(url);
+      let q = .8, d = c.toDataURL('image/jpeg', q); while (d.length > 40000 && q > .3) { q -= .15; d = c.toDataURL('image/jpeg', q); }
+      ok(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não foi possível ler esta imagem.')); };
+    img.src = url;
+  });
+}
+async function salvarFotoInsf(foto) {
+  const x = INS_ALVO, b = foto ? $('insf-trocar') : $('insf-tirar'); ocupado(b, true);
+  try {
+    INS = (await api('insumoFoto', { codigo: x.c, foto })).insumos; LS.set('ins', INS);
+    INS_ALVO = INS.find(i => i.c === x.c) || x; desenharFotoInsf(); desenharInsumos();
+    toast(foto ? 'Foto trocada.' : 'Voltou para a foto do OlaClick.', { tipo: 'ok' });
+  } catch (e) { $('insf-msg').textContent = e.message; }
+  ocupado(b, false);
+}
+$('insf-trocar').onclick = () => $('insf-arq').click();
+$('insf-arq').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await salvarFotoInsf(await reduzirFoto(f)); } catch (err) { $('insf-msg').textContent = err.message; } };
+$('insf-tirar').onclick = () => salvarFotoInsf('');
 $('insf-excluir').onclick = async () => {
   const x = INS_ALVO; if (!x) return;
   if (!(await dialogo({ titulo: 'Excluir ' + x.n + '?', texto: 'Sai da lista de insumos e não pode mais ser pedido. As requisições antigas não mudam. Para só esconder, desmarque "Pode ser pedido".', ok: 'Excluir', perigo: true }))) return;

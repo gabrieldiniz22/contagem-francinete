@@ -650,3 +650,9 @@ body.casa-cozinha .so-loja{display:none!important}
 .ins-foto{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--celula-2);margin-right:12px}
 .ins-ini{display:inline-flex;align-items:center;justify-content:center;font-weight:600;color:var(--texto-3);font-size:17px}
 .rn-itens .ins-foto{margin-right:0}
+/* foto no cadastro do insumo; caixas de seleção visíveis (o estilo geral dos campos as escondia) */
+.insf-foto{display:flex;align-items:center;gap:14px;margin:6px 0 4px}
+.insf-foto>div{display:flex;flex-direction:column;gap:8px;flex:1}
+.insf-foto .btn{min-height:40px;font-size:15px}
+.ins-foto.grande{width:88px;height:88px;border-radius:16px;margin:0;font-size:30px}
+.chk input[type=checkbox],.nc-chk input,.txtg-l input{appearance:auto;-webkit-appearance:checkbox;width:22px;height:22px;min-height:0;padding:0;box-shadow:none;flex:none;border-radius:4px}
