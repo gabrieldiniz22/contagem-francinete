@@ -406,6 +406,14 @@ $('insf-ok').onclick = async () => {
   ocupado($('insf-ok'), false);
 };
 $('insf-fechar').onclick = () => fecharFolha('insf');
+$('insf-excluir').onclick = async () => {
+  const x = INS_ALVO; if (!x) return;
+  if (!(await dialogo({ titulo: 'Excluir ' + x.n + '?', texto: 'Sai da lista de insumos e não pode mais ser pedido. As requisições antigas não mudam. Para só esconder, desmarque "Pode ser pedido".', ok: 'Excluir', perigo: true }))) return;
+  const b = $('insf-excluir'); ocupado(b, true);
+  try { INS = (await api('insumosExcluir', { codigos: [x.c] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast(x.n + ' excluído.'); }
+  catch (e) { $('insf-msg').textContent = e.message; }
+  ocupado(b, false);
+};
 $('insf').onclick = e => { if (e.target === $('insf')) fecharFolha('insf'); };
 // lê a planilha: acha a linha de títulos com código e nome, em qualquer ordem de colunas
 function lerInsumos(linhas) {
