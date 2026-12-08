@@ -30,7 +30,7 @@ const arqSessao = s => (UNI_ID !== 'francinete' ? UNI_ID + '_' : '') + arqTipo(s
 const AVISO_TXT = { aberta: 'Ainda em aberto: o arquivo tem o que foi lido até agora.', finalizada: 'Ainda não aprovada: confira antes de importar.', cancelada: 'Operação cancelada: importe só se tiver certeza.' };
 async function txtSessao(s, nome) {
   const j = await api('exportar', { sessao: s.id });
-  if (!j.texto) throw new Error('Nada para exportar: nenhum produto lido.');
+  if (!j.texto) throw new Error(ehTransf(s.tipo ? s : (acharSes(s.id) || s)) ? 'Nada para exportar: nenhum produto lido dos grupos controlados.' : 'Nada para exportar: nenhum produto lido.');
   const st = s.status || (acharSes(s.id) || {}).status;
   avisoTxt(nome || arqSessao(s), j.texto, AVISO_TXT[st]);
 }

@@ -249,9 +249,10 @@ $('rz-tudo').onclick = () => {
 };
 async function lancarTxt(ids, nome) {
   const j = await api('rczLancar', { ids });
-  if (!j.txt) throw new Error('Nada liberado para lançar.');
-  baixarTxt(nome, j.txt);
   for (const q of j.requisicoes) guardarRcz(q);
+  // só itens de grupos controlados vão para o Cloudfy; sem nenhum, marca como lançada e não baixa arquivo
+  if (!j.txt) { toast('Nenhum item desta requisição é controlado no Cloudfy. Marcada como lançada, sem arquivo.', { tipo: 'aviso', ms: 6000 }); return j; }
+  baixarTxt(nome, j.txt);
   return j;
 }
 const slugSetor = s => semAcentoTxt(s || 'sem destino').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -282,7 +283,7 @@ $('rz-acao').onclick = async () => {
       RZ = (await api('rczReceber', { req: q.id, itens, obs })).requisicao; guardarRcz(RZ); RZ_REC = false;
       toast(dif.length ? 'Recebimento confirmado, com diferença em ' + dif.length + (dif.length === 1 ? ' item.' : ' itens.') : 'Recebimento confirmado. Tudo certo.', { tipo: dif.length ? 'aviso' : 'ok' });
     } else if (a === 'lancar') { await lancarTxt([q.id], arqRz(q)); RZ = RCZ.find(x => x.id === q.id); toast('Txt baixado. Importe no Cloudfy.'); }
-    else if (a === 'txt') { baixarTxt(arqRz(q), (await api('rczTxt', { ids: [q.id] })).txt); }
+    else if (a === 'txt') { const t = (await api('rczTxt', { ids: [q.id] })).txt; if (!t) throw new Error('Nenhum item desta requisição vai para o Cloudfy.'); baixarTxt(arqRz(q), t); }
     desenharRz();
   } catch (err) { $('rz-msg').textContent = err.message; }
   ocupado(btn, false);
@@ -290,7 +291,7 @@ $('rz-acao').onclick = async () => {
 const AVISO_RZ = { enviada: 'Ainda não separada: o arquivo tem o que foi pedido.', em_separacao: 'Separação em andamento: o arquivo tem o que foi pedido.', cancelada: 'Requisição cancelada: importe só se tiver certeza.' };
 $('rz-txt').onclick = async () => {
   const q = RZ, b = $('rz-txt'); if (!q) return; ocupado(b, true);
-  try { const t = (await api('rczTxt', { ids: [q.id] })).txt; if (!t) throw new Error('Nada para exportar nesta requisição.'); avisoTxt(arqRz(q), t, AVISO_RZ[q.status]); }
+  try { const t = (await api('rczTxt', { ids: [q.id] })).txt; if (!t) throw new Error('Nenhum item desta requisição vai para o Cloudfy: os grupos dela não são controlados.'); avisoTxt(arqRz(q), t, AVISO_RZ[q.status]); }
   catch (e) { toast(e.message, { tipo: 'erro' }); }
   ocupado(b, false);
 };

@@ -240,7 +240,7 @@ const semAc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['emb', 'nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
+const TELAS = ['txtg', 'emb', 'nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
 // profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
 const PROF = { unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1 };
 let TELA = '';
@@ -281,6 +281,7 @@ function rota() {
   if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
   if (adm && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
   if (adm && h === 'embalagens') { mostrarTela('emb'); prepEmb(); return; }
+  if (adm && h === 'grupos-txt') { mostrarTela('txtg'); prepTxtg(); return; }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
   if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
   if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }

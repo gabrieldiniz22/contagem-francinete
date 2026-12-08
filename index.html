@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261208d">
+<link rel="stylesheet" href="style.css?v=20261208e">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -117,6 +117,7 @@
           <li class="so-gestao" id="li-posicao"><a href="#posicao"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Posição de estoque</strong><small id="g-pos">Relatórios do Cloudfy para análise</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-nc" class="so-gestao"><a href="#nao-cadastrados"><svg class="ic"><use href="#i-alerta"/></svg><span class="txt"><strong>Códigos sem cadastro</strong><small id="g-nc">Lidos e não encontrados no cadastro</small></span><b class="badge" id="nc-badge" hidden></b><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-txtg" class="so-gestao"><a href="#grupos-txt"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>Grupos no txt do Cloudfy</strong><small id="g-txtg">O que vai para o Cloudfy nas requisições e transferências</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-emb" class="so-gestao"><a href="#embalagens"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Embalagens</strong><small>Códigos que valem várias unidades (ex.: saco com 10 porções)</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Lista do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
@@ -411,6 +412,16 @@
     <button class="btn neutro cheio" id="ncv-fechar" style="margin-top:12px">Cancelar</button>
   </div>
 </div>
+
+<section id="v-txtg" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Grupos no txt</strong><span id="txtg-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Nas requisições e transferências, só os itens dos grupos marcados vão para o txt do Cloudfy. Os outros recebem tratamento do próprio Cloudfy. O inventário não é filtrado. Sem nenhum grupo marcado, tudo vai para o txt.</p>
+    <input id="txtg-busca" type="search" placeholder="Buscar grupo" autocomplete="off" style="width:100%;margin-top:8px">
+    <ul class="lista-linhas" id="txtg-lista" style="margin-top:10px"></ul>
+    <button class="btn pri cheio" id="txtg-salvar" type="button" style="margin-top:14px">Salvar</button>
+  </main>
+</section>
 
 <section id="v-emb" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Embalagens</strong><span id="emb-sub"></span></div></header>
@@ -782,21 +793,22 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261208d"></script>
-<script src="planilha.js?v=20261208d"></script>
-<script src="js/nucleo.js?v=20261208d"></script>
-<script src="js/inicio.js?v=20261208d"></script>
-<script src="js/requisicoes.js?v=20261208d"></script>
-<script src="js/operacao.js?v=20261208d"></script>
-<script src="js/gestao.js?v=20261208d"></script>
-<script src="js/acoes.js?v=20261208d"></script>
-<script src="js/posicao.js?v=20261208d"></script>
-<script src="js/acessos.js?v=20261208d"></script>
-<script src="js/compras.js?v=20261208d"></script>
-<script src="js/cozinha.js?v=20261208d"></script>
-<script src="js/naocad.js?v=20261208d"></script>
-<script src="js/embalagens.js?v=20261208d"></script>
-<script src="js/bipe.js?v=20261208d"></script>
-<script src="js/iniciar.js?v=20261208d"></script>
+<script src="config.js?v=20261208e"></script>
+<script src="planilha.js?v=20261208e"></script>
+<script src="js/nucleo.js?v=20261208e"></script>
+<script src="js/inicio.js?v=20261208e"></script>
+<script src="js/requisicoes.js?v=20261208e"></script>
+<script src="js/operacao.js?v=20261208e"></script>
+<script src="js/gestao.js?v=20261208e"></script>
+<script src="js/acoes.js?v=20261208e"></script>
+<script src="js/posicao.js?v=20261208e"></script>
+<script src="js/acessos.js?v=20261208e"></script>
+<script src="js/compras.js?v=20261208e"></script>
+<script src="js/cozinha.js?v=20261208e"></script>
+<script src="js/naocad.js?v=20261208e"></script>
+<script src="js/txtgrupos.js?v=20261208e"></script>
+<script src="js/embalagens.js?v=20261208e"></script>
+<script src="js/bipe.js?v=20261208e"></script>
+<script src="js/iniciar.js?v=20261208e"></script>
 </body>
 </html>
