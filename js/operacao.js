@@ -84,14 +84,20 @@ function entrarLeitura() {
 function atualizarCancelar() {
   const s = ATUAL && ATUAL.sessao; if (!s) return;
   const vazio = !Object.keys(meus()).length && !fila().some(l => l.s === s.id);
-  $('r-cancel').hidden = !(s.status === 'aberta' && vazio && (s.abertaPor === AUTH.nome || AUTH.papel === 'admin'));
+  // transferência em aberto: quem abriu pode excluir mesmo com produtos lidos
+  const tr = ehTransf(s) && !s.requisicao;
+  $('r-cancel').hidden = !(s.status === 'aberta' && (vazio || tr) && (s.abertaPor === AUTH.nome || AUTH.papel === 'admin'));
+  $('r-cancel').textContent = tr ? 'Excluir esta transferência' : 'Cancelar esta contagem';
 }
 $('r-cancel').onclick = async () => {
-  if (!confirmarDuplo($('r-cancel'), 'Toque de novo para cancelar')) return;
+  const s = ATUAL.sessao, tr = ehTransf(s), n = Object.keys(meus()).length;
+  if (!(await dialogo({ titulo: tr ? 'Excluir ' + titS(s) + '?' : 'Cancelar esta contagem?', texto: tr ? (n ? 'Os ' + n + ' produtos lidos saem junto e nada vai para o Cloudfy. O administrador ainda consegue restaurar.' : 'Nada foi lido ainda. A transferência sai da lista.') : 'A contagem sai da lista.', ok: tr ? 'Excluir' : 'Cancelar contagem', cancelar: 'Voltar', perigo: true }))) return;
   try {
-    await api('cancelar', { sessao: SID() });
-    ABERTAS = ABERTAS.filter(x => x.id !== SID()); LS.set('abertas', ABERTAS);
-    ATUAL = null; LS.del('atual'); toast('Contagem cancelada.'); location.hash = '#inicio';
+    const sid = SID();
+    await api('cancelar', { sessao: sid });
+    LS.set('fila', fila().filter(l => l.s !== sid)); // leituras ainda não enviadas desta operação não vão mais
+    ABERTAS = ABERTAS.filter(x => x.id !== sid); LS.set('abertas', ABERTAS);
+    ATUAL = null; LS.del('atual'); toast(tr ? 'Transferência excluída.' : 'Contagem cancelada.'); location.hash = '#inicio';
   } catch (e) { toast(e.message, { tipo: 'erro' }); }
 };
 const travada = () => !!(ATUAL && ['finalizada', 'aprovada', 'cancelada', 'excluida'].includes(ATUAL.sessao.status));
@@ -223,7 +229,7 @@ function lista(destaque) {
   for (const k of Object.keys(m)) if (m[k] > 0 && !vistos.has(k)) ks.push(k);
   const un = ks.reduce((a, k) => a + m[k], 0);
   $('resumo').innerHTML = pl(ks.length, 'produto', 'produtos') + ' · ' + pl(un, 'unidade', 'unidades');
-  $('lista').innerHTML = ks.length ? ks.map(k => `<li data-k="${esc(k)}" class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt" role="button" tabindex="0" aria-label="Editar quantidade" data-dica="Tocar para escrever a quantidade">${fq(m[k])}</div><div class="l-aj"><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
+  $('lista').innerHTML = ks.length ? ks.map(k => `<li data-k="${esc(k)}" class="${k === destaque ? 'novo' : ''}"><div class="l-nome">${esc(nomeDe(k))}<small>${esc(k)}${porCod[k] ? ' · ' + esc(porCod[k].gr) : ''}</small></div><div class="l-qt" role="button" tabindex="0" aria-label="Editar quantidade" data-dica="Tocar para escrever a quantidade">${fq(m[k])}</div><div class="l-aj"><button class="l-x" data-x="${esc(k)}" aria-label="Tirar ${esc(nomeDe(k))} da lista" data-dica="Tirar da lista"><svg><use href="#i-lixo"/></svg></button><button data-c="${esc(k)}" data-q="-1" aria-label="Tirar um de ${esc(nomeDe(k))}">−</button><button data-c="${esc(k)}" data-q="1" aria-label="Somar um em ${esc(nomeDe(k))}">+</button></div></li>`).join('')
     : '<li class="vazio">Os produtos lidos aparecem aqui. Cada bipe leva o produto ao topo; toque no número para escrever a quantidade.</li>';
   const nr = LS.get('nr_' + SID(), {}); const nk = Object.keys(nr);
   $('nr-bloco').hidden = !nk.length; $('nr').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', ');
@@ -239,6 +245,15 @@ $('lista').onclick = e => {
       const d = arred(n - (meus()[c] || 0));
       if (d) { registrar(c, d, 'quantidade corrigida'); som(true); toast(nomeDe(c) + ': ' + fq(n) + (n === 1 ? ' unidade.' : ' unidades.'), { tipo: 'ok' }); }
     }, 'Quantidade total contada deste produto', 0);
+    return;
+  }
+  // lixeira: tira o produto inteiro da lista (zera o que foi lido neste aparelho), com Desfazer
+  const x = e.target.closest('button[data-x]');
+  if (x) {
+    if (travada()) { toast('Contagem finalizada. Reabra para alterar.'); return; }
+    const c = x.dataset.x, q = meus()[c] || 0; if (!(q > 0)) return;
+    registrar(c, -q, 'produto tirado da lista'); som(true);
+    toast(nomeDe(c) + ' saiu da lista (' + fq(q) + ').', { acao: { texto: 'Desfazer', fn: () => { registrar(c, q, 'desfeito'); } }, ms: 6000 });
     return;
   }
   const b = e.target.closest('button[data-c]'); if (!b) return; const c = b.dataset.c, q = +b.dataset.q;
