@@ -472,7 +472,14 @@ async function abrirCamera() {
   const F = window.Html5QrcodeSupportedFormats;
   const cam = new Html5Qrcode('reader', { verbose: false, formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.ITF], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
   CAM = cam;
-  try { await cam.start({ facingMode: 'environment' }, { fps: 12, aspectRatio: 1.333334, qrbox: (w, h) => ({ width: Math.floor(w * .85), height: Math.max(60, Math.floor(Math.min(h * .5, 170))) }) }, lidoCamera, () => {}); }
+  // resolução alta e foco contínuo: etiquetas pequenas (como as do Micale, com 2 a 3 cm de código) não são lidas em 640 px
+  const cfg = { fps: 12, aspectRatio: 1.333334, qrbox: (w, h) => ({ width: Math.floor(w * .85), height: Math.max(60, Math.floor(Math.min(h * .5, 170))) }) };
+  const alta = Object.assign({ videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } }, cfg);
+  try {
+    try { await cam.start({ facingMode: 'environment' }, alta, lidoCamera, () => {}); }
+    catch (e1) { await cam.start({ facingMode: 'environment' }, cfg, lidoCamera, () => {}); } // aparelho que recusa a resolução alta
+    try { const z = cam.getRunningTrackCameraCapabilities().zoomFeature(); if (z.isSupported() && z.max() >= 1.5) await z.apply(Math.min(1.5, z.max())); } catch (e2) {} // aproxima sem precisar encostar o celular
+  }
   catch (e) { CAM = null; CAM_FALHOU = true; mostrar('err', 'Não foi possível abrir a câmera', 'Permita o acesso à câmera para este site nas configurações do navegador', '!'); }
   if (CAM !== cam) { try { await cam.stop(); cam.clear(); } catch (e) {} }
   CAM_ABRINDO = false; atualizarCamUI();

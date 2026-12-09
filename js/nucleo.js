@@ -234,7 +234,10 @@ function indexar(lista) {
   for (const p of CAT) { p.gr = grupo(p.g); porCod[p.c] = p; for (const [b, q] of p.k || []) porKit[b] = { p, q }; for (const b of p.b) { porBar[b] = p; const n = norm(b); if (porNorm[n] && porNorm[n] !== p) amb.add(n); porNorm[n] = p; } }
   for (const n of amb) delete porNorm[n];
 }
-const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || null;
+// etiqueta interna do Cloudfy: o código do produto com zeros à esquerda (00002049 = produto 2049).
+// Vale mesmo que o código de barras ainda não esteja no cadastro do Ethos.
+const etiquetaInterna = v => /^0{2,}\d{1,6}$/.test(v) && v.length <= 10 ? porCod[norm(v)] : null;
+const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || etiquetaInterna(v) || null;
 // busca sem acento e sem diferença de maiúsculas (camarao acha CAMARÃO)
 const semAc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
