@@ -233,7 +233,11 @@ function indexar(lista) {
   CAT = lista || []; porCod = {}; porBar = {}; porNorm = {}; porKit = {}; const amb = new Set();
   for (const p of CAT) { p.gr = grupo(p.g); porCod[p.c] = p; for (const [b, q] of p.k || []) porKit[b] = { p, q }; for (const b of p.b) { porBar[b] = p; const n = norm(b); if (porNorm[n] && porNorm[n] !== p) amb.add(n); porNorm[n] = p; } }
   for (const n of amb) delete porNorm[n];
+  // produto embalagem (p.v = [produto de dentro, quantidade]): o código dele e os códigos de barras somam no produto de dentro
+  for (const e of CAT) { if (!e.v) continue; const d = porCod[e.v[0]]; if (!d) continue; const k = { p: d, q: e.v[1], emb: e };
+    for (const x of [e.c].concat(e.b || [])) { porKit[x] = k; porKit[norm(x)] = k; } }
 }
+const kitDe = v => porKit[v] || (/^\d+$/.test(v) ? porKit[norm(v)] : null) || null;
 // etiqueta interna do Cloudfy: o código do produto com zeros à esquerda (00002049 = produto 2049).
 // Vale mesmo que o código de barras ainda não esteja no cadastro do Ethos.
 const etiquetaInterna = v => /^0{2,}\d{1,6}$/.test(v) && v.length <= 10 ? porCod[norm(v)] : null;

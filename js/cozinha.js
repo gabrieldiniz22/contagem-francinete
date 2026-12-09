@@ -419,8 +419,9 @@ function abrirFichaIns(x) {
 function desenharBarrasInsf(p) {
   const ed = pode('produtos');
   $('insf-barras').innerHTML = (p.b || []).map(b => `<li><div class="linha-info"><span class="txt"><strong>${esc(b)}</strong></span>${ed ? `<button class="linha-mais" data-bx="${esc(b)}" aria-label="Tirar este código de barras" data-dica="Tirar do produto"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Sem código de barras. Ao bipar um código desconhecido, ligue em Códigos sem cadastro.</li>';
-  $('insf-embs').innerHTML = (p.k || []).map(k => `<li><div class="linha-info"><span class="txt"><strong>${esc(k[0])}</strong><small>vale ${fq(k[1])}</small></span>${ed ? `<button class="linha-mais" data-ex="${esc(k[0])}" aria-label="Remover embalagem" data-dica="Remover"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Nenhuma embalagem.</li>';
-  $('insf-novaemb').hidden = !ed; $('insf-ecod').value = ''; $('insf-eqtd').value = '';
+  // etiquetas avulsas antigas (código que vale N unidades, sem produto próprio): só aparecem se existirem
+  $('insf-embs').innerHTML = (p.k || []).map(k => `<li><div class="linha-info"><span class="txt"><strong>Etiqueta ${esc(k[0])}</strong><small>vale ${fq(k[1])} deste produto</small></span>${ed ? `<button class="linha-mais" data-ex="${esc(k[0])}" aria-label="Remover etiqueta" data-dica="Remover"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('');
+  desenharConv(p);
   $('insf-ctl').checked = !p.x; $('insf-ctl').disabled = !ed;
 }
 // controle de estoque: grava na hora, vale para o txt das próximas transferências e requisições
@@ -436,15 +437,6 @@ $('insf-embs').onclick = async e => {
   try { await api('embalagemExcluir', { codigo: cod }); p.k = (p.k || []).filter(k => k[0] !== cod); indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharBarrasInsf(p); toast('Embalagem removida.'); }
   catch (err) { toast(err.message, { tipo: 'erro' }); ocupado(b, false); }
 };
-$('insf-eadd').onclick = async () => {
-  const p = porCod[INS_ALVO.c], cod = $('insf-ecod').value.replace(/\s+/g, ''), q = Number(String($('insf-eqtd').value).replace(',', '.'));
-  if (!cod) { $('insf-ecod').focus(); return; } if (!(q > 1)) { toast('Informe quantas unidades a embalagem tem (mais de 1).', { tipo: 'aviso' }); $('insf-eqtd').focus(); return; }
-  const b = $('insf-eadd'); ocupado(b, true);
-  try { await api('embalagemSalvar', { codigo: cod, produto: p.c, quantidade: q }); p.k = (p.k || []).filter(k => k[0] !== cod).concat([[cod, q]]); indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharBarrasInsf(p); toast('Etiqueta ' + cod + ' vale ' + fq(q) + '.', { tipo: 'ok' }); }
-  catch (err) { toast(err.message, { tipo: 'erro' }); }
-  ocupado(b, false);
-};
-$('insf-ecod').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('insf-eqtd').focus(); } };
 $('insf-ativo').onchange = () => { $('insf-req').hidden = !$('insf-ativo').checked; if ($('insf-ativo').checked && !$('insf-cat').value) setTimeout(() => $('insf-cat').focus(), 50); };
 $('insf-barras').onclick = async e => {
   const b = e.target.closest('[data-bx]'); if (!b) return; const p = porCod[INS_ALVO.c], cod = b.dataset.bx;
@@ -576,3 +568,50 @@ document.addEventListener('click', async e => {
   catch (err) { toast(err.message, { tipo: 'erro' }); }
   ocupado(b, false);
 });
+
+/* ---------- embalagem: "este produto é uma embalagem de" ---------- */
+let CONV_ESC = null;
+function desenharConv(p) {
+  const ed = pode('produtos'), d = p.v && porCod[p.v[0]];
+  const dentro = CAT.filter(e => e.v && e.v[0] === p.c);
+  let h = '';
+  if (p.v) h = `<div class="conv-card"><p>Este produto é uma embalagem com <strong>${fq(p.v[1])} ${p.v[1] == 1 ? "unidade" : "unidades"}</strong> de <strong>${esc(d ? d.n : 'produto ' + p.v[0])}</strong>.</p><p class="conv-dentro" style="margin:6px 0 0">Ao ler o código desta embalagem, a contagem soma ${fq(p.v[1])} em ${esc(d ? d.n : p.v[0])}.</p>${ed ? '<div class="botoes"><button class="btn neutro" type="button" data-conv="alterar">Alterar</button><button class="btn neutro" type="button" data-conv="remover">Não é embalagem</button></div>' : ''}</div>`;
+  else if (dentro.length) h = `<div class="conv-card"><p>Vem em ${dentro.map(e => `<strong>${esc(e.n)}</strong> (${fq(e.v[1])})`).join(', ')}.</p><p class="conv-dentro" style="margin:6px 0 0">Ler o código da embalagem soma as unidades aqui.</p></div>`;
+  else if (ed) h = `<div class="conv-card"><p>Use quando este produto for um pacote com várias unidades de outro. Ex.: saco com 10 porções de filé.</p><div class="botoes"><button class="btn neutro" type="button" data-conv="nova">Este produto é uma embalagem</button></div></div>`;
+  $('insf-conv').innerHTML = h; $('insf-conv').hidden = !h; $('insf-convf').hidden = true;
+}
+function abrirConvForm(p) {
+  CONV_ESC = p.v ? p.v[0] : null;
+  $('insf-cbusca').value = CONV_ESC && porCod[CONV_ESC] ? porCod[CONV_ESC].n : ''; $('insf-cqtd').value = p.v ? p.v[1] : '';
+  buscarConv(); $('insf-convf').hidden = false; $('insf-conv').hidden = true; $('insf-cbusca').focus();
+}
+function buscarConv() {
+  const alvo = INS_ALVO && INS_ALVO.c, t = semAc($('insf-cbusca').value.trim()).split(/\s+/).filter(Boolean);
+  const lista = !t.length ? [] : CAT.filter(x => x.c !== alvo && !x.v && t.every(w => semAc(x.n).includes(w))).slice(0, 8);
+  $('insf-cres').innerHTML = lista.map(x => `<li><button type="button" data-cesc="${esc(x.c)}" aria-pressed="${x.c === CONV_ESC}"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.gr || '')}</small></span>${x.c === CONV_ESC ? '<svg class="seta"><use href="#i-ok"/></svg>' : ''}</button></li>`).join('')
+    || (t.length ? '<li class="vazio">Nenhum produto com esse nome.</li>' : '');
+}
+$('insf-conv').onclick = async e => {
+  const b = e.target.closest('[data-conv]'); if (!b) return; const p = porCod[INS_ALVO.c];
+  if (b.dataset.conv === 'remover') {
+    if (!(await dialogo({ titulo: p.n + ' não é embalagem?', texto: 'O código dela volta a contar o próprio produto. O que já foi contado não muda.', ok: 'Confirmar', perigo: true }))) return;
+    ocupado(b, true);
+    try { await api('conversaoExcluir', { produto: p.c }); delete p.v; indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharConv(p); toast('Pronto. ' + p.n + ' não é mais embalagem.'); }
+    catch (err) { toast(err.message, { tipo: 'erro' }); ocupado(b, false); }
+    return;
+  }
+  abrirConvForm(p);
+};
+$('insf-cbusca').oninput = () => { CONV_ESC = null; buscarConv(); };
+$('insf-cres').onclick = e => { const b = e.target.closest('[data-cesc]'); if (!b) return; CONV_ESC = b.dataset.cesc; $('insf-cbusca').value = porCod[CONV_ESC].n; buscarConv(); $('insf-cqtd').focus(); };
+$('insf-ccanc').onclick = () => desenharConv(porCod[INS_ALVO.c]);
+$('insf-cqtd').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('insf-csalvar').click(); } };
+$('insf-csalvar').onclick = async () => {
+  const p = porCod[INS_ALVO.c], q = Number(String($('insf-cqtd').value).replace(',', '.'));
+  if (!CONV_ESC) { toast('Escolha na lista o produto que vem dentro da embalagem.', { tipo: 'aviso' }); $('insf-cbusca').focus(); return; }
+  if (!(q > 1)) { toast('Informe quantas unidades vêm na embalagem (mais de 1).', { tipo: 'aviso' }); $('insf-cqtd').focus(); return; }
+  const b = $('insf-csalvar'); ocupado(b, true);
+  try { await api('conversaoSalvar', { produto: p.c, contem: CONV_ESC, quantidade: q }); p.v = [CONV_ESC, q]; indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharConv(p); toast(p.n + ' = ' + fq(q) + ' de ' + porCod[CONV_ESC].n + '.', { tipo: 'ok' }); }
+  catch (err) { toast(err.message, { tipo: 'erro' }); }
+  ocupado(b, false);
+};

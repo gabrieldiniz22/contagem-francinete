@@ -201,7 +201,7 @@ function ler(valor, origem) {
   if (travada()) { som(false); toast('Contagem finalizada. Reabra para alterar.'); return false; }
   if (folhaAberta('tf')) return false;
   // embalagem (ex.: saco com 10 porções): o código vale várias unidades do produto
-  const kit = porKit[v] || null;
+  const kit = kitDe(v);
   const q = kit ? kit.q : 1;
   const p = kit ? kit.p : achar(v);
   if (!p) {
@@ -209,7 +209,7 @@ function ler(valor, origem) {
     som(false); mostrar('err', 'Código não cadastrado', v + ' · separe o produto; a gestão foi avisada', '!'); lista(); enviarNC(SID()); return false;
   }
   registrar(p.c, q, v, true); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q, kit: kit ? kit.q : 0, origem: origem || '' };
-  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · embalagem com ' + fq(q) : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
+  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · ' + (kit && kit.emb ? kit.emb.n : 'embalagem') + ' = ' + fq(q) : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
   return true;
 }
 function painelPedido() {

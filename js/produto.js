@@ -30,7 +30,7 @@ function desenharProdLista() {
   const tot = l.length; l = l.slice(0, 60);
   $('p-lista').innerHTML = l.map(p => {
     const i = ehIns(p.c), req = i && i.ativo;
-    return `<li><button data-prod="${esc(p.c)}">${cozinha() ? miniIns(p.c, p.n) : ''}<span class="txt"><strong>${esc(i && req ? i.n : p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${p.b.length ? ' · ' + p.b.length + (p.b.length === 1 ? ' cód. de barras' : ' cód. de barras') : ''}${req ? ' · requisição: ' + esc(i.cat) : ''}${p.x ? ' · sem controle' : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+    return `<li><button data-prod="${esc(p.c)}">${cozinha() ? miniIns(p.c, p.n) : ''}<span class="txt"><strong>${esc(i && req ? i.n : p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${p.b.length ? ' · ' + p.b.length + (p.b.length === 1 ? ' cód. de barras' : ' cód. de barras') : ''}${req ? ' · requisição: ' + esc(i.cat) : ''}${p.x ? ' · sem controle' : ''}${p.v ? ' · embalagem de ' + esc(porCod[p.v[0]] ? porCod[p.v[0]].n : p.v[0]) : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
   }).join('') || '<li class="vazio">Nenhum produto encontrado.</li>';
   $('p-lista-nota').textContent = tot > 60 ? `Mostrando 60 de ${tot}. Busque para achar os outros.` : '';
 }

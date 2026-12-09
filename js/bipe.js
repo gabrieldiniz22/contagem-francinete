@@ -24,7 +24,7 @@ document.addEventListener('keydown', e => {
 
 function bipouNoInicio(valor) {
   const v = String(valor).replace(/\s+/g, '');
-  const p = achar(v);
+  const kit = kitDe(v), p = kit ? kit.p : achar(v);
   if (!p) {
     som(false);
     if (folhaAberta('bp')) fecharFolha('bp');
