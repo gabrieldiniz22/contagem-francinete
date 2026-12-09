@@ -419,8 +419,32 @@ function abrirFichaIns(x) {
 function desenharBarrasInsf(p) {
   const ed = pode('produtos');
   $('insf-barras').innerHTML = (p.b || []).map(b => `<li><div class="linha-info"><span class="txt"><strong>${esc(b)}</strong></span>${ed ? `<button class="linha-mais" data-bx="${esc(b)}" aria-label="Tirar este código de barras" data-dica="Tirar do produto"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Sem código de barras. Ao bipar um código desconhecido, ligue em Códigos sem cadastro.</li>';
-  $('insf-emb').textContent = (p.k || []).length ? 'Embalagens: ' + p.k.map(k => k[0] + ' vale ' + fq(k[1])).join(' · ') + '. Para mudar, use Gestão > Embalagens.' : '';
+  $('insf-embs').innerHTML = (p.k || []).map(k => `<li><div class="linha-info"><span class="txt"><strong>${esc(k[0])}</strong><small>vale ${fq(k[1])}</small></span>${ed ? `<button class="linha-mais" data-ex="${esc(k[0])}" aria-label="Remover embalagem" data-dica="Remover"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Nenhuma embalagem.</li>';
+  $('insf-novaemb').hidden = !ed; $('insf-ecod').value = ''; $('insf-eqtd').value = '';
+  $('insf-ctl').checked = !p.x; $('insf-ctl').disabled = !ed;
 }
+// controle de estoque: grava na hora, vale para o txt das próximas transferências e requisições
+$('insf-ctl').onchange = async e => {
+  const p = porCod[INS_ALVO.c], sim = e.target.checked;
+  try { await api('controlar', { produto: p.c, controlar: sim }); if (sim) delete p.x; else p.x = 1; LS.set('cat', CAT); LS.del('versaoCat'); toast(sim ? 'Estoque de ' + p.n + ' controlado: vai para o txt.' : p.n + ' fora do txt: o Cloudfy trata sozinho.', { tipo: 'ok' }); if (typeof desenharProdLista === 'function') desenharProdLista(); }
+  catch (err) { e.target.checked = !sim; toast(err.message, { tipo: 'erro' }); }
+};
+$('insf-embs').onclick = async e => {
+  const b = e.target.closest('[data-ex]'); if (!b) return; const p = porCod[INS_ALVO.c], cod = b.dataset.ex;
+  if (!(await dialogo({ titulo: 'Remover a embalagem ' + cod + '?', texto: 'O que já foi contado não muda.', ok: 'Remover', perigo: true }))) return;
+  ocupado(b, true);
+  try { await api('embalagemExcluir', { codigo: cod }); p.k = (p.k || []).filter(k => k[0] !== cod); indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharBarrasInsf(p); toast('Embalagem removida.'); }
+  catch (err) { toast(err.message, { tipo: 'erro' }); ocupado(b, false); }
+};
+$('insf-eadd').onclick = async () => {
+  const p = porCod[INS_ALVO.c], cod = $('insf-ecod').value.replace(/\s+/g, ''), q = Number(String($('insf-eqtd').value).replace(',', '.'));
+  if (!cod) { $('insf-ecod').focus(); return; } if (!(q > 1)) { toast('Informe quantas unidades a embalagem tem (mais de 1).', { tipo: 'aviso' }); $('insf-eqtd').focus(); return; }
+  const b = $('insf-eadd'); ocupado(b, true);
+  try { await api('embalagemSalvar', { codigo: cod, produto: p.c, quantidade: q }); p.k = (p.k || []).filter(k => k[0] !== cod).concat([[cod, q]]); indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharBarrasInsf(p); toast('Etiqueta ' + cod + ' vale ' + fq(q) + '.', { tipo: 'ok' }); }
+  catch (err) { toast(err.message, { tipo: 'erro' }); }
+  ocupado(b, false);
+};
+$('insf-ecod').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('insf-eqtd').focus(); } };
 $('insf-ativo').onchange = () => { $('insf-req').hidden = !$('insf-ativo').checked; if ($('insf-ativo').checked && !$('insf-cat').value) setTimeout(() => $('insf-cat').focus(), 50); };
 $('insf-barras').onclick = async e => {
   const b = e.target.closest('[data-bx]'); if (!b) return; const p = porCod[INS_ALVO.c], cod = b.dataset.bx;

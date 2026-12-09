@@ -116,6 +116,7 @@ async function prepProdutos() {
   PV = null; mostrarPrevia(false);
   $('p-info').textContent = CAT.length + ' produtos no app';
   if (typeof desenharProdLista === 'function') desenharProdLista();
+  desenharNCBadge();
   $('p-multi').innerHTML = CAT.filter(p => p.b.length > 1).map(p => `<tr><td data-l="Produto">${esc(p.n)}</td><td data-l="Código">${esc(p.c)}</td><td data-l="Barras"><small>${p.b.map(esc).join(' · ')}</small></td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhum.</td></tr>';
   // cadastros suspeitos: código com espaço ou código que é código de barras (envio antigo com colunas trocadas)
   const barrasDe = {}; for (const p of CAT) for (const b of p.b) barrasDe[b] = p.c;

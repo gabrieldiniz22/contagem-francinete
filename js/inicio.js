@@ -27,7 +27,7 @@ function desenharInicio() {
   $('conta-uni-b').hidden = UNIS.length < 2; $('conta-uni').textContent = UNI.nome;
   desenharNCBadge();
   $('li-produtos').hidden = !pode('produtos'); $('li-pessoas').hidden = !pode('acessos');
-  $('g-prod').textContent = CAT.length ? CAT.length + ' produtos carregados' : 'Lista do Cloudfy';
+  desenharNCBadge();
   if (cozinha()) desenharInicioCozinha(); else desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const esperando = !CARREGADO && !ab.length;

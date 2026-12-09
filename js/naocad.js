@@ -4,9 +4,9 @@
 let NC_N = LS.get('ncN', 0), NC = [], NC_ALVO = null, NC_SEL = new Set();
 const plT = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 function desenharNCBadge() {
-  const b = $('nc-badge'); if (!b) return;
-  b.hidden = !NC_N; b.textContent = NC_N;
-  $('g-nc').textContent = NC_N ? NC_N + (NC_N === 1 ? ' código esperando vínculo' : ' códigos esperando vínculo') : 'Nenhum código pendente';
+  const t = NC_N ? NC_N + (NC_N === 1 ? ' código lido sem cadastro' : ' códigos lidos sem cadastro') : '';
+  if ($('p-nc-li')) { $('p-nc-li').hidden = !NC_N; $('p-nc-t').textContent = t; }
+  if ($('g-prod')) $('g-prod').textContent = NC_N ? t + ' para ligar' : 'Cadastro, códigos de barras, requisição e controle de estoque';
 }
 async function prepNC() {
   $('nc-lista').innerHTML = esqueleto(3); $('nc-sub').textContent = '';

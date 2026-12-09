@@ -278,10 +278,10 @@ function rota() {
   if (adm && h === 'posicao') { mostrarTela('posicao'); prepPosicao(); return; }
   if (adm && h === 'revisar' && REV) { mostrarTela('revisar'); prepRevisar(); return; }
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
-  if (adm && h === 'exportar') { mostrarTela('exportar'); prepExportar(); return; }
   if (adm && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
-  if (adm && h === 'embalagens') { mostrarTela('emb'); prepEmb(); return; }
-  if (adm && h === 'grupos-txt') { mostrarTela('txtg'); prepTxtg(); return; }
+  // telas aposentadas: aprovação acontece na própria operação; embalagens e controle de estoque ficam na ficha do produto
+  if (h === 'exportar') { history.replaceState(null, '', '#gestao'); return rota(); }
+  if (h === 'embalagens' || h === 'grupos-txt') { history.replaceState(null, '', '#produtos'); return rota(); }
   if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
   if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
   if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }

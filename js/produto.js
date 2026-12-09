@@ -7,6 +7,7 @@ function filtrosProd() {
   const nov = LS.get('prodNovos', []).filter(c => porCod[c] && !ehIns(c)).length;
   const f = [['todos', 'Todos', CAT.length]];
   if (cozinha()) { const r = INS.filter(i => i.ativo).length; f.push(['req', 'Na requisição', r], ['fora', 'Fora da requisição', CAT.length - INS.filter(i => i.ativo && porCod[i.c]).length]); if (nov) f.push(['novos', 'Novos no último envio', nov]); }
+  const sc = CAT.filter(p => p.x).length; if (sc) f.push(['semctl', 'Estoque não controlado', sc]);
   if (!f.some(x => x[0] === PROD_F)) PROD_F = 'todos';
   $('p-filtro').innerHTML = f.map(([k, t, n]) => `<button type="button" data-f="${k}" aria-pressed="${k === PROD_F}">${esc(t)} <b>${n}</b></button>`).join('');
 }
@@ -20,6 +21,7 @@ function desenharProdLista() {
     if (PROD_F === 'req' && !(i && i.ativo)) return false;
     if (PROD_F === 'fora' && i && i.ativo) return false;
     if (PROD_F === 'novos' && !(novos.has(p.c) && !i)) return false;
+    if (PROD_F === 'semctl' && !p.x) return false;
     if (!t.length) return true;
     const n = semAc(p.n + ' ' + (i ? i.n : ''));
     return p === exato || t.every(w => n.includes(w) || p.c === w);
@@ -28,7 +30,7 @@ function desenharProdLista() {
   const tot = l.length; l = l.slice(0, 60);
   $('p-lista').innerHTML = l.map(p => {
     const i = ehIns(p.c), req = i && i.ativo;
-    return `<li><button data-prod="${esc(p.c)}">${cozinha() ? miniIns(p.c, p.n) : ''}<span class="txt"><strong>${esc(i && req ? i.n : p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${p.b.length ? ' · ' + p.b.length + (p.b.length === 1 ? ' cód. de barras' : ' cód. de barras') : ''}${req ? ' · requisição: ' + esc(i.cat) : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+    return `<li><button data-prod="${esc(p.c)}">${cozinha() ? miniIns(p.c, p.n) : ''}<span class="txt"><strong>${esc(i && req ? i.n : p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${p.b.length ? ' · ' + p.b.length + (p.b.length === 1 ? ' cód. de barras' : ' cód. de barras') : ''}${req ? ' · requisição: ' + esc(i.cat) : ''}${p.x ? ' · sem controle' : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
   }).join('') || '<li class="vazio">Nenhum produto encontrado.</li>';
   $('p-lista-nota').textContent = tot > 60 ? `Mostrando 60 de ${tot}. Busque para achar os outros.` : '';
 }
