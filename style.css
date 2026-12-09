@@ -661,3 +661,6 @@ body.casa-cozinha .so-loja{display:none!important}
 .insf-novaemb{display:flex;gap:8px;margin-top:8px}.insf-novaemb input{min-height:44px}.insf-novaemb #insf-eqtd{width:90px;flex:none}.insf-novaemb .btn{flex:none;min-height:44px;font-size:15px}
 .insf-novaemb #insf-ecod{flex:1;min-width:0;width:auto}.insf-novaemb #insf-eqtd{width:84px}
 .link-mini{display:inline-block;margin-top:8px;font-size:14px;color:var(--acento,#B4532A);font-weight:600;text-decoration:none}
+.l-esqueci{display:block;margin:14px auto 0;background:none;border:0;padding:10px;min-height:44px;cursor:pointer}
+.pin-pedido{color:var(--acento,#B4532A);font-weight:600}
+.aviso-bloco{margin-top:12px;padding:12px 14px;border-radius:14px;background:#FBEFE7;border:1px solid #EBC9B4}.aviso-bloco p{margin:0 0 10px;font-size:15px;line-height:1.4}.aviso-bloco .btn{min-height:44px;font-size:15px}

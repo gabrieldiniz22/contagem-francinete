@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261209c">
+<link rel="stylesheet" href="style.css?v=20261209d">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -55,6 +55,7 @@
     <input id="l-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6">
     <button class="btn pri cheio" id="l-entrar">Entrar</button>
     <p class="aviso-txt erro" id="l-msg" role="alert"></p>
+    <button class="link-mini l-esqueci" id="l-esqueci" type="button">Esqueci meu PIN</button>
   </div>
 </section>
 
@@ -637,6 +638,7 @@
 <section id="v-usuario" class="tela" hidden>
   <header class="barra"><a href="#usuarios" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="uz-tit">Pessoa</strong></div></header>
   <main class="conteudo estreito">
+    <div class="aviso-bloco" style="margin:0 0 4px" id="uz-pedido" hidden><p id="uz-pedido-t"></p><button class="btn neutro" id="uz-descartar" type="button">Descartar pedido</button></div>
     <label class="rot" for="uz-nome">Nome</label>
     <input id="uz-nome" autocomplete="off" maxlength="40" placeholder="Como vai aparecer no app">
     <fieldset><legend class="rot" id="uz-uni">Perfil</legend>
@@ -824,23 +826,23 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261209c"></script>
-<script src="planilha.js?v=20261209c"></script>
-<script src="js/nucleo.js?v=20261209c"></script>
-<script src="js/inicio.js?v=20261209c"></script>
-<script src="js/requisicoes.js?v=20261209c"></script>
-<script src="js/operacao.js?v=20261209c"></script>
-<script src="js/gestao.js?v=20261209c"></script>
-<script src="js/acoes.js?v=20261209c"></script>
-<script src="js/posicao.js?v=20261209c"></script>
-<script src="js/acessos.js?v=20261209c"></script>
-<script src="js/compras.js?v=20261209c"></script>
-<script src="js/cozinha.js?v=20261209c"></script>
-<script src="js/naocad.js?v=20261209c"></script>
-<script src="js/txtgrupos.js?v=20261209c"></script>
-<script src="js/embalagens.js?v=20261209c"></script>
-<script src="js/produto.js?v=20261209c"></script>
-<script src="js/bipe.js?v=20261209c"></script>
-<script src="js/iniciar.js?v=20261209c"></script>
+<script src="config.js?v=20261209d"></script>
+<script src="planilha.js?v=20261209d"></script>
+<script src="js/nucleo.js?v=20261209d"></script>
+<script src="js/inicio.js?v=20261209d"></script>
+<script src="js/requisicoes.js?v=20261209d"></script>
+<script src="js/operacao.js?v=20261209d"></script>
+<script src="js/gestao.js?v=20261209d"></script>
+<script src="js/acoes.js?v=20261209d"></script>
+<script src="js/posicao.js?v=20261209d"></script>
+<script src="js/acessos.js?v=20261209d"></script>
+<script src="js/compras.js?v=20261209d"></script>
+<script src="js/cozinha.js?v=20261209d"></script>
+<script src="js/naocad.js?v=20261209d"></script>
+<script src="js/txtgrupos.js?v=20261209d"></script>
+<script src="js/embalagens.js?v=20261209d"></script>
+<script src="js/produto.js?v=20261209d"></script>
+<script src="js/bipe.js?v=20261209d"></script>
+<script src="js/iniciar.js?v=20261209d"></script>
 </body>
 </html>

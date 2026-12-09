@@ -316,6 +316,15 @@ $('l-entrar').onclick = async () => {
   } catch (e) { $('l-msg').textContent = e.message; }
   ocupado($('l-entrar'), false);
 };
+$('l-esqueci').onclick = async () => {
+  const nome = $('l-nome').value;
+  if (!nome) { $('l-msg').textContent = 'Escolha o seu nome na lista e toque de novo em Esqueci meu PIN.'; $('l-nome').focus(); return; }
+  if (!(await dialogo({ titulo: 'Pedir um PIN novo?', texto: 'O administrador recebe o pedido de ' + nome + ', cria um PIN novo e entrega a você pessoalmente. O PIN atual continua valendo até lá.', ok: 'Pedir PIN novo' }))) return;
+  ocupado($('l-esqueci'), true); $('l-msg').textContent = '';
+  try { await api('esqueciPin', { nome }); toast('Pedido enviado ao administrador. Ele vai entregar o PIN novo a você.', { tipo: 'ok', ms: 6000 }); }
+  catch (e) { $('l-msg').textContent = e.message; }
+  ocupado($('l-esqueci'), false);
+};
 $('l-pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('l-entrar').click(); });
 function telaUnidades(msg) {
   mostrarTela('unidade');

@@ -41,6 +41,7 @@ function desenharInicio() {
   if (ABA === 'gestao') carregarHistorico();
 }
 /* histórico da gestão: requisições, transferências e contagens, cada uma abre a própria página */
+let PIN_PED = LS.get('pinPed', []);
 let HIST = LS.get('hist', null), HIST_F = LS.get('histF', ''), HIST_ST = LS.get('histSt', ''), HIST_PER = LS.get('histPer', '30'), HIST_N = 30, HIST_T = 0;
 async function carregarHistorico(forcar) {
   desenharHistorico();
@@ -50,7 +51,7 @@ async function carregarHistorico(forcar) {
 }
 const isoLocal = d => { const x = new Date(d); return isNaN(x) ? '' : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const semAcentoTxt = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const GRUPO_ST = { aberta: 'andamento', pendente: 'andamento', em_separacao: 'andamento', finalizada: 'aguardando', liberada: 'aguardando', aprovada: 'concluida', recebida: 'concluida', cancelada: 'cancelada' };
+const GRUPO_ST = { aberta: 'andamento', pendente: 'andamento', em_separacao: 'andamento', enviada: 'andamento', finalizada: 'aguardando', liberada: 'aguardando', atendida: 'aguardando', aprovada: 'concluida', recebida: 'concluida', lancada: 'concluida', cancelada: 'cancelada' };
 function rotuloDia(dia) {
   const hoje = isoLocal(new Date()), ontem = isoLocal(Date.now() - 864e5);
   const d = new Date(dia + 'T12:00:00'); if (isNaN(d)) return 'Sem data';
@@ -70,6 +71,13 @@ function desenharHistorico() {
     if (!passa(q.status, dia, txt)) continue;
     const mais = botoesLinha('req', q);
     itens.push({ dia, t: q.criadaEm, h: `<li class="${mais ? 'com-mais' : ''}"><button data-hreq="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>pedida por ${esc(q.criadaPor)}${q.recebidaPor ? ' · recebida por ' + esc(q.recebidaPor) : ''}</small>${reqPill(q)}</span>${mais ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${mais}</li>` });
+  }
+  if (!HIST_F || HIST_F === 'req') for (const q of HIST.cozinha || []) {
+    const dia = isoLocal(q.criadaEm), st = RZST[q.status] || [q.status, ''];
+    const txt = semAcentoTxt(['requisicao', q.numero, q.setor, q.criadaPor, q.separadaPor, q.lancadaPor, dataBR(dia), st[0]].join(' '));
+    if (!passa(q.status, dia, txt)) continue;
+    const baixa = podeTxt() ? `<button class="linha-mais txt-b" data-txt-rz="${esc(q.id)}" aria-label="Baixar txt" data-dica="Baixar txt"><svg><use href="#i-baixar"/></svg></button>` : '';
+    itens.push({ dia, t: q.criadaEm, h: `<li class="${baixa ? 'com-mais' : ''}"><button data-hrz="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero} · ${esc(q.setor || 'Cozinha')}</strong><small>pedida por ${esc(q.criadaPor)}${q.separadaPor ? ' · separada por ' + esc(q.separadaPor) : ''} · ${q.itens.length} ${q.itens.length === 1 ? 'item' : 'itens'}</small></span><span class="status ${st[1]}">${esc(st[0])}</span></button>${baixa}</li>` });
   }
   for (const s of HIST.sessoes) {
     if (HIST_F === 'req' || (HIST_F === 'transf' && !ehTransf(s)) || (HIST_F === 'inv' && ehTransf(s))) continue;
@@ -94,6 +102,7 @@ $('hist-per').onchange = () => { HIST_PER = $('hist-per').value; LS.set('histPer
 $('hist-busca').oninput = () => { HIST_N = 30; desenharHistorico(); };
 $('historico').onclick = e => {
   if (e.target.closest('[data-mais]')) { HIST_N += 30; desenharHistorico(); return; }
+  const z = e.target.closest('button[data-hrz]'); if (z) { abrirRz(z.dataset.hrz); return; }
   const r = e.target.closest('button[data-hreq]'); if (r) { REQ_ID = r.dataset.hreq; LS.set('reqId', REQ_ID); location.hash = '#req'; return; }
   const b = e.target.closest('button[data-hses]'); if (!b) return;
   const s = HIST.sessoes.find(x => x.id === b.dataset.hses); if (!s) return;
@@ -107,6 +116,7 @@ function desenharTarefas() {
   const irReq = l => l.length === 1 ? 'req:' + l[0].id : 'reqs';
   if (pode('separar') && sep.length) ts.push([irReq(sep), '#i-pedido', sep.length === 1 ? '1 requisição para separar' : sep.length + ' requisições para separar', dev.length ? dev.length + ' devolvida(s) pela loja para correção' : 'Pedidos da loja aguardando o estoque', sep.length]);
   if (pode('receber') && rec.length) ts.push([irReq(rec), '#i-caixa', rec.length === 1 ? '1 entrega para receber' : rec.length + ' entregas para receber', 'Confira o que chegou e confirme', rec.length]);
+  if (pode('acessos') && PIN_PED.length) ts.push(['pin:' + (PIN_PED.length === 1 ? encodeURIComponent(PIN_PED[0].nome) : ''), '#i-grupo', PIN_PED.length === 1 ? PIN_PED[0].nome + ' esqueceu o PIN' : PIN_PED.length + ' pessoas esqueceram o PIN', 'Crie um PIN novo e entregue pessoalmente', PIN_PED.length]);
   if (pode('gestao') && PENDENTES.length) ts.push(['gestao', '#i-arquivo', PENDENTES.length === 1 ? '1 contagem para aprovar' : PENDENTES.length + ' contagens para aprovar', 'Finalizadas parcialmente pela equipe', PENDENTES.length]);
   const minhas = ABERTAS.filter(s => !s.requisicao && s.status === 'aberta' && ATUAL && ATUAL.sessao.id === s.id);
   if (minhas.length) ts.push(['continuar', '#i-contar', 'Continuar ' + titS(minhas[0]).toLowerCase(), dataBR(minhas[0].data) + ' · ' + subTipo(minhas[0].tipo), 0]);
@@ -116,11 +126,14 @@ function desenharTarefas() {
     : '<li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Tudo em dia</strong><small>Nada esperando por você. Para começar algo, toque em Movimentar.</small></span></div></li>';
   const badge = (aba, n) => { const b = document.querySelector(`#abas a[data-aba="${aba}"] .badge`); if (b) { b.hidden = !n; b.textContent = n; } };
   badge('gestao', pode('gestao') ? PENDENTES.length : 0);
+  // títulos de seção da Gestão só aparecem quando a seção tem algum item para este perfil
+  document.querySelectorAll('#gestao h2.sec').forEach(h => { const ul = h.nextElementSibling; h.hidden = !ul || ![...ul.children].some(li => !li.hidden && getComputedStyle(li).display !== 'none'); });
 }
 $('tarefas').onclick = e => {
   const b = e.target.closest('button[data-ir]'); if (!b) return; const ir = b.dataset.ir;
   if (ir === 'continuar') location.hash = '#leitura';
   else if (ir === 'reqs') $('req-bloco').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  else if (ir.indexOf('pin:') === 0) abrirPedidoPin(decodeURIComponent(ir.slice(4)));
   else if (ir.indexOf('req:') === 0) { REQ_ID = ir.slice(4); LS.set('reqId', REQ_ID); location.hash = '#req'; }
   else location.hash = '#' + ir;
 };

@@ -566,3 +566,13 @@ $('in-desfazer').onclick = async () => {
   if (!confirmarDuplo($('in-desfazer').querySelector('strong'), 'Toque de novo para desfazer')) return;
   try { INS = (await api('insumosDesfazer')).insumos; LS.set('ins', INS); desenharInsumos(); $('in-desf-li').hidden = true; toast('Lista anterior restaurada.'); } catch (e) { $('in-msg').textContent = e.message; }
 };
+// txt de uma requisição da cozinha direto da linha do Histórico (gestão e estoquista)
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-txt-rz]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const q = ((HIST && HIST.cozinha) || []).find(x => x.id === b.dataset.txtRz) || RCZ.find(x => x.id === b.dataset.txtRz); if (!q) return;
+  ocupado(b, true);
+  try { const t = (await api('rczTxt', { ids: [q.id] })).txt; if (!t) throw new Error('Nenhum item desta requisição vai para o Cloudfy: os produtos dela não têm estoque controlado.'); avisoTxt(arqRz(q), t, AVISO_RZ[q.status]); }
+  catch (err) { toast(err.message, { tipo: 'erro' }); }
+  ocupado(b, false);
+});

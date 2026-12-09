@@ -138,6 +138,7 @@ async function atualizarInicio() {
     ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
     PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES); if (j.nc !== undefined) { NC_N = j.nc; LS.set('ncN', NC_N); }
     REQS = j.requisicoes || []; LS.set('reqs', REQS);
+    PIN_PED = j.pinPedidos || []; LS.set('pinPed', PIN_PED);
     if (j.unidade) definirUnidade(j.unidade);
     if (j.insumos) { INS = j.insumos; LS.set('ins', INS); if (TELA === 'rcznova') prepRczNova(); }
     if (j.rcz) { RCZ = j.rcz; LS.set('rcz', RCZ); }

@@ -4,7 +4,7 @@
 let USUARIOS = [], USU_ALVO = null; // USU_ALVO: nome em edição; '' para nova pessoa
 async function prepUsuarios() {
   $('us-msg').textContent = ''; $('us-uni').textContent = UNI.nome;
-  const linha = u => `<li class="pessoa${u.ativo && u.papel ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${u.papel ? esc(nomePapel(u.papel)) : 'Sem acesso a ' + esc(UNI.nome)}${u.outras && u.outras.length ? ' · também em ' + esc(u.outras.join(', ')) : ''}${u.ativo ? '' : ' · desativada'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
+  const linha = u => `<li class="pessoa${u.ativo && u.papel ? '' : ' inativa'}"><button data-us="${esc(u.nome)}"><span class="avatar">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}${u.nome === AUTH.nome ? ' · você' : ''}</strong><small>${u.papel ? esc(nomePapel(u.papel)) : 'Sem acesso a ' + esc(UNI.nome)}${u.outras && u.outras.length ? ' · também em ' + esc(u.outras.join(', ')) : ''}${u.ativo ? '' : ' · desativada'}${u.pedidoPin ? ' · <span class="pin-pedido">pediu PIN novo</span>' : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`;
   const desenhar = () => {
     const aqui = USUARIOS.filter(u => u.ativo && u.papel), outros = USUARIOS.filter(u => !u.ativo || !u.papel);
     $('us-ativos').innerHTML = aqui.map(linha).join('') || '<li><div class="linha-info"><span class="txt"><small>Ninguém com acesso ainda.</small></span></div></li>';
@@ -15,6 +15,12 @@ async function prepUsuarios() {
   catch (e) { $('us-msg').textContent = e.message; if (!USUARIOS.length) $('us-ativos').innerHTML = ''; }
 }
 $('us-ativos').onclick = $('us-inativos').onclick = e => { const b = e.target.closest('button[data-us]'); if (!b) return; USU_ALVO = b.dataset.us; location.hash = '#usuario'; };
+// pedido de "Esqueci meu PIN": abre a pessoa direto, com um PIN já gerado
+async function abrirPedidoPin(nome) {
+  if (!nome) { location.hash = '#usuarios'; return; }
+  try { USUARIOS = (await api('usuListar')).usuarios; } catch (e) { toast(e.message, { tipo: 'erro' }); return; }
+  USU_ALVO = nome; location.hash = '#usuario';
+}
 $('us-novo').onclick = () => { USU_ALVO = ''; location.hash = '#usuario'; };
 function prepUsuario() {
   const novo = !USU_ALVO, u = novo ? { nome: '', papel: cozinha() ? 'requisitante' : 'vendedora', ativo: true, outras: [], gerivel: true } : USUARIOS.find(x => x.nome === USU_ALVO);
@@ -35,8 +41,16 @@ function prepUsuario() {
   $('uz-pin').placeholder = novo ? '4 a 6 números' : 'Em branco, mantém o atual';
   $('uz-pin-ajuda').textContent = novo ? 'Toque em Gerar e entregue o PIN à pessoa. Ela pode trocar depois, em Conta.' : eu ? 'Você continua conectado neste aparelho. Os outros aparelhos saem e pedem o PIN novo.' : 'Ao salvar um PIN novo, ' + u.nome + ' sai de todos os aparelhos e entra de novo com ele.';
   $('uz-msg').textContent = ''; $('uz-salvar').textContent = novo ? 'Adicionar pessoa' : 'Salvar alterações';
+  $('uz-pedido').hidden = !(u.pedidoPin && global);
+  if (u.pedidoPin && global) { $('uz-pedido-t').textContent = u.nome + ' pediu um PIN novo em ' + new Date(u.pedidoPin).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. O PIN novo já está gerado no fim da tela: toque em Salvar alterações e entregue pessoalmente.'; $('uz-gerar').click(); }
   if (novo) setTimeout(() => $('uz-nome').focus(), 350);
 }
+$('uz-descartar').onclick = async () => {
+  ocupado($('uz-descartar'), true);
+  try { USUARIOS = (await api('pinPedidoDescartar', { nome: USU_ALVO })).usuarios; PIN_PED = PIN_PED.filter(x => x.nome !== USU_ALVO); LS.set('pinPed', PIN_PED); $('uz-pedido').hidden = true; $('uz-pin').value = ''; toast('Pedido descartado. O PIN continua o mesmo.'); }
+  catch (e) { toast(e.message, { tipo: 'erro' }); }
+  ocupado($('uz-descartar'), false);
+};
 $('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); $('uz-pin').value = String(1000 + (a[0] % 9000)); };
 $('uz-pin').oninput = () => { $('uz-pin').value = $('uz-pin').value.replace(/\D/g, '').slice(0, 6); };
 $('uz-salvar').onclick = async () => {
@@ -48,6 +62,7 @@ $('uz-salvar').onclick = async () => {
   try {
     const j = await api('usuSalvar', { novo, nome, papel, ativo: novo ? true : $('uz-ativo').checked, pin });
     USUARIOS = j.usuarios; if (j.token) { AUTH.token = j.token; guardarAuth(); }
+    if (pin) { PIN_PED = PIN_PED.filter(x => x.nome !== nome); LS.set('pinPed', PIN_PED); }
     ocupado($('uz-salvar'), false);
     location.hash = '#usuarios';
     // o PIN aparece uma vez só: fica num aviso para anotar ou copiar, não num toast que some
