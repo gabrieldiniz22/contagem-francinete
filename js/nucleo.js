@@ -330,7 +330,7 @@ function telaUnidades(msg) {
   mostrarTela('unidade');
   $('un-ola').textContent = 'Olá, ' + String(AUTH.nome || '').split(' ')[0] + '.';
   $('un-msg').textContent = msg || '';
-  $('un-lista').innerHTML = UNIS.map(u => `<li><button data-un="${esc(u.id)}"${u.id === UNI_ID && LSG.get('unidade', '') ? ' aria-current="true"' : ''}><span class="un-ic">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}</strong><small>${esc(nomePapel(u.papel))} · ${esc(u.locais.map(l => l.nome).join(', '))}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('un-lista').innerHTML = UNIS.map(u => `<li><button data-un="${esc(u.id)}"${u.id === UNI_ID && LSG.get('unidade', '') ? ' aria-current="true"' : ''}><span class="un-ic">${esc(iniciais(u.nome))}</span><span class="txt"><strong>${esc(u.nome)}</strong></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
 }
 $('un-lista').onclick = e => { const b = e.target.closest('button[data-un]'); if (!b) return; b.classList.add('indo'); entrarUnidade(b.dataset.un); };
 $('un-sair').onclick = () => sair();
