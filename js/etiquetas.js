@@ -24,7 +24,9 @@ async function prepEtiquetas() {
   const coz = cozinha();
   $('et-sub').textContent = UNI.nome + ' · ' + (coz ? 'etiqueta 80 x 50 mm' : 'etiqueta 33 x 22 mm, 3 por linha');
   $('et-fab-bloco').hidden = !coz;
-  trocarModoEtq(ETQ_MODO);
+  // PDF do Cloudfy só na loja; na cozinha a tela abre direto em Escolher produtos
+  $('et-modo').hidden = coz;
+  trocarModoEtq(coz ? 'produtos' : ETQ_MODO);
   if (!$('et-fab').value) $('et-fab').value = hojeLocal();
   $('et-aviso').innerHTML = '<span class="esq-l t"></span>'; $('et-aviso').hidden = coz;
   $('et-busca').value = ''; ETQ_RES = []; ETQ_SEL.clear(); desenharEtqRes();
@@ -228,7 +230,7 @@ $('et-arq').onchange = async e => {
 /* PDF do Cloudfy: enviar para a fila da unidade e abrir para imprimir em qualquer aparelho */
 let ETQ_MODO = LS.get('etqModo', 'produtos'), PDFS = [];
 function trocarModoEtq(m) {
-  ETQ_MODO = m; LS.set('etqModo', m);
+  if (cozinha()) m = 'produtos'; else { ETQ_MODO = m; LS.set('etqModo', m); }
   for (const b of $('et-modo').querySelectorAll('button')) b.setAttribute('aria-selected', b.dataset.m === m ? 'true' : 'false');
   $('et-p-pdf').hidden = m !== 'pdf'; $('et-p-prod').hidden = m === 'pdf'; $('et-rodape-bar').hidden = m === 'pdf';
   if (m === 'pdf') carregarPdfs();
