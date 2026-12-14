@@ -24,12 +24,13 @@ async function prepEtiquetas() {
   const coz = cozinha();
   $('et-sub').textContent = UNI.nome + ' · ' + (coz ? 'etiqueta 80 x 50 mm' : 'etiqueta 33 x 22 mm, 3 por linha');
   $('et-fab-bloco').hidden = !coz;
+  trocarModoEtq(ETQ_MODO);
   if (!$('et-fab').value) $('et-fab').value = hojeLocal();
   $('et-aviso').innerHTML = '<span class="esq-l t"></span>';
   $('et-busca').value = ''; ETQ_RES = []; ETQ_SEL.clear(); desenharEtqRes();
   try { await carregarEtq(); } catch (e) { $('et-aviso').className = 'aviso-bloco erro'; $('et-aviso').textContent = e.message; return; }
   desenharEtqAviso(); desenharEtqDados(); desenharEtqFila();
-  setTimeout(() => $('et-busca').focus(), 50);
+  if (ETQ_MODO === 'produtos') setTimeout(() => $('et-busca').focus(), 50);
 }
 function desenharEtqAviso() {
   const a = $('et-aviso');
@@ -213,3 +214,53 @@ $('et-arq').onchange = async e => {
     await carregarEtq(); desenharEtqAviso(); desenharEtqFila(); ETQ_RES = buscarEtq($('et-busca').value); desenharEtqRes();
   } catch (err) { toast(err.message, { tipo: 'erro' }); }
 };
+
+/* PDF do Cloudfy: enviar para a fila da unidade e abrir para imprimir em qualquer aparelho */
+let ETQ_MODO = LS.get('etqModo', 'produtos'), PDFS = [];
+function trocarModoEtq(m) {
+  ETQ_MODO = m; LS.set('etqModo', m);
+  for (const b of $('et-modo').querySelectorAll('button')) b.setAttribute('aria-selected', b.dataset.m === m ? 'true' : 'false');
+  $('et-p-pdf').hidden = m !== 'pdf'; $('et-p-prod').hidden = m === 'pdf'; $('et-rodape-bar').hidden = m === 'pdf';
+  if (m === 'pdf') carregarPdfs();
+}
+$('et-modo').onclick = e => { const b = e.target.closest('button[data-m]'); if (b) trocarModoEtq(b.dataset.m); };
+const tamanho = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const quandoCurto = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
+async function carregarPdfs() {
+  if (!PDFS.length) $('et-pdfs').innerHTML = esqueleto(2);
+  try { PDFS = (await api('pdfListar', {}, true)).pdfs; desenharPdfs(); }
+  catch (e) { $('et-pdfs').innerHTML = `<li class="ajuda">${esc(e.message)}</li>`; }
+}
+function desenharPdfs() {
+  $('et-pdfs').innerHTML = PDFS.length ? PDFS.map(p => `<li class="et-pdf ${p.status === 'impresso' ? 'feito' : ''}"><button data-pdf="${esc(p.id)}"><svg class="ic"><use href="#i-arquivo"/></svg><span class="txt"><strong>${esc(p.nome)}</strong><small>${esc(p.por)} · ${esc(quandoCurto(p.em))} · ${tamanho(p.bytes)}${p.status === 'impresso' ? ' · aberto para imprimir por ' + esc(p.impressoPor) + ' em ' + esc(quandoCurto(p.impressoEm)) : ''}</small></span><span class="etq">${p.status === 'impresso' ? 'Imprimir de novo' : 'Imprimir'}</span></button><button class="linha-mais" data-pdf-x="${esc(p.id)}" aria-label="Tirar da lista" data-dica="Tirar da lista"><svg><use href="#i-lixo"/></svg></button></li>`).join('')
+    : '<li class="vazio">Nenhum PDF na fila. Gere as etiquetas no Cloudfy e envie o PDF aqui.</li>';
+}
+$('et-pdf-arq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast('Escolha um arquivo PDF.', { tipo: 'erro' }); return; }
+  if (f.size > 2 * 1024 * 1024) { toast('PDF grande demais (limite de 2 MB). Gere as etiquetas em partes no Cloudfy.', { tipo: 'erro' }); return; }
+  const lb = $('et-pdf-env'); lb.classList.add('carregando');
+  try {
+    const dados = await new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => err(new Error('Não foi possível ler o arquivo.')); r.readAsDataURL(f); });
+    PDFS = (await api('pdfEnviar', { nome: f.name, dados })).pdfs; desenharPdfs();
+    toast(f.name + ' enviado. Já pode ser impresso em qualquer aparelho.', { tipo: 'ok' });
+  } catch (err) { toast(err.message, { tipo: 'erro' }); }
+  lb.classList.remove('carregando');
+};
+document.addEventListener('click', async e => {
+  const x = e.target.closest('[data-pdf-x]');
+  if (x) { const p = PDFS.find(i => i.id === x.dataset.pdfX); try { PDFS = (await api('pdfTirar', { id: x.dataset.pdfX })).pdfs; desenharPdfs(); toast((p ? p.nome : 'PDF') + ' saiu da lista.'); } catch (err) { toast(err.message, { tipo: 'erro' }); } return; }
+  const b = e.target.closest('[data-pdf]'); if (!b) return;
+  // a aba é aberta já no toque, para o navegador não bloquear; o PDF entra nela quando chega
+  const janela = window.open('', '_blank');
+  try {
+    const j = await api('pdfBaixar', { id: b.dataset.pdf });
+    const bin = atob(j.dados), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    if (janela && !janela.closed) janela.location.href = url;
+    else { const a = document.createElement('a'); a.href = url; a.download = j.nome; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    toast('PDF aberto. Use Imprimir do navegador, com a impressora de etiquetas.', { tipo: 'ok' });
+    carregarPdfs();
+  } catch (err) { if (janela) janela.close(); toast(err.message, { tipo: 'erro' }); }
+});

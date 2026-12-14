@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261214j">
+<link rel="stylesheet" href="style.css?v=20261214k">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -342,6 +342,17 @@
 <section id="v-etiquetas" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Etiquetas</strong><span id="et-sub"></span></div><div class="barra-dir"><button class="ger" id="et-limpar" type="button" hidden aria-label="Limpar a fila" data-dica="Limpar a fila"><svg><use href="#i-lixo"/></svg></button></div></header>
   <main class="conteudo estreito">
+    <div class="modos" id="et-modo" role="tablist" aria-label="Como gerar as etiquetas">
+      <button data-m="produtos" role="tab" aria-selected="true"><svg><use href="#i-etiqueta"/></svg>Escolher produtos</button>
+      <button data-m="pdf" role="tab" aria-selected="false"><svg><use href="#i-arquivo"/></svg>PDF do Cloudfy</button>
+    </div>
+    <div id="et-p-pdf" hidden>
+      <p class="aviso-txt">Para etiquetas geradas no Cloudfy, como as da entrada de uma NFe. Envie o PDF aqui e imprima em qualquer aparelho com acesso a Etiquetas, do jeito que o Cloudfy gerou.</p>
+      <label class="btn pri cheio" for="et-pdf-arq" id="et-pdf-env"><svg><use href="#i-arquivo"/></svg>Enviar PDF do Cloudfy</label><input type="file" id="et-pdf-arq" accept="application/pdf,.pdf" hidden>
+      <h2 class="sec">Para imprimir</h2>
+      <ul class="lista-linhas" id="et-pdfs"></ul>
+    </div>
+    <div id="et-p-prod">
     <div class="aviso-bloco" id="et-aviso"></div>
     <div class="et-cfg">
       <div id="et-fab-bloco" hidden><label class="rot" for="et-fab">Data de fabricação</label><input type="date" id="et-fab"></div>
@@ -357,8 +368,9 @@
       <div class="botoes"><button class="btn neutro" id="et-modelo" type="button"><svg><use href="#i-baixar"/></svg>Baixar planilha</button><label class="btn pri" for="et-arq"><svg><use href="#i-arquivo"/></svg>Enviar planilha</label><input type="file" id="et-arq" accept=".csv,.txt,.xls,.xlsx" hidden></div>
     </div>
     <div id="et-previa-bloco" hidden><p class="rot">Prévia da primeira etiqueta</p><div class="et-previa" id="et-previa"></div></div>
+    </div>
   </main>
-  <footer class="rodape"><button class="btn pri cheio grande" id="et-imprimir" disabled>Imprimir</button></footer>
+  <footer class="rodape" id="et-rodape-bar"><button class="btn pri cheio grande" id="et-imprimir" disabled>Imprimir</button></footer>
 </section>
 
 <!-- conferência -->
@@ -860,25 +872,25 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261214j"></script>
-<script src="planilha.js?v=20261214j"></script>
-<script src="js/nucleo.js?v=20261214j"></script>
-<script src="js/inicio.js?v=20261214j"></script>
-<script src="js/requisicoes.js?v=20261214j"></script>
-<script src="js/operacao.js?v=20261214j"></script>
-<script src="js/gestao.js?v=20261214j"></script>
-<script src="js/acoes.js?v=20261214j"></script>
-<script src="js/posicao.js?v=20261214j"></script>
-<script src="js/acessos.js?v=20261214j"></script>
-<script src="js/compras.js?v=20261214j"></script>
-<script src="js/cozinha.js?v=20261214j"></script>
-<script src="js/naocad.js?v=20261214j"></script>
-<script src="js/txtgrupos.js?v=20261214j"></script>
-<script src="js/embalagens.js?v=20261214j"></script>
-<script src="js/produto.js?v=20261214j"></script>
-<script src="js/barras.js?v=20261214j"></script>
-<script src="js/etiquetas.js?v=20261214j"></script>
-<script src="js/bipe.js?v=20261214j"></script>
-<script src="js/iniciar.js?v=20261214j"></script>
+<script src="config.js?v=20261214k"></script>
+<script src="planilha.js?v=20261214k"></script>
+<script src="js/nucleo.js?v=20261214k"></script>
+<script src="js/inicio.js?v=20261214k"></script>
+<script src="js/requisicoes.js?v=20261214k"></script>
+<script src="js/operacao.js?v=20261214k"></script>
+<script src="js/gestao.js?v=20261214k"></script>
+<script src="js/acoes.js?v=20261214k"></script>
+<script src="js/posicao.js?v=20261214k"></script>
+<script src="js/acessos.js?v=20261214k"></script>
+<script src="js/compras.js?v=20261214k"></script>
+<script src="js/cozinha.js?v=20261214k"></script>
+<script src="js/naocad.js?v=20261214k"></script>
+<script src="js/txtgrupos.js?v=20261214k"></script>
+<script src="js/embalagens.js?v=20261214k"></script>
+<script src="js/produto.js?v=20261214k"></script>
+<script src="js/barras.js?v=20261214k"></script>
+<script src="js/etiquetas.js?v=20261214k"></script>
+<script src="js/bipe.js?v=20261214k"></script>
+<script src="js/iniciar.js?v=20261214k"></script>
 </body>
 </html>
