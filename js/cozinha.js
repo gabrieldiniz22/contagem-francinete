@@ -423,6 +423,7 @@ function desenharBarrasInsf(p) {
   $('insf-embs').innerHTML = (p.k || []).map(k => `<li><div class="linha-info"><span class="txt"><strong>Etiqueta ${esc(k[0])}</strong><small>vale ${fq(k[1])} deste produto</small></span>${ed ? `<button class="linha-mais" data-ex="${esc(k[0])}" aria-label="Remover etiqueta" data-dica="Remover"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('');
   desenharConv(p);
   $('insf-ctl').checked = !p.x; $('insf-ctl').disabled = !ed;
+  $('insf-val').value = p.d || ''; $('insf-val').disabled = !ed;
 }
 // controle de estoque: grava na hora, vale para o txt das próximas transferências e requisições
 $('insf-ctl').onchange = async e => {
@@ -614,4 +615,12 @@ $('insf-csalvar').onclick = async () => {
   try { await api('conversaoSalvar', { produto: p.c, contem: CONV_ESC, quantidade: q }); p.v = [CONV_ESC, q]; indexar(CAT); LS.set('cat', CAT); LS.del('versaoCat'); desenharConv(p); toast(p.n + ' = ' + fq(q) + ' de ' + porCod[CONV_ESC].n + '.', { tipo: 'ok' }); }
   catch (err) { toast(err.message, { tipo: 'erro' }); }
   ocupado(b, false);
+};
+
+// validade da etiqueta: grava ao sair do campo
+$('insf-val').onchange = async e => {
+  const p = porCod[INS_ALVO.c], t = e.target.value.trim(), d = t ? Number(t) : 0;
+  if (t && !(d >= 1 && d <= 3650 && Number.isInteger(d))) { toast('Validade em dias inteiros, de 1 a 3650.', { tipo: 'erro' }); e.target.value = p.d || ''; return; }
+  try { await api('validadeSalvar', { produto: p.c, dias: d }); if (d) p.d = d; else delete p.d; LS.set('cat', CAT); LS.del('versaoCat'); toast(d ? p.n + ': validade de ' + d + (d === 1 ? ' dia' : ' dias') + ' na etiqueta.' : p.n + ' sem validade na etiqueta.', { tipo: 'ok' }); }
+  catch (err) { e.target.value = p.d || ''; toast(err.message, { tipo: 'erro' }); }
 };

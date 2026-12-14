@@ -17,7 +17,7 @@ function desenharInicio() {
   $('tit-aba').textContent = ABA === 'gestao' && !gest ? 'Histórico' : ABAS_RAIZ[ABA];
   $('aba-gestao-rot').textContent = gest ? 'Gestão' : 'Histórico';
   for (const li of document.querySelectorAll('#gestao .so-gestao')) li.hidden = !gest;
-  $('gestao').hidden = !gest && !(cozinha() && (pode('separar') || pode('lancar')));
+  $('gestao').hidden = !gest && !pode('etiquetas') && !(cozinha() && (pode('separar') || pode('lancar')));
   for (const p of document.querySelectorAll('.painel-aba')) p.hidden = p.dataset.aba !== ABA;
   for (const a of document.querySelectorAll('#abas a')) { a.hidden = !abaPermitida(a.dataset.aba) || foraDaBarra(a.dataset.aba); a.setAttribute('aria-current', a.dataset.aba === ABA ? 'page' : 'false'); }
   $('avatar-ini').textContent = iniciais(AUTH.nome); $('avatar-2').textContent = iniciais(AUTH.nome);
@@ -26,7 +26,7 @@ function desenharInicio() {
   $('unidade').textContent = UNI.nome; $('unidade').classList.toggle('trocavel', UNIS.length > 1);
   $('conta-uni-b').hidden = UNIS.length < 2; $('conta-uni').textContent = UNI.nome;
   desenharNCBadge();
-  $('li-produtos').hidden = !pode('produtos'); $('li-pessoas').hidden = !pode('acessos');
+  $('li-produtos').hidden = !pode('produtos'); $('li-etiquetas').hidden = !pode('etiquetas'); $('li-pessoas').hidden = !pode('acessos');
   desenharNCBadge();
   if (cozinha()) desenharInicioCozinha(); else desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));

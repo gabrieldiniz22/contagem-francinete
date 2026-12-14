@@ -2,8 +2,8 @@
    Reconhece cada coluna pelo conteúdo (código, nome, grupo, código de barras, estoque) e usa o cabeçalho só como pista,
    porque a exportação do Cloudfy às vezes traz o cabeçalho desalinhado ou colunas a mais e a menos. */
 (function (raiz) {
-  const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque'];
-  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário', custoTotal: 'Custo total' };
+  const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque', 'preco'];
+  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', preco: 'Preço de venda', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário', custoTotal: 'Custo total' };
   const CAMPOS_POSICAO = ['codigo', 'nome', 'grupo', 'local', 'saldo', 'custo', 'custoTotal'];
   const PISTAS = {
     codigo: /^(cod(igo)?\.?\s*(ref(erencia)?|prod(uto)?|interno|int)?\.?|referencia|ref|sku|id\s*produto)$/,
@@ -11,6 +11,7 @@
     grupo: /(grupo|categoria|secao|departamento|familia)/,
     barras: /(barra|ean|gtin|upc)/,
     estoque: /(estoque|saldo|quantidade|qtd|qtde)/,
+    preco: /^(?!.*(custo|cmv|compra)).*(preco|venda|valor)/,
     saldo: /(estoque|saldo|quantidade|qtd|qtde|disponivel)/,
     local: /(deposito|almoxarifado|local|filial|armazem)/,
     custo: /^(?!.*total).*(custo|cmv|valor unit|vlr unit|unitario)/,
@@ -80,7 +81,9 @@
         saldo: (variados > 1 ? 1 : 0.05) * num * (1 - longos) * (1 - Math.pow(dist, 3) * f * 0.9) * (1 - decim * 0.6) * (1 + comUnidade * 0.3),
         local: (variados > 1 ? 1 : 0.05) * letra * (1 - comUnidade) * (new Set(vals).size <= 6 ? 0.3 : 0),
         custo: (variados > 1 ? 1 : 0.05) * num * decim * 0.5,
-        custoTotal: 0
+        custoTotal: 0,
+        // preço só pelo cabeçalho: pelo conteúdo, preço e estoque se confundem
+        preco: 0
       }
     };
   }
@@ -117,8 +120,8 @@
       notas.push(p);
     }
     const mapa = {}, usadas = new Set();
-    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45, custoTotal: 0.5 };
-    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'saldo', 'estoque', 'custoTotal', 'custo'].filter(k => campos.includes(k));
+    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45, custoTotal: 0.5, preco: 0.5 };
+    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'preco', 'saldo', 'estoque', 'custoTotal', 'custo'].filter(k => campos.includes(k));
     for (const k of ordemBusca) {
       let melhor = -1, v = minimo[k];
       notas.forEach((p, j) => { if (!usadas.has(j) && p.f > 0 && (p.nota[k] || 0) > v) { v = p.nota[k]; melhor = j; } });
@@ -139,9 +142,10 @@
       if (!/^[A-Za-z0-9._-]{1,30}$/.test(c)) { recusadas.push({ linha: k + 1, motivo: c ? 'código inválido: ' + c : 'sem código', nome }); return; }
       if (!nome || nome.length > 150) { recusadas.push({ linha: k + 1, motivo: nome ? 'nome longo demais' : 'sem nome', nome: c }); return; }
       let p = porCod.get(c);
-      if (!p) { p = { c, n: nome, g: '', b: [], e: null }; porCod.set(c, p); }
+      if (!p) { p = { c, n: nome, g: '', b: [], e: null, p: null }; porCod.set(c, p); }
       if (mapa.grupo >= 0 && !p.g) p.g = String(l[mapa.grupo] || '').trim().slice(0, 80);
       if (mapa.estoque >= 0 && p.e === null) p.e = numero(l[mapa.estoque]);
+      if (mapa.preco >= 0 && p.p === null) { const v = numero(l[mapa.preco]); p.p = v !== null && v >= 0 ? v : null; }
       if (mapa.barras >= 0) for (const b of String(l[mapa.barras] || '').split(/[\s,;|/]+/).map(limparCodigo)) {
         if (!/^[A-Za-z0-9]{3,30}$/.test(b)) continue;
         const dono = donoBarra.get(b);

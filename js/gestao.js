@@ -158,7 +158,7 @@ function desenharPrevia() {
   $('pv-arq').textContent = PV.arquivo + ' · ' + d.dados.length + ' linhas';
   $('pv-aviso').hidden = !d.aviso; $('pv-aviso').textContent = d.aviso;
   const op = (k) => `<select data-campo="${k}" aria-label="${Planilha.ROTULO[k]}"><option value="-1">Não usar</option>${d.colunas.map(c => `<option value="${c.i}"${mapa[k] === c.i ? ' selected' : ''}>${esc(c.titulo)}: ${esc(c.exemplo[0] || '')}</option>`).join('')}</select>`;
-  $('pv-mapa').innerHTML = Planilha.CAMPOS.map(k => `<li><div class="linha-info pv-campo"><span class="txt"><strong>${Planilha.ROTULO[k]}${k === 'codigo' || k === 'nome' ? '' : ' <small>opcional</small>'}</strong>${op(k)}<small>${mapa[k] >= 0 ? 'Ex.: ' + esc((d.colunas.find(c => c.i === mapa[k]) || { exemplo: [] }).exemplo.join(' · ')) : k === 'estoque' ? 'Sem esta coluna, o estoque do sistema fica como estava.' : k === 'barras' ? 'Sem esta coluna, só os códigos de barras já cadastrados funcionam.' : k === 'grupo' ? 'Sem esta coluna, o grupo fica como estava.' : 'Obrigatória.'}</small></span></div></li>`).join('');
+  $('pv-mapa').innerHTML = Planilha.CAMPOS.map(k => `<li><div class="linha-info pv-campo"><span class="txt"><strong>${Planilha.ROTULO[k]}${k === 'codigo' || k === 'nome' ? '' : ' <small>opcional</small>'}</strong>${op(k)}<small>${mapa[k] >= 0 ? 'Ex.: ' + esc((d.colunas.find(c => c.i === mapa[k]) || { exemplo: [] }).exemplo.join(' · ')) : k === 'estoque' ? 'Sem esta coluna, o estoque do sistema fica como estava.' : k === 'preco' ? 'Usado nas etiquetas. Sem esta coluna, os preços ficam como estavam.' : k === 'barras' ? 'Sem esta coluna, só os códigos de barras já cadastrados funcionam.' : k === 'grupo' ? 'Sem esta coluna, o grupo fica como estava.' : 'Obrigatória.'}</small></span></div></li>`).join('');
   let m, c, erro = '';
   try { m = Planilha.montar(d.dados, mapa); c = Planilha.comparar(m.itens, CAT); } catch (e) { erro = e.message; }
   $('pv-msg').textContent = erro; $('pv-ok').disabled = !!erro || !m || !m.itens.length;
@@ -196,7 +196,7 @@ $('pv-ok').onclick = async () => {
   try {
     const j = await api('produtosAtualizar', { itens: PV.m.itens, temEstoque: PV.mapa.estoque >= 0, arquivo: PV.arquivo, substituir: subst });
     LS.del('versaoCat'); const c = await api('catalogo'); LS.set('cat', c.produtos); indexar(c.produtos);
-    ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados` + (j.removidos ? `, ${j.removidos} removidos.` : `, ${j.mantidos} mantidos.`), 5000);
+    ocupado($('pv-ok'), false); toast(`Lista gravada: ${j.novos} novos, ${j.atualizados} atualizados` + (j.removidos ? `, ${j.removidos} removidos.` : `, ${j.mantidos} mantidos.`) + (j.precos ? ` Preço atualizado em ${j.precos}.` : ''), 5000);
     await prepProdutos();
     // na cozinha, produto novo pode virar insumo de requisição: oferece logo depois do envio
     const novos = (PV.novos || []).filter(cd => porCod[cd] && !INS.some(i => i.c === cd));
