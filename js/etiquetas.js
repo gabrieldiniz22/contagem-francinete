@@ -26,7 +26,7 @@ async function prepEtiquetas() {
   $('et-fab-bloco').hidden = !coz;
   trocarModoEtq(ETQ_MODO);
   if (!$('et-fab').value) $('et-fab').value = hojeLocal();
-  $('et-aviso').innerHTML = '<span class="esq-l t"></span>';
+  $('et-aviso').innerHTML = '<span class="esq-l t"></span>'; $('et-aviso').hidden = coz;
   $('et-busca').value = ''; ETQ_RES = []; ETQ_SEL.clear(); desenharEtqRes();
   try { await carregarEtq(); } catch (e) { $('et-aviso').className = 'aviso-bloco erro'; $('et-aviso').textContent = e.message; return; }
   desenharEtqAviso(); desenharEtqDados(); desenharEtqFila();
@@ -34,7 +34,7 @@ async function prepEtiquetas() {
 }
 function desenharEtqAviso() {
   const a = $('et-aviso');
-  if (cozinha()) { a.className = 'aviso-bloco'; a.textContent = 'Nome e validade lidos agora do cadastro. A validade vem da planilha de validades, no fim da tela, ou da ficha do produto.'; return; }
+  a.hidden = cozinha(); if (cozinha()) return;
   if (!ETQ.precosEm) { a.className = 'aviso-bloco erro'; a.innerHTML = '<b>Nenhum preço enviado ainda.</b> ' + (pode('produtos') ? 'Em Preços, no fim da tela, baixe a planilha, preencha o preço de venda e envie.' : 'Peça ao administrador para enviar a planilha de preços.'); return; }
   const v = precoVelho(), quando = new Date(ETQ.precosEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   a.className = 'aviso-bloco' + (v ? ' alerta' : '');
@@ -53,7 +53,7 @@ function buscarEtq(t) {
 function desenharEtqRes() {
   const f = Object.fromEntries(etqFila().map(x => [x.c, x.q]));
   $('et-res').innerHTML = ETQ_RES.map(p => { const semP = !cozinha() && p.p == null, on = ETQ_SEL.has(p.c);
-    return `<li><label class="et-item${semP ? ' off' : ''}"><input type="checkbox" data-etq-sel="${esc(p.c)}"${on ? ' checked' : ''}${semP ? ' disabled' : ''}><span class="txt"><strong>${esc(p.n)}</strong><small>${esc(p.c)}${cozinha() ? (p.d ? ' · validade ' + p.d + ' dias' : '') : semP ? ' · sem preço' : ' · ' + moeda(p.p)}</small></span>${f[p.c] ? `<span class="etq">${f[p.c]} na fila</span>` : ''}</label></li>`; }).join('')
+    return `<li><label class="et-item${semP ? ' off' : ''}"><input type="checkbox" data-etq-sel="${esc(p.c)}"${on ? ' checked' : ''}${semP ? ' disabled' : ''}><span class="txt"><strong>${esc(p.n)}</strong><small>${esc(p.c)}${cozinha() ? (diasEtq(p) ? ' · validade ' + diasEtq(p) + ' dias' : '') : semP ? ' · sem preço' : ' · ' + moeda(p.p)}</small></span>${f[p.c] ? `<span class="etq">${f[p.c]} na fila</span>` : ''}</label></li>`; }).join('')
     || ($('et-busca').value.trim() ? '<li class="ajuda">Nenhum produto encontrado.</li>' : '');
   desenharEtqBarra();
 }
@@ -63,27 +63,24 @@ function desenharEtqBarra() {
   const marcaveis = ETQ_RES.filter(p => cozinha() || p.p != null);
   $('et-todos').textContent = marcaveis.length && marcaveis.every(p => ETQ_SEL.has(p.c)) ? 'Desmarcar todos' : 'Marcar todos';
 }
-// saco (produto embalagem, ex.: SACO COM 10 PORÇÕES): cada etiqueta do saco traz junto as etiquetas das porções de dentro
+// saco (produto embalagem, ex.: SACO COM 10 PORÇÕES): a etiqueta do saco usa a validade da porção de dentro
 const sacoDe = c => { const p = porCod[c]; return p && p.v && ETQ_POR[p.v[0]] ? { dentro: p.v[0], q: p.v[1] } : null; };
+const diasEtq = p => { const s = sacoDe(p.c), d = s && ETQ_POR[s.dentro].d; return d || p.d || 0; };
 function mudarQtd(f, c, delta) {
-  let x = f.find(i => i.c === c); const antes = x ? x.q : 0;
-  const novo = Math.max(x ? 1 : 0, Math.min(999, antes + delta)); if (!novo) return;
-  if (x) x.q = novo; else f.push(x = { c, q: novo });
-  const s = sacoDe(c), d = novo - antes;
-  if (s && d) { const y = f.find(i => i.c === s.dentro); const q = Math.max(0, Math.min(999, (y ? y.q : 0) + d * s.q)); if (y) { if (q) y.q = q; else f.splice(f.indexOf(y), 1); } else if (q) f.push({ c: s.dentro, q }); }
+  const x = f.find(i => i.c === c);
+  if (x) x.q = Math.max(1, Math.min(999, x.q + delta)); else if (delta > 0) f.push({ c, q: Math.min(999, delta) });
 }
 function addSelecionados() {
   const cs = [...ETQ_SEL]; if (!cs.length) return;
   const f = etqFila();
   for (const c of cs) mudarQtd(f, c, 1);
-  const sacos = cs.filter(sacoDe);
   etqSalvarFila(f); ETQ_SEL.clear(); $('et-busca').value = ''; ETQ_RES = []; desenharEtqRes(); desenharEtqFila();
-  toast(plT(cs.length, 'produto adicionado', 'produtos adicionados') + (sacos.length ? '. ' + sacos.map(c => { const s = sacoDe(c); return ETQ_POR[c].n + ' trouxe ' + s.q + ' de ' + ETQ_POR[s.dentro].n; }).join('; ') + '.' : '. Ajuste a quantidade de etiquetas de cada um na lista.'), { tipo: 'ok', ms: 6000 });
+  toast(plT(cs.length, 'produto adicionado', 'produtos adicionados') + '.', { tipo: 'ok' });
 }
 function desenharEtqFila(destaque) {
   const f = etqFila().filter(x => ETQ_POR[x.c]); const total = f.reduce((a, x) => a + x.q, 0);
   $('et-fila').innerHTML = f.length ? f.map(x => { const p = ETQ_POR[x.c];
-    const sc = sacoDe(x.c), info = (cozinha() ? (p.d ? 'validade ' + p.d + (p.d === 1 ? ' dia' : ' dias') : 'sem validade cadastrada') : p.p != null ? moeda(p.p) : 'sem preço') + (sc ? ' · cada um traz ' + sc.q + ' de ' + ETQ_POR[sc.dentro].n : '');
+    const sc = sacoDe(x.c), dd = diasEtq(p), info = cozinha() ? (dd ? 'validade ' + dd + (dd === 1 ? ' dia' : ' dias') + (sc && ETQ_POR[sc.dentro].d ? ' (da porção ' + ETQ_POR[sc.dentro].n + ')' : '') : 'sem validade cadastrada') : p.p != null ? moeda(p.p) : 'sem preço';
     return `<li class="${x.c === destaque ? 'novo' : ''}"><div class="l-nome">${esc(p.n)}<small>${esc(p.c)} · ${esc(info)}</small></div><div class="l-qt">${x.q}</div><div class="l-aj"><button class="l-x" data-etq-x="${esc(x.c)}" aria-label="Tirar da fila"><svg><use href="#i-lixo"/></svg></button><button data-etq-c="${esc(x.c)}" data-q="-1" aria-label="Uma etiqueta a menos">−</button><button data-etq-c="${esc(x.c)}" data-q="1" aria-label="Uma etiqueta a mais">+</button></div></li>`; }).join('')
     : '<li class="vazio">Busque pelo nome ou código, marque os produtos e toque em Adicionar.</li>';
   $('et-resumo').innerHTML = f.length ? pl(f.length, 'produto', 'produtos') + ' · ' + pl(total, 'etiqueta', 'etiquetas') : '';
@@ -106,7 +103,7 @@ function htmlEtq(p) {
     const fab = $('et-fab').value || hojeLocal();
     return `<div class="ec-nome">${esc(p.c)} - ${esc(p.n)}</div>
       <div class="ec-meio"><div class="ec-bc">${bc.html}<div class="ec-dig">${esc(cod.valor)}</div></div>
-      <div class="ec-datas"><div><b>Fab. ${dataCurta(fab)}</b></div>${p.d ? `<div><b>Val. ${dataCurta(somarDias(fab, p.d))}</b></div>` : ''}${p.u ? `<div class="ec-un">${esc(p.u)}</div>` : ''}</div></div>
+      <div class="ec-datas"><div><b>Fab. ${dataCurta(fab)}</b></div>${diasEtq(p) ? `<div><b>Val. ${dataCurta(somarDias(fab, diasEtq(p)))}</b></div>` : ''}${p.u ? `<div class="ec-un">${esc(p.u)}</div>` : ''}</div></div>
       ${rodapeEtq() ? `<div class="ec-rod">${esc(rodapeEtq())}</div>` : ''}`;
   }
   // padrão da Casa Francinete (o mesmo do Cloudfy): nome, código e preço na mesma linha, código de barras do código do produto
@@ -161,7 +158,7 @@ $('et-add').onclick = addSelecionados;
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-etq-c]');
   if (c) { const f = etqFila(); if (f.some(i => i.c === c.dataset.etqC)) { mudarQtd(f, c.dataset.etqC, Number(c.dataset.q)); etqSalvarFila(f); desenharEtqFila(); } return; }
-  const d = e.target.closest('[data-etq-x]'); if (d) { const f = etqFila(), x = f.find(i => i.c === d.dataset.etqX); if (x) { const s = sacoDe(x.c), y = s && f.find(i => i.c === s.dentro); if (y) { y.q -= x.q * s.q; if (y.q <= 0) f.splice(f.indexOf(y), 1); } f.splice(f.indexOf(x), 1); } etqSalvarFila(f); desenharEtqFila(); desenharEtqRes(); }
+  const d = e.target.closest('[data-etq-x]'); if (d) { const f = etqFila(), x = f.find(i => i.c === d.dataset.etqX); if (x) f.splice(f.indexOf(x), 1); etqSalvarFila(f); desenharEtqFila(); desenharEtqRes(); }
 });
 // tocar no número: escrever quantas etiquetas
 $('et-fila').addEventListener('click', e => {
