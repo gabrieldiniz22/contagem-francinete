@@ -209,7 +209,7 @@ function ler(valor, origem) {
     som(false); mostrar('err', 'Código não cadastrado', v + ' · separe o produto; a gestão foi avisada', '!'); lista(); enviarNC(SID()); return false;
   }
   registrar(p.c, q, v, true); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q, kit: kit ? kit.q : 0, origem: origem || '' };
-  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · ' + (kit && kit.emb ? kit.emb.n : 'embalagem') + ' = ' + fq(q) : '') + (origem ? ' · ' + origem : ''), meus()[p.c] || 0);
+  mostrar('ok', p.n, 'Cód. ' + p.c + ' · ' + p.gr + (q > 1 ? ' · ' + (kit && kit.emb ? kit.emb.n : 'embalagem') + ' = ' + fq(q) : '') + (origem ? ' · ' + origem : '') + ' · total ' + fq(meus()[p.c] || 0), '+' + fq(q));
   return true;
 }
 function painelPedido() {
@@ -282,7 +282,7 @@ function abrirTeclado() {
     const n = kit ? arred(x * kit) : x;
     const d = n - ULT.q;
     if (d) { registrar(ULT.c, d, 'quantidade informada'); ULT.q = n; som(true); }
-    mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + fq(n) + (n === 1 ? ' unidade' : ' unidades'), meus()[ULT.c] || 0);
+    mostrar('ok', ULT.n, 'Cód. ' + ULT.c + ' · ' + ULT.gr + ' · leitura de ' + fq(n) + (n === 1 ? ' unidade' : ' unidades') + ' · total ' + fq(meus()[ULT.c] || 0), '+' + fq(n));
   }, kit ? 'Quantas embalagens de ' + fq(kit) + '? Em branco, fica ' + fq(ULT.q / kit) + (ULT.q / kit === 1 ? ' embalagem.' : ' embalagens.') : 'Quantas unidades nesta leitura? Em branco, fica ' + fq(ULT.q) + '.');
   TF_VAZIO = ULT.q;
 }
@@ -435,7 +435,7 @@ function escolherDig(p) {
   const ja = meus()[p.c] || 0;
   abrirTecladoPara(p.n, 1, n => {
     registrar(p.c, n, 'digitado'); som(true); ULT = { c: p.c, n: p.n, gr: p.gr, q: n, origem: 'digitado' };
-    mostrar('ok', p.n, 'Cód. ' + p.c + ' · +' + n + ' agora' + (ja ? ' · ' + ja + ' antes' : ''), meus()[p.c] || 0);
+    mostrar('ok', p.n, 'Cód. ' + p.c + ' · total ' + fq(meus()[p.c] || 0) + (ja ? ' (já tinha ' + fq(ja) + ')' : ''), '+' + fq(n));
     $('dig').value = ''; DIG_RES = []; desenharDig();
   }, ja ? 'Quantas unidades aqui? Já contado: ' + ja + '. O app soma.' : 'Quantas unidades?');
 }
