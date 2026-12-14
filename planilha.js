@@ -2,8 +2,8 @@
    Reconhece cada coluna pelo conteúdo (código, nome, grupo, código de barras, estoque) e usa o cabeçalho só como pista,
    porque a exportação do Cloudfy às vezes traz o cabeçalho desalinhado ou colunas a mais e a menos. */
 (function (raiz) {
-  const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque', 'preco'];
-  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', preco: 'Preço de venda', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário', custoTotal: 'Custo total' };
+  const CAMPOS = ['codigo', 'nome', 'grupo', 'barras', 'estoque', 'preco', 'situacao'];
+  const ROTULO = { codigo: 'Código do produto', nome: 'Nome', grupo: 'Grupo', barras: 'Código de barras', estoque: 'Estoque no sistema', preco: 'Preço de venda', validade: 'Validade (dias)', situacao: 'Situação (ativo ou inativo)', saldo: 'Saldo em estoque', local: 'Local (depósito)', custo: 'Custo unitário', custoTotal: 'Custo total' };
   const CAMPOS_POSICAO = ['codigo', 'nome', 'grupo', 'local', 'saldo', 'custo', 'custoTotal'];
   const PISTAS = {
     codigo: /^(cod(igo)?\.?\s*(ref(erencia)?|prod(uto)?|interno|int)?\.?|referencia|ref|sku|id\s*produto)$/,
@@ -11,7 +11,9 @@
     grupo: /(grupo|categoria|secao|departamento|familia)/,
     barras: /(barra|ean|gtin|upc)/,
     estoque: /(estoque|saldo|quantidade|qtd|qtde)/,
-    preco: /^(?!.*(custo|cmv|compra)).*(preco|venda|valor)/,
+    preco: /^(?!.*(custo|cmv|compra|validade)).*(preco|venda|valor)/,
+    validade: /(validade|vida util|prazo)/,
+    situacao: /^(situacao|status|ativo)$/,
     saldo: /(estoque|saldo|quantidade|qtd|qtde|disponivel)/,
     local: /(deposito|almoxarifado|local|filial|armazem)/,
     custo: /^(?!.*total).*(custo|cmv|valor unit|vlr unit|unitario)/,
@@ -83,7 +85,9 @@
         custo: (variados > 1 ? 1 : 0.05) * num * decim * 0.5,
         custoTotal: 0,
         // preço só pelo cabeçalho: pelo conteúdo, preço e estoque se confundem
-        preco: 0
+        preco: 0,
+        validade: 0,
+        situacao: 0
       }
     };
   }
@@ -116,12 +120,14 @@
     const notas = [];
     for (let j = 0; j < Math.max(largura, larguraDados); j++) {
       const p = pontuar(dados, j);
-      if (titulos && titulos[j]) { const s = semAcento(titulos[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6; }
+      if (titulos && titulos[j]) { const s = semAcento(titulos[j]); for (const k of campos) if (PISTAS[k].test(s) && !(k === 'saldo' && /custo|valor|preco/.test(s))) p.nota[k] = (p.nota[k] || 0) + 0.6;
+        // coluna de validade, preço ou situação nunca é estoque
+        if (PISTAS.validade.test(s) || PISTAS.preco.test(s) || PISTAS.situacao.test(s)) { p.nota.estoque = 0; p.nota.saldo = 0; } }
       notas.push(p);
     }
     const mapa = {}, usadas = new Set();
-    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45, custoTotal: 0.5, preco: 0.5 };
-    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'preco', 'saldo', 'estoque', 'custoTotal', 'custo'].filter(k => campos.includes(k));
+    const minimo = { barras: 0.35, codigo: 0.3, nome: 0.3, grupo: 0.25, estoque: 0.35, saldo: 0.3, local: 0.5, custo: 0.45, custoTotal: 0.5, preco: 0.5, validade: 0.5, situacao: 0.5 };
+    const ordemBusca = ['barras', 'codigo', 'nome', 'local', 'grupo', 'preco', 'validade', 'situacao', 'saldo', 'estoque', 'custoTotal', 'custo'].filter(k => campos.includes(k));
     for (const k of ordemBusca) {
       let melhor = -1, v = minimo[k];
       notas.forEach((p, j) => { if (!usadas.has(j) && p.f > 0 && (p.nota[k] || 0) > v) { v = p.nota[k]; melhor = j; } });
@@ -132,13 +138,16 @@
   }
 
   // monta os produtos a partir do mapa escolhido; agrupa linhas do mesmo código e separa o que não passa na validação
+  // situação do Cloudfy: "Inativo" fica fora
+  const inativo = v => /^(inativ|desativ|nao|n$|0$|false)/.test(semAcento(v));
   function montar(dados, mapa) {
     if (!(mapa.codigo >= 0)) throw new Error('Escolha a coluna do código do produto.');
     if (!(mapa.nome >= 0)) throw new Error('Escolha a coluna do nome.');
-    const porCod = new Map(), recusadas = [], donoBarra = new Map(), conflitos = [];
+    const porCod = new Map(), recusadas = [], donoBarra = new Map(), conflitos = []; let inativos = 0;
     dados.forEach((l, k) => {
       const c = limparCodigo(l[mapa.codigo]), nome = String(l[mapa.nome] || '').trim();
       if (!c && !nome) return;
+      if (mapa.situacao >= 0 && inativo(l[mapa.situacao])) { inativos++; return; }
       if (!/^[A-Za-z0-9._-]{1,30}$/.test(c)) { recusadas.push({ linha: k + 1, motivo: c ? 'código inválido: ' + c : 'sem código', nome }); return; }
       if (!nome || nome.length > 150) { recusadas.push({ linha: k + 1, motivo: nome ? 'nome longo demais' : 'sem nome', nome: c }); return; }
       let p = porCod.get(c);
@@ -153,7 +162,7 @@
         donoBarra.set(b, c); if (!p.b.includes(b)) p.b.push(b);
       }
     });
-    return { itens: [...porCod.values()], recusadas, conflitos };
+    return { itens: [...porCod.values()], recusadas, conflitos, inativos };
   }
 
   // compara com o catálogo atual: novos, alterados, iguais e os que ficam como estão por não estarem na lista
@@ -180,6 +189,7 @@
     const porChave = new Map(), recusadas = [];
     dados.forEach((l, k) => {
       const c = limparCodigo(l[mapa.codigo]); if (!c) return;
+      if (mapa.situacao >= 0 && inativo(l[mapa.situacao])) { inativos++; return; }
       if (!/^[A-Za-z0-9._-]{1,30}$/.test(c)) { recusadas.push({ linha: k + 1, motivo: 'código inválido: ' + c }); return; }
       const bruto = String(l[mapa.saldo] || '').trim(), s = bruto === '' ? 0 : numero(bruto);
       if (s === null) { recusadas.push({ linha: k + 1, motivo: 'saldo inválido: ' + bruto }); return; }
@@ -264,5 +274,5 @@
     return { itens, linhas: n };
   }
 
-  raiz.Planilha = { lerVendas, lerComprasFornecedor, lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
+  raiz.Planilha = { inativo, lerVendas, lerComprasFornecedor, lerTexto, detectar, montar, montarPosicao, comparar, CAMPOS, CAMPOS_POSICAO, ROTULO, limparCodigo, numero };
 })(typeof window !== 'undefined' ? window : globalThis);

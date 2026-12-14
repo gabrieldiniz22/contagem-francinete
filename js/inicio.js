@@ -5,7 +5,7 @@ let ABERTAS = LS.get('abertas', []), PENDENTES = LS.get('pendentes', []), EXP_AL
 const ABAS_RAIZ = { inicio: 'Início', gestao: 'Gestão', conta: 'Conta' };
 let ABA = 'inicio', CARREGADO = false;
 // estoquista vê a aba como Histórico: lista de operações com txt, sem as ferramentas da gestão
-const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'gestao' && podeTxt());
+const abaPermitida = a => a === 'inicio' || a === 'conta' || (a === 'gestao' && podeTxt()) || (a === 'etiquetas' && pode('etiquetas'));
 // barra com três posições: Início, Movimentar e a terceira, que é Gestão para quem aprova e Conta para os demais.
 // Conta continua sempre a um toque, no círculo com as iniciais.
 const foraDaBarra = a => (a === 'gestao' && !podeTxt()) || (a === 'conta' && podeTxt());

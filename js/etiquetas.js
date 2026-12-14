@@ -28,16 +28,16 @@ async function prepEtiquetas() {
   $('et-aviso').innerHTML = '<span class="esq-l t"></span>';
   $('et-busca').value = ''; ETQ_RES = []; ETQ_SEL.clear(); desenharEtqRes();
   try { await carregarEtq(); } catch (e) { $('et-aviso').className = 'aviso-bloco erro'; $('et-aviso').textContent = e.message; return; }
-  desenharEtqAviso(); desenharEtqFila();
+  desenharEtqAviso(); desenharEtqDados(); desenharEtqFila();
   setTimeout(() => $('et-busca').focus(), 50);
 }
 function desenharEtqAviso() {
   const a = $('et-aviso');
-  if (cozinha()) { a.className = 'aviso-bloco'; a.textContent = 'Nome e validade lidos agora do cadastro. A validade de cada produto se ajusta na ficha do produto, em Produtos.'; return; }
-  if (!ETQ.precosEm) { a.className = 'aviso-bloco erro'; a.innerHTML = '<b>Nenhum preço enviado ainda.</b> Em Gestão, Produtos, envie a exportação do Cloudfy com a coluna de preço de venda.'; return; }
+  if (cozinha()) { a.className = 'aviso-bloco'; a.textContent = 'Nome e validade lidos agora do cadastro. A validade vem da planilha de validades, no fim da tela, ou da ficha do produto.'; return; }
+  if (!ETQ.precosEm) { a.className = 'aviso-bloco erro'; a.innerHTML = '<b>Nenhum preço enviado ainda.</b> ' + (pode('produtos') ? 'Em Preços, no fim da tela, baixe a planilha, preencha o preço de venda e envie.' : 'Peça ao administrador para enviar a planilha de preços.'); return; }
   const v = precoVelho(), quando = new Date(ETQ.precosEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   a.className = 'aviso-bloco' + (v ? ' alerta' : '');
-  a.innerHTML = v ? `<b>Preços enviados há ${v} dias</b> (${quando}). Se algum preço mudou no Cloudfy, envie a lista de produtos de novo antes de imprimir.` : `Preços do Cloudfy enviados em ${quando}.`;
+  a.innerHTML = v ? `<b>Preços enviados há ${v} dias</b> (${quando}). Se algum preço mudou no Cloudfy, envie a planilha de preços de novo antes de imprimir.` : `Preços enviados em ${quando}.`;
 }
 
 // busca pelo nome ou pelo código do produto; código exato vem primeiro
@@ -161,3 +161,55 @@ $('et-fila').addEventListener('click', e => {
 $('et-limpar').onclick = () => { const f = etqFila(); etqSalvarFila([]); desenharEtqFila(); desenharEtqRes(); toast('Fila limpa.', { acao: { texto: 'Desfazer', fn: () => { etqSalvarFila(f); desenharEtqFila(); } }, ms: 6000 }); };
 $('et-imprimir').onclick = imprimirEtq;
 $('et-fab').onchange = () => desenharEtqFila();
+
+// preços (loja) e validades (cozinha) por planilha própria: código + valor. Não mexe no cadastro de produtos.
+function desenharEtqDados() {
+  const coz = cozinha();
+  $('et-dados').hidden = !pode('produtos');
+  $('et-dados-tit').textContent = coz ? 'Validades' : 'Preços';
+  $('et-dados-txt').textContent = coz
+    ? 'Envie a exportação Alteração de produtos em lote do Cloudfy, que já traz a coluna Validade em dias; os produtos inativos ficam de fora. Ou baixe a planilha daqui, preencha a validade e envie. Em branco ou zero, o produto fica sem validade.'
+    : 'Baixe a planilha com todos os produtos e o preço atual, preencha a coluna Preço de venda e envie. Linha sem preço não muda nada. O cadastro de produtos e a leitura dos códigos não são afetados.';
+}
+$('et-modelo').onclick = () => {
+  if (!ETQ) return; const coz = cozinha();
+  const cel = v => /[;"\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const linhas = [['Código', 'Produto', coz ? 'Validade (dias)' : 'Preço de venda']].concat(ETQ.itens.slice().sort((a, b) => a.n.localeCompare(b.n))
+    .map(p => [p.c, p.n, coz ? (p.d || '') : p.p != null ? String(p.p.toFixed(2)).replace('.', ',') : '']));
+  baixarTxt((coz ? 'validades_' : 'precos_') + UNI.id + '_' + hojeLocal() + '.csv', '\ufeff' + linhas.map(l => l.map(cel).join(';')).join('\r\n'));
+};
+$('et-arq').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const coz = cozinha(), campo = coz ? 'validade' : 'preco';
+  try {
+    const linhas = await lerArquivo(f);
+    const d = Planilha.detectar(linhas, ['codigo', 'nome', 'preco', 'validade', 'situacao']);
+    if (!(d.mapa.codigo >= 0)) throw new Error('Não achei a coluna do código do produto.');
+    if (!(d.mapa[campo] >= 0)) throw new Error(coz ? 'Não achei a coluna da validade. O título da coluna precisa ter a palavra Validade.' : 'Não achei a coluna do preço. O título da coluna precisa ter Preço, Venda ou Valor.');
+    const itens = [], vistos = new Set(); let vazios = 0, invalidos = 0, inativos = 0;
+    for (const l of d.dados) {
+      const c = Planilha.limparCodigo(l[d.mapa.codigo]); if (!c || vistos.has(c)) continue; vistos.add(c);
+      if (d.mapa.situacao >= 0 && Planilha.inativo(l[d.mapa.situacao])) { inativos++; continue; }
+      const bruto = String(l[d.mapa[campo]] == null ? '' : l[d.mapa[campo]]).trim();
+      if (!bruto) { if (coz && ETQ_POR[c] && ETQ_POR[c].d) itens.push({ c, d: 0 }); else vazios++; continue; }
+      const n = Planilha.numero(bruto);
+      if (n === null || n < 0 || (coz && (n > 3650 || Math.round(n) !== n))) { invalidos++; continue; }
+      itens.push(coz ? { c, d: n } : { c, p: n });
+    }
+    const noCad = itens.filter(x => ETQ_POR[x.c]), fora = itens.length - noCad.length;
+    const mudam = noCad.filter(x => coz ? (ETQ_POR[x.c].d || 0) !== x.d : ETQ_POR[x.c].p !== x.p).length;
+    if (!noCad.length) throw new Error('Nenhuma linha com ' + (coz ? 'validade' : 'preço') + ' para produtos do cadastro.');
+    const ok = await dialogo({ titulo: 'Enviar ' + (coz ? 'validades' : 'preços') + '?', texto: f.name,
+      itens: [[coz ? 'Com validade na planilha' : 'Com preço na planilha', String(noCad.length)], ['Mudam agora', String(mudam)]]
+        .concat(vazios ? [[coz ? 'Sem validade (ficam como estão)' : 'Sem preço (ficam como estão)', String(vazios)]] : [])
+        .concat(inativos ? [['Produtos inativos no Cloudfy (ignorados)', String(inativos)]] : [])
+        .concat(invalidos ? [['Valores que não entendi (ignorados)', String(invalidos)]] : [])
+        .concat(fora ? [['Códigos fora do cadastro (ignorados)', String(fora)]] : []),
+      ok: 'Enviar' });
+    if (!ok) return;
+    const j = await api('etiquetaDadosSalvar', { itens: noCad });
+    toast(coz ? j.validades + ' validades gravadas.' : j.precos + ' preços gravados.', { tipo: 'ok' });
+    LS.del('versaoCat');
+    await carregarEtq(); desenharEtqAviso(); desenharEtqFila(); ETQ_RES = buscarEtq($('et-busca').value); desenharEtqRes();
+  } catch (err) { toast(err.message, { tipo: 'erro' }); }
+};

@@ -70,7 +70,7 @@ const grupo = g => {
   const u = String(g || '').toUpperCase();
   if (u.includes('FRANCINETE')) { for (const [k, v] of [['BARRO', 'Barro'], ['MADEIRA', 'Madeira'], ['CACHACA', 'Cachaças'], ['DOCES', 'Doces'], ['BALAS', 'Balas'], ['PIMENTA', 'Pimentas'], ['MINIATURA', 'Miniaturas'], ['PANOS', 'Panos'], ['PANELA', 'Panelas'], ['FRIOS', 'Frios'], [' MEL', 'Mel']]) if (u.includes(k)) return v; return 'Outros'; }
   if (g && /^[A-ZÀ-ú][a-zà-ú]/.test(g)) return g;
-  const t = String(g || '').split(' - ').pop().replace(/^\(\d+\)\s*/, '').trim().toLowerCase();
+  const t = String(g || '').split(/ - |\|/).pop().replace(/^\(\d+\)\s*/, '').trim().toLowerCase();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Outros';
 };
 /* toast: aviso curto que some sozinho, para confirmar o que acabou de acontecer.
@@ -252,10 +252,14 @@ const TELAS = ['etiquetas', 'txtg', 'emb', 'nc', 'unidade', 'rcznova', 'rcz', 'r
 const PROF = { etiquetas: 1, unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1 };
 let TELA = '';
 function animar(el, cls) { el.classList.remove('anim-frente', 'anim-volta', 'anim-suave', 'anim-aba'); void el.offsetWidth; el.classList.add(cls); }
+const LARGA = matchMedia('(min-width:900px)');
 function mostrarTela(t) {
   const ant = TELA; TELA = t;
   for (const x of TELAS) $('v-' + x).hidden = x !== t;
-  const nav = $('abas'), tinha = !nav.hidden; nav.hidden = t !== 'inicio'; document.body.classList.toggle('com-abas', t === 'inicio');
+  // a barra fica nas telas de aba; Etiquetas também mantém a barra lateral no computador
+  const comBarra = t === 'inicio' || (t === 'etiquetas' && LARGA.matches);
+  const nav = $('abas'), tinha = !nav.hidden; nav.hidden = !comBarra; document.body.classList.toggle('com-abas', comBarra);
+  for (const a of nav.querySelectorAll('a')) { if (a.dataset.aba === 'etiquetas') a.hidden = !pode('etiquetas'); a.setAttribute('aria-current', (t === 'etiquetas' ? a.dataset.aba === 'etiquetas' : t === 'inicio' && a.dataset.aba === ABA) ? 'page' : 'false'); }
   if (t === 'inicio' && !tinha) animar(nav, 'entra');
   if (ant === t) return;
   animar($('v-' + t), !ant || ant === 'login' || t === 'login' ? 'anim-suave' : PROF[t] > PROF[ant] ? 'anim-frente' : PROF[t] < PROF[ant] ? 'anim-volta' : 'anim-suave');

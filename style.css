@@ -716,3 +716,8 @@ body.casa-cozinha .so-loja{display:none!important}
 .et-item input{appearance:auto;-webkit-appearance:checkbox;width:22px;height:22px;min-height:0;padding:0;box-shadow:none;flex:none;accent-color:var(--acento)}
 .et-item.off{opacity:.5;cursor:default}
 .et-item .txt{flex:1;min-width:0}
+.et-dados{margin-top:22px}
+.et-dados .botoes{display:flex;gap:10px;flex-wrap:wrap}
+.et-dados .botoes .btn{display:inline-flex;align-items:center;gap:8px}
+@media (max-width:899px){.abas a.aba-etq{display:none}}
+@media (min-width:900px){.abas{width:248px}}
