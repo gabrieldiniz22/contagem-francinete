@@ -7,7 +7,7 @@ const ETQ_DIAS_AVISO = 7;
 const etqChave = () => 'etqFila_' + UNI.id;
 const etqFila = () => LS.get(etqChave(), []);
 const etqSalvarFila = f => LS.set(etqChave(), f);
-const etqAjuste = () => Object.assign({ x: 0, y: 0, gap: 3 }, LS.get('etqAjuste_' + UNI.id, {}));
+const etqAjuste = () => Object.assign({ x: 0, y: 0, gap: 0.77 }, LS.get('etqAjuste_' + UNI.id, {}));
 const moeda = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const hojeLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const dataCurta = iso => { const [a, m, d] = String(iso).split('-'); return d + '/' + m + '/' + a; };
@@ -23,7 +23,7 @@ function precoVelho() { if (!ETQ || !ETQ.precosEm) return null; const dias = (Da
 
 async function prepEtiquetas() {
   const coz = cozinha();
-  $('et-sub').textContent = coz ? 'Etiqueta 80 x 50 mm' : 'Etiqueta 33 x 22 mm, 3 por linha';
+  $('et-sub').textContent = coz ? 'Etiqueta 80 x 50 mm' : 'Etiqueta 33 x 22 mm, 3 por linha, papel 4 x 4';
   $('et-fab-bloco').hidden = !coz; $('et-rod-bloco').hidden = !coz;
   if (!$('et-fab').value) $('et-fab').value = hojeLocal();
   const aj = etqAjuste(); $('et-ax').value = aj.x; $('et-ay').value = aj.y; $('et-agap').value = aj.gap; $('et-gap-bloco').hidden = coz;
@@ -92,8 +92,9 @@ function htmlEtq(p) {
       <div class="ec-datas"><div>Fab. <b>${dataCurta(fab)}</b></div>${p.d ? `<div>Val. <b>${dataCurta(somarDias(fab, p.d))}</b></div>` : ''}${p.u ? `<div class="ec-un">${esc(p.u)}</div>` : ''}</div></div>
       ${ETQ.rodape ? `<div class="ec-rod">${esc(ETQ.rodape)}</div>` : ''}`;
   }
-  const cod = Barras.escolher(p, false), mod = Barras.caber(cod, 31, 0.25), bc = Barras.svg(cod, mod, 6.5);
-  return `<div class="el-nome">${esc(p.n)}</div><div class="el-preco">${moeda(p.p)}</div><div class="el-bc">${bc.html}</div><div class="el-dig">${esc(cod.valor)}</div>`;
+  // padrão da Casa Francinete (o mesmo do Cloudfy): nome, código e preço na mesma linha, código de barras do código do produto
+  const cod = Barras.escolher(p, 'loja'), mod = Barras.caber(cod, 32, 0.375), bc = Barras.svg(cod, mod, 7.5);
+  return `<div class="el-nome">${esc(p.n)}</div><div class="el-linha"><span>${esc(p.c)}</span><span>${moeda(p.p)}</span></div><div class="el-bc">${bc.html}</div>`;
 }
 
 async function imprimirEtq() {
@@ -110,9 +111,11 @@ async function imprimirEtq() {
   let paginas;
   if (coz) paginas = lista.map(p => `<div class="etq-pag"><div class="etq-papel etq-coz">${htmlEtq(p)}</div></div>`);
   else { paginas = []; for (let i = 0; i < lista.length; i += 3) paginas.push(`<div class="etq-pag etq-linha">${lista.slice(i, i + 3).map(p => `<div class="etq-papel etq-loja">${htmlEtq(p)}</div>`).join('')}</div>`); }
-  const larg = coz ? 80 : 33 * 3 + aj.gap * 2, alt = coz ? 50 : 22;
+  // loja: a impressora está configurada como o Cloudfy imprime, papel quadrado de 285 pt (100,5 mm, perto de 4 x 4 pol.)
+  // com a linha de 3 etiquetas encostada embaixo; cozinha: uma etiqueta de 80 x 50 mm por página
+  const larg = coz ? 80 : 100.54, alt = coz ? 50 : 100.54, topo = coz ? aj.y : alt - 22 + aj.y;
   let st = $('etq-estilo'); if (!st) { st = document.createElement('style'); st.id = 'etq-estilo'; document.head.appendChild(st); }
-  st.textContent = `@page{size:${larg}mm ${alt}mm;margin:0}#etq-print .etq-pag{width:${larg}mm;height:${alt}mm;padding-left:${aj.x}mm;padding-top:${aj.y}mm}#etq-print .etq-linha{gap:${aj.gap}mm}`;
+  st.textContent = `@page{size:${larg}mm ${alt}mm;margin:0}#etq-print .etq-pag{width:${larg}mm;height:${alt}mm;padding-left:${aj.x}mm;padding-top:${topo}mm}#etq-print .etq-linha{gap:${aj.gap}mm}`;
   let el = $('etq-print'); if (!el) { el = document.createElement('div'); el.id = 'etq-print'; document.body.appendChild(el); }
   el.innerHTML = paginas.join('');
   document.body.classList.add('imprimindo-etq');

@@ -48,7 +48,9 @@
 
   // escolhe o código: EAN-13 válido do cadastro; senão outro código de barras do cadastro; senão o código do produto com zeros (00003145)
   // interno: só o código do produto (barras mais largas, leitura mais fácil; o Ethos reconhece 00003145 como produto 3145)
+  // modo 'loja': o código do produto como está (padrão da etiqueta da Casa Francinete no Cloudfy: 2085)
   function escolher(p, interno) {
+    if (interno === 'loja' && /^[\x20-\x7e]{1,30}$/.test(p.c)) return { tipo: 'code128', valor: p.c };
     if (interno && /^\d{1,8}$/.test(p.c)) return { tipo: 'code128', valor: p.c.padStart(8, '0') };
     const bs = p.b || [];
     const ean = bs.find(eanValido); if (ean) return { tipo: 'ean13', valor: ean };

@@ -689,11 +689,10 @@ body.casa-cozinha .so-loja{display:none!important}
 /* etiquetas: papel (mesmas medidas na prévia e na impressão) */
 .etq-papel{background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;overflow:hidden;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .etq-barras{display:block}
-.etq-loja{width:33mm;height:22mm;padding:1mm 1mm .6mm;display:flex;flex-direction:column;align-items:center;text-align:center}
-.el-nome{font-size:6.3pt;font-weight:700;line-height:1.12;max-height:2.25em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
-.el-preco{font-size:11.5pt;font-weight:700;line-height:1.05;margin:.3mm 0 .5mm;letter-spacing:-.01em}
+.etq-loja{width:33mm;height:22mm;padding:2mm 1.2mm 1.2mm;display:flex;flex-direction:column;align-items:center;text-align:center}
+.el-nome{font-size:6.5pt;font-weight:700;line-height:1.12;min-height:2.24em;max-height:2.24em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;align-content:center}
+.el-linha{align-self:stretch;display:flex;justify-content:space-between;font-size:8.5pt;font-weight:700;line-height:1;margin:1mm 0 .6mm}
 .el-bc{margin-top:auto}
-.el-dig{font-size:5pt;line-height:1;margin-top:.3mm;letter-spacing:.04em}
 .etq-coz{width:80mm;height:50mm;padding:2.5mm 3mm 2mm;display:flex;flex-direction:column}
 .ec-nome{font-size:11pt;font-weight:700;text-align:center;line-height:1.15;max-height:2.35em;overflow:hidden;text-transform:uppercase}
 .ec-meio{display:flex;align-items:center;justify-content:space-between;gap:2mm;margin-top:auto;margin-bottom:auto}
