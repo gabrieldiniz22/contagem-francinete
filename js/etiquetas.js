@@ -63,17 +63,27 @@ function desenharEtqBarra() {
   const marcaveis = ETQ_RES.filter(p => cozinha() || p.p != null);
   $('et-todos').textContent = marcaveis.length && marcaveis.every(p => ETQ_SEL.has(p.c)) ? 'Desmarcar todos' : 'Marcar todos';
 }
+// saco (produto embalagem, ex.: SACO COM 10 PORÇÕES): cada etiqueta do saco traz junto as etiquetas das porções de dentro
+const sacoDe = c => { const p = porCod[c]; return p && p.v && ETQ_POR[p.v[0]] ? { dentro: p.v[0], q: p.v[1] } : null; };
+function mudarQtd(f, c, delta) {
+  let x = f.find(i => i.c === c); const antes = x ? x.q : 0;
+  const novo = Math.max(x ? 1 : 0, Math.min(999, antes + delta)); if (!novo) return;
+  if (x) x.q = novo; else f.push(x = { c, q: novo });
+  const s = sacoDe(c), d = novo - antes;
+  if (s && d) { const y = f.find(i => i.c === s.dentro); const q = Math.max(0, Math.min(999, (y ? y.q : 0) + d * s.q)); if (y) { if (q) y.q = q; else f.splice(f.indexOf(y), 1); } else if (q) f.push({ c: s.dentro, q }); }
+}
 function addSelecionados() {
   const cs = [...ETQ_SEL]; if (!cs.length) return;
   const f = etqFila();
-  for (const c of cs) { const x = f.find(i => i.c === c); if (x) x.q = Math.min(999, x.q + 1); else f.push({ c, q: 1 }); }
+  for (const c of cs) mudarQtd(f, c, 1);
+  const sacos = cs.filter(sacoDe);
   etqSalvarFila(f); ETQ_SEL.clear(); $('et-busca').value = ''; ETQ_RES = []; desenharEtqRes(); desenharEtqFila();
-  toast(plT(cs.length, 'produto adicionado', 'produtos adicionados') + '. Ajuste a quantidade de etiquetas de cada um na lista.', { tipo: 'ok' });
+  toast(plT(cs.length, 'produto adicionado', 'produtos adicionados') + (sacos.length ? '. ' + sacos.map(c => { const s = sacoDe(c); return ETQ_POR[c].n + ' trouxe ' + s.q + ' de ' + ETQ_POR[s.dentro].n; }).join('; ') + '.' : '. Ajuste a quantidade de etiquetas de cada um na lista.'), { tipo: 'ok', ms: 6000 });
 }
 function desenharEtqFila(destaque) {
   const f = etqFila().filter(x => ETQ_POR[x.c]); const total = f.reduce((a, x) => a + x.q, 0);
   $('et-fila').innerHTML = f.length ? f.map(x => { const p = ETQ_POR[x.c];
-    const info = cozinha() ? (p.d ? 'validade ' + p.d + (p.d === 1 ? ' dia' : ' dias') : 'sem validade cadastrada') : p.p != null ? moeda(p.p) : 'sem preço';
+    const sc = sacoDe(x.c), info = (cozinha() ? (p.d ? 'validade ' + p.d + (p.d === 1 ? ' dia' : ' dias') : 'sem validade cadastrada') : p.p != null ? moeda(p.p) : 'sem preço') + (sc ? ' · cada um traz ' + sc.q + ' de ' + ETQ_POR[sc.dentro].n : '');
     return `<li class="${x.c === destaque ? 'novo' : ''}"><div class="l-nome">${esc(p.n)}<small>${esc(p.c)} · ${esc(info)}</small></div><div class="l-qt">${x.q}</div><div class="l-aj"><button class="l-x" data-etq-x="${esc(x.c)}" aria-label="Tirar da fila"><svg><use href="#i-lixo"/></svg></button><button data-etq-c="${esc(x.c)}" data-q="-1" aria-label="Uma etiqueta a menos">−</button><button data-etq-c="${esc(x.c)}" data-q="1" aria-label="Uma etiqueta a mais">+</button></div></li>`; }).join('')
     : '<li class="vazio">Busque pelo nome ou código, marque os produtos e toque em Adicionar.</li>';
   $('et-resumo').innerHTML = f.length ? pl(f.length, 'produto', 'produtos') + ' · ' + pl(total, 'etiqueta', 'etiquetas') : '';
@@ -96,7 +106,7 @@ function htmlEtq(p) {
     const fab = $('et-fab').value || hojeLocal();
     return `<div class="ec-nome">${esc(p.c)} - ${esc(p.n)}</div>
       <div class="ec-meio"><div class="ec-bc">${bc.html}<div class="ec-dig">${esc(cod.valor)}</div></div>
-      <div class="ec-datas"><div>Fab. <b>${dataCurta(fab)}</b></div>${p.d ? `<div>Val. <b>${dataCurta(somarDias(fab, p.d))}</b></div>` : ''}${p.u ? `<div class="ec-un">${esc(p.u)}</div>` : ''}</div></div>
+      <div class="ec-datas"><div><b>Fab. ${dataCurta(fab)}</b></div>${p.d ? `<div><b>Val. ${dataCurta(somarDias(fab, p.d))}</b></div>` : ''}${p.u ? `<div class="ec-un">${esc(p.u)}</div>` : ''}</div></div>
       ${rodapeEtq() ? `<div class="ec-rod">${esc(rodapeEtq())}</div>` : ''}`;
   }
   // padrão da Casa Francinete (o mesmo do Cloudfy): nome, código e preço na mesma linha, código de barras do código do produto
@@ -150,14 +160,14 @@ $('et-todos').onclick = () => {
 $('et-add').onclick = addSelecionados;
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-etq-c]');
-  if (c) { const f = etqFila(), x = f.find(i => i.c === c.dataset.etqC); if (x) { x.q = Math.max(1, Math.min(999, x.q + Number(c.dataset.q))); etqSalvarFila(f); desenharEtqFila(); } return; }
-  const d = e.target.closest('[data-etq-x]'); if (d) { etqSalvarFila(etqFila().filter(i => i.c !== d.dataset.etqX)); desenharEtqFila(); desenharEtqRes(); }
+  if (c) { const f = etqFila(); if (f.some(i => i.c === c.dataset.etqC)) { mudarQtd(f, c.dataset.etqC, Number(c.dataset.q)); etqSalvarFila(f); desenharEtqFila(); } return; }
+  const d = e.target.closest('[data-etq-x]'); if (d) { const f = etqFila(), x = f.find(i => i.c === d.dataset.etqX); if (x) { const s = sacoDe(x.c), y = s && f.find(i => i.c === s.dentro); if (y) { y.q -= x.q * s.q; if (y.q <= 0) f.splice(f.indexOf(y), 1); } f.splice(f.indexOf(x), 1); } etqSalvarFila(f); desenharEtqFila(); desenharEtqRes(); }
 });
 // tocar no número: escrever quantas etiquetas
 $('et-fila').addEventListener('click', e => {
   const q = e.target.closest('.l-qt'); if (!q) return;
   const c = q.closest('li').querySelector('[data-etq-x]').dataset.etqX, p = ETQ_POR[c];
-  abrirTecladoPara(p.n, null, n => { const f = etqFila(), x = f.find(i => i.c === c); if (x && n >= 1) { x.q = Math.min(999, Math.round(n)); etqSalvarFila(f); desenharEtqFila(); } }, 'Quantas etiquetas?');
+  abrirTecladoPara(p.n, null, n => { const f = etqFila(), x = f.find(i => i.c === c); if (x && n >= 1) { mudarQtd(f, c, Math.min(999, Math.round(n)) - x.q); etqSalvarFila(f); desenharEtqFila(); } }, 'Quantas etiquetas?');
 });
 $('et-limpar').onclick = () => { const f = etqFila(); etqSalvarFila([]); desenharEtqFila(); desenharEtqRes(); toast('Fila limpa.', { acao: { texto: 'Desfazer', fn: () => { etqSalvarFila(f); desenharEtqFila(); } }, ms: 6000 }); };
 $('et-imprimir').onclick = imprimirEtq;
