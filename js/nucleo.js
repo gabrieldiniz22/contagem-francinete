@@ -343,7 +343,7 @@ $('l-entrar').onclick = async () => {
   ocupado($('l-entrar'), true); $('l-msg').textContent = '';
   try {
     const j = await api('login', { nome, pin });
-    AUTH = { token: j.token, nome: j.nome, papel: j.papel }; guardarAuth(); LSG.set('ultimoNome', j.nome);
+    AUTH = { token: j.token, nome: j.nome, papel: j.papel }; guardarAuth(); LSG.set('ultimoNome', j.nome); LSG.set('ativo', Date.now());
     UNIS = j.unidades || []; LSG.set('unidades', UNIS);
     $('l-pin').value = ''; $('l-msg').textContent = '';
     // quem trabalha numa unidade só entra direto; quem tem mais de uma escolhe
@@ -373,11 +373,33 @@ function semAcessoUnidade() {
   UNIS = UNIS.filter(u => u.id !== UNI_ID); LSG.set('unidades', UNIS); LSG.del('unidade');
   if (UNIS.length) telaUnidades('Seu acesso a ' + UNI.nome + ' foi retirado. Escolha outra unidade.'); else sair('Seu usuário não tem acesso a nenhuma unidade.');
 }
-function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; if (DLG) DLG(false); pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LSG.del('auth'); LSG.del('unidades'); LSG.del('unidade'); try { localStorage.removeItem('cf_auth'); } catch (e) {} LS.del('atual'); telaLogin(msg); }
+function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; if (DLG) DLG(false); pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LSG.del('auth'); LSG.del('ativo'); LSG.del('unidades'); LSG.del('unidade'); try { localStorage.removeItem('cf_auth'); } catch (e) {} LS.del('atual'); telaLogin(msg); }
 $('sair').onclick = () => {
   if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.', { tipo: 'aviso', ms: 6000 }); agendarEnvio(0); return; }
   if (!confirmarDuplo($('sair'), 'Toque de novo para sair')) return; sair();
 };
+
+/* ---------- saída automática: 3 horas sem uso no aparelho ----------
+   Qualquer toque, tecla ou rolagem conta como uso. Vale para todas as abas do aparelho.
+   Antes de sair, tenta enviar as leituras guardadas; o que não for enviado continua guardado no aparelho. */
+const INATIVO_MS = 3 * 60 * 60 * 1000;
+let ATIVO_ULT = 0;
+function marcarAtividade() { const t = Date.now(); if (!AUTH || t - ATIVO_ULT < 30000) return; ATIVO_ULT = t; LSG.set('ativo', t); }
+for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) document.addEventListener(ev, marcarAtividade, { passive: true, capture: true });
+let CHECANDO_INATIVO = false;
+async function checarInatividade() {
+  if (!AUTH || CHECANDO_INATIVO) return;
+  const t = LSG.get('ativo', 0);
+  if (!t) { LSG.set('ativo', Date.now()); return; }
+  if (Date.now() - t < INATIVO_MS) return;
+  CHECANDO_INATIVO = true;
+  try { if (typeof fila === 'function' && fila().length && typeof enviar === 'function') await enviar(); } catch (e) {}
+  CHECANDO_INATIVO = false;
+  sair('Por segurança, você saiu depois de 3 horas sem uso. Entre de novo com o PIN.');
+}
+setInterval(checarInatividade, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checarInatividade(); });
+window.addEventListener('focus', checarInatividade);
 
 /* ---------- utilidades ---------- */
 const pend = new WeakMap();

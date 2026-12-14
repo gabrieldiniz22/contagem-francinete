@@ -28,6 +28,8 @@ function iniciar() {
     const x = UNIS.find(u => u.id === UNI_ID); if (x) { definirUnidade(x); AUTH.papel = x.papel; guardarAuth(); if (TELA === 'inicio') desenharInicio(); }
   }).catch(() => {});
 }
-if (!AUTH || !AUTH.token) telaLogin();
+// aparelho parado há mais de 3 horas: volta para a entrada antes de mostrar qualquer tela
+if (AUTH && AUTH.token && LSG.get('ativo', 0) && Date.now() - LSG.get('ativo', 0) >= INATIVO_MS) checarInatividade();
+else if (!AUTH || !AUTH.token) telaLogin();
 else if (UNIS.length > 1 && !LSG.get('unidade', '')) telaUnidades();
 else iniciar();
