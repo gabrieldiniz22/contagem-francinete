@@ -34,9 +34,12 @@ $('rq-busca').addEventListener('keydown', e => {
 });
 $('rq-busca').oninput = () => {
   $('rq-msg').textContent = '';
-  const t = $('rq-busca').value.trim().toUpperCase().split(/\s+/).filter(Boolean); if (!t.length || /^\d{6,}$/.test(t[0])) { $('rq-res').innerHTML = ''; return; }
-  const r = CAT.filter(p => t.every(w => p.n.toUpperCase().includes(w) || p.c === w)).slice(0, 20);
-  $('rq-res').innerHTML = r.map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)} · ${esc(p.gr)}</small></button></li>`).join('');
+  const raw = $('rq-busca').value.trim(), t = termosBusca(raw); if (!t.length || /^\d{6,}$/.test(t[0])) { $('rq-res').innerHTML = ''; return; }
+  const r = CAT.filter(p => p.c === raw || casaBusca(p.n, t)).slice(0, 40);
+  // resultados separados pelo grupo do produto, na ordem alfabética dos grupos
+  const grupos = {}; for (const p of r) (grupos[p.gr] = grupos[p.gr] || []).push(p);
+  $('rq-res').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(g => `<li class="res-grupo" aria-hidden="true">${esc(g)}</li>` + grupos[g].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(p => `<li><button data-c="${esc(p.c)}">${esc(p.n)} <small>· ${esc(p.c)}</small></button></li>`).join('')).join('')
+    || '<li class="res-grupo">Nenhum produto encontrado.</li>';
 };
 $('rq-res').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) addRQ(b.dataset.c); };
 $('rq-itens').onclick = e => {
