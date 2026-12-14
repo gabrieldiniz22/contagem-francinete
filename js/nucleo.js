@@ -242,6 +242,29 @@ const kitDe = v => porKit[v] || (/^\d+$/.test(v) ? porKit[norm(v)] : null) || nu
 // Vale mesmo que o código de barras ainda não esteja no cadastro do Ethos.
 const etiquetaInterna = v => /^0{2,}\d{1,6}$/.test(v) && v.length <= 10 ? porCod[norm(v)] : null;
 const achar = v => porBar[v] || porCod[v] || porNorm[norm(v)] || etiquetaInterna(v) || null;
+// busca tolerante: sem acento e sem maiúsculas; cada termo pode estar em qualquer parte do nome (tornedor acha
+// P. FILE MIGNON 200G TORNEDOR); termos de 5 letras ou mais aceitam uma letra trocada, faltando ou sobrando (tornedo, tornerdor)
+const normBusca = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function quaseIgual(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, dif = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++dif > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return dif + (a.length - i) + (b.length - j) <= 1;
+}
+function casaBusca(texto, termos) {
+  const n = normBusca(texto); let palavras = null;
+  return termos.every(t => {
+    if (n.includes(t)) return true;
+    if (t.length < 5) return false;
+    palavras = palavras || n.split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+    return palavras.some(w => quaseIgual(w, t) || (w.length > t.length && quaseIgual(w.slice(0, t.length), t)));
+  });
+}
+const termosBusca = t => normBusca(t).split(/\s+/).filter(Boolean);
 // busca sem acento e sem diferença de maiúsculas (camarao acha CAMARÃO)
 const semAc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;

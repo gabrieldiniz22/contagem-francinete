@@ -43,10 +43,13 @@ function desenharEtqAviso() {
 
 // busca pelo nome ou pelo código do produto; código exato vem primeiro
 function buscarEtq(t) {
-  t = semAc(t.trim()); if (!t) return [];
-  const pal = t.split(/\s+/);
-  const r = ETQ.itens.filter(p => p.c === t || pal.every(w => semAc(p.n).includes(w) || p.c.startsWith(w)));
-  r.sort((a, b) => (b.c === t) - (a.c === t) || a.n.localeCompare(b.n));
+  t = t.trim(); if (!t) return [];
+  const pal = termosBusca(t), ins = typeof INS !== 'undefined' ? INS : [];
+  const nomeIns = c => { const i = ins.find(x => x.c === c); return i ? ' ' + i.n : ''; };
+  const r = ETQ.itens.filter(p => p.c === t || pal.every(w => p.c.startsWith(w)) || casaBusca(p.n + nomeIns(p.c), pal));
+  // código exato primeiro; depois quem tem o termo escrito igual; depois os parecidos
+  const igual = p => pal.every(w => normBusca(p.n).includes(w));
+  r.sort((a, b) => (b.c === t) - (a.c === t) || igual(b) - igual(a) || a.n.localeCompare(b.n));
   return r.slice(0, 60);
 }
 // resultados com marcação: toque marca ou desmarca; Adicionar leva todos os marcados para a fila

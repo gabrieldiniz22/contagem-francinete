@@ -23,8 +23,7 @@ function desenharProdLista() {
     if (PROD_F === 'novos' && !(novos.has(p.c) && !i)) return false;
     if (PROD_F === 'semctl' && !p.x) return false;
     if (!t.length) return true;
-    const n = semAc(p.n + ' ' + (i ? i.n : ''));
-    return p === exato || t.every(w => n.includes(w) || p.c === w);
+    return p === exato || (t.length === 1 && p.c === raw) || casaBusca(p.n + ' ' + (i ? i.n : '') + ' ' + p.c, termosBusca(raw));
   });
   if (PROD_F === 'req') l.sort((a, b) => (ehIns(a.c).cat || '').localeCompare(ehIns(b.c).cat || '', 'pt') || a.n.localeCompare(b.n, 'pt'));
   const tot = l.length; l = l.slice(0, 60);

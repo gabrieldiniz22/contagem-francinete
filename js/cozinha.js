@@ -75,8 +75,9 @@ function desenharRn() {
   const noCarrinho = c => INS.filter(x => x.cat === c && RN[x.c] > 0).length;
   const buscando = !!$('rn-busca').value.trim();
   $('rn-cats').innerHTML = ['', ...cats].map(c => `<button data-cat="${esc(c)}" role="tab" aria-selected="${!buscando && c === RN_CAT}">${esc(c || 'Todas')}${c && noCarrinho(c) ? `<b>${noCarrinho(c)}</b>` : ''}</button>`).join('');
-  const termos = semAcentoTxt($('rn-busca').value).split(/\s+/).filter(Boolean);
-  const vis = INS.filter(x => (termos.length || !RN_CAT || x.cat === RN_CAT) && termos.every(t => semAcentoTxt(x.n).includes(t) || x.c === t));
+  const termos = termosBusca($('rn-busca').value);
+  // o nome do Cloudfy também conta: tornedor acha a porção cujo nome no Cloudfy tem TORNEDOR
+  const vis = INS.filter(x => (termos.length || !RN_CAT || x.cat === RN_CAT) && (!termos.length || termos.length === 1 && x.c === termos[0] || casaBusca(x.n + ' ' + (porCod[x.c] ? porCod[x.c].n : ''), termos)));
   if (!vis.length) { $('rn-lista').innerHTML = '<div class="vazio-aba"><strong>Nada encontrado</strong><span>Tente outro nome ou escolha Todas.</span></div>'; desenharRnTotal(); return; }
   const grupos = {}; for (const x of vis) (grupos[x.cat] = grupos[x.cat] || []).push(x);
   $('rn-lista').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)}</h3><ul class="lista-linhas rn-itens">${grupos[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(linhaRn).join('')}</ul>`).join('');
