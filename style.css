@@ -729,3 +729,5 @@ body.casa-cozinha .so-loja{display:none!important}
 .et-pdf.feito .etq{background:var(--trilho);color:var(--texto-2)}
 .et-pdf .linha-mais{margin-right:8px}
 #rcar-itens .ic-btn{flex:none;width:44px;padding:0;display:grid}#rcar-itens .txt{min-width:0}
+/* toques rápidos seguidos (ex.: 1 e 1 para 11) não dão zoom; o zoom com dois dedos continua funcionando */
+html,body,button,a,input,label,.passo,.tf-teclas,#tf-teclas button{touch-action:manipulation}
