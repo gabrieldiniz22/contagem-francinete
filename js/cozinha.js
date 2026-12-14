@@ -37,7 +37,7 @@ function desenharInicioCozinha() {
   $('rcz-bloco-tit').textContent = minhas ? 'Suas requisições' : 'Requisições abertas';
   $('rcz-bloco').hidden = !vis.length;
   $('rcz-lista').innerHTML = vis.slice(0, 20).map(q => linhaRz(q)).join('');
-  $('g-ins').textContent = INS.length ? INS.length + ' insumos' + (INS.some(x => !x.ativo) ? ' · ' + INS.filter(x => !x.ativo).length + ' fora da lista' : '') : 'O que pode ser pedido, com o código do Cloudfy';
+  $('g-ins').textContent = INS.length ? INS.length + ' insumos' + (INS.some(x => !x.ativo) ? ' · ' + INS.filter(x => !x.ativo).length + ' fora da lista' : '') : '';
 }
 function linhaRz(q, sel) {
   const n = q.itens.length;
@@ -579,7 +579,7 @@ function desenharConv(p) {
   let h = '';
   if (p.v) h = `<div class="conv-card"><p>Este produto é uma embalagem com <strong>${fq(p.v[1])} ${p.v[1] == 1 ? "unidade" : "unidades"}</strong> de <strong>${esc(d ? d.n : 'produto ' + p.v[0])}</strong>.</p><p class="conv-dentro" style="margin:6px 0 0">Ao ler o código desta embalagem, a contagem soma ${fq(p.v[1])} em ${esc(d ? d.n : p.v[0])}.</p>${ed ? '<div class="botoes"><button class="btn neutro" type="button" data-conv="alterar">Alterar</button><button class="btn neutro" type="button" data-conv="remover">Não é embalagem</button></div>' : ''}</div>`;
   else if (dentro.length) h = `<div class="conv-card"><p>Vem em ${dentro.map(e => `<strong>${esc(e.n)}</strong> (${fq(e.v[1])})`).join(', ')}.</p><p class="conv-dentro" style="margin:6px 0 0">Ler o código da embalagem soma as unidades aqui.</p></div>`;
-  else if (ed) h = `<div class="conv-card"><p>Use quando este produto for um pacote com várias unidades de outro. Ex.: saco com 10 porções de filé.</p><div class="botoes"><button class="btn neutro" type="button" data-conv="nova">Este produto é uma embalagem</button></div></div>`;
+  else if (ed) h = `<div class="conv-card"><div class="botoes"><button class="btn neutro" type="button" data-conv="nova" data-dica="Para pacote com várias unidades de outro produto. Ex.: saco com 10 porções de filé">Este produto é uma embalagem</button></div></div>`;
   $('insf-conv').innerHTML = h; $('insf-conv').hidden = !h; $('insf-convf').hidden = true;
 }
 function abrirConvForm(p) {

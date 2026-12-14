@@ -154,7 +154,7 @@ function abrirMov() {
   if (pode('requisitar')) ops.push(cozinha() ? ['#rcz-nova', '#i-pedido', 'Requisição', 'Pedir insumos a ' + locais[0]] : ['requisicao', '#i-pedido', 'Requisição', 'Pedir produtos ao estoque']);
   if (pode('separar') && locais.length > 1) ops.push(['transferencia', '#i-transf', 'Transferência', locais.length > 2 ? 'Entre os locais de estoque' : 'Entre ' + locais.join(' e ')]);
   if (pode('contar')) ops.push(['contagem', '#i-contar', 'Contagem', lista]);
-  $('mv-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-mv="${o[0]}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
+  $('mv-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-mv="${o[0]}" data-dica="${esc(o[3])}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('');
   $('mov').setAttribute('aria-expanded', 'true'); abrirFolha('mv');
 }
 function fecharMov() { $('mov').setAttribute('aria-expanded', 'false'); fecharFolha('mv'); }

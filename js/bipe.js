@@ -64,7 +64,7 @@ function desenharBipe() {
     else if (porIns()[p.c]) ops.push(['req', '#i-pedido', 'Requisição', 'Pedir este insumo ao estoque']);
     else nota = 'Este produto não está na lista de insumos, por isso não aparece a opção de requisição.';
   }
-  $('bp-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-bp="${esc(o[0])}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
+  $('bp-lista').innerHTML = ops.map(o => `<li class="mv-op"><button data-bp="${esc(o[0])}" data-dica="${esc(o[3])}"><svg class="ic"><use href="${o[1]}"/></svg><span class="txt"><strong>${esc(o[2])}</strong><small>${esc(o[3])}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
     || '<li><div class="linha-info"><span class="txt"><strong>Nenhuma operação disponível</strong><small>O seu perfil nesta unidade não movimenta estoque.</small></span></div></li>';
   $('bp-nota').textContent = nota; $('bp-nota').hidden = !nota;
 }

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261214r">
+<link rel="stylesheet" href="style.css?v=20261214v">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -111,16 +111,16 @@
       <div id="gestao">
         <h2 class="sec">Operação</h2>
         <ul class="lista-linhas">
-          <li class="so-cozinha"><a href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz">Separação, txt do Cloudfy e histórico</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-cozinha"><a data-dica="Separação, txt do Cloudfy e histórico" href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao"><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-etiquetas" hidden><a href="#etiquetas"><svg class="ic"><use href="#i-etiqueta"/></svg><span class="txt"><strong>Etiquetas</strong><small>Nome, preço e código de barras sempre do último cadastro</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
         <h2 class="sec">Cadastro</h2>
         <ul class="lista-linhas">
-          <li id="li-produtos"><a href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod">Cadastro, códigos de barras, requisição e controle de estoque</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-produtos"><a data-dica="Cadastro, códigos de barras, requisição e controle de estoque" href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
-          <li id="li-insumos" hidden><a href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins">O que pode ser pedido, com o código do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-insumos" hidden><a data-dica="O que pode ser pedido, com o código do Cloudfy" href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
       </div>
       <div id="hist-bloco">
@@ -347,7 +347,7 @@
       <button data-m="pdf" role="tab" aria-selected="false"><svg><use href="#i-arquivo"/></svg>PDF do Cloudfy</button>
     </div>
     <div id="et-p-pdf" hidden>
-      <p class="aviso-txt">Para etiquetas geradas no Cloudfy, como as da entrada de uma NFe. Envie o PDF aqui e imprima em qualquer aparelho com acesso a Etiquetas, do jeito que o Cloudfy gerou.</p>
+      <p class="aviso-txt fixo">Para etiquetas geradas no Cloudfy, como as da entrada de uma NFe. Envie o PDF aqui e imprima em qualquer aparelho com acesso a Etiquetas, do jeito que o Cloudfy gerou.</p>
       <label class="btn pri cheio" for="et-pdf-arq" id="et-pdf-env"><svg><use href="#i-arquivo"/></svg>Enviar PDF do Cloudfy</label><input type="file" id="et-pdf-arq" accept="application/pdf,.pdf" hidden>
       <h2 class="sec">Para imprimir</h2>
       <ul class="lista-linhas" id="et-pdfs"></ul>
@@ -872,25 +872,25 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=20261214r"></script>
-<script src="planilha.js?v=20261214r"></script>
-<script src="js/nucleo.js?v=20261214r"></script>
-<script src="js/inicio.js?v=20261214r"></script>
-<script src="js/requisicoes.js?v=20261214r"></script>
-<script src="js/operacao.js?v=20261214r"></script>
-<script src="js/gestao.js?v=20261214r"></script>
-<script src="js/acoes.js?v=20261214r"></script>
-<script src="js/posicao.js?v=20261214r"></script>
-<script src="js/acessos.js?v=20261214r"></script>
-<script src="js/compras.js?v=20261214r"></script>
-<script src="js/cozinha.js?v=20261214r"></script>
-<script src="js/naocad.js?v=20261214r"></script>
-<script src="js/txtgrupos.js?v=20261214r"></script>
-<script src="js/embalagens.js?v=20261214r"></script>
-<script src="js/produto.js?v=20261214r"></script>
-<script src="js/barras.js?v=20261214r"></script>
-<script src="js/etiquetas.js?v=20261214r"></script>
-<script src="js/bipe.js?v=20261214r"></script>
-<script src="js/iniciar.js?v=20261214r"></script>
+<script src="config.js?v=20261214v"></script>
+<script src="planilha.js?v=20261214v"></script>
+<script src="js/nucleo.js?v=20261214v"></script>
+<script src="js/inicio.js?v=20261214v"></script>
+<script src="js/requisicoes.js?v=20261214v"></script>
+<script src="js/operacao.js?v=20261214v"></script>
+<script src="js/gestao.js?v=20261214v"></script>
+<script src="js/acoes.js?v=20261214v"></script>
+<script src="js/posicao.js?v=20261214v"></script>
+<script src="js/acessos.js?v=20261214v"></script>
+<script src="js/compras.js?v=20261214v"></script>
+<script src="js/cozinha.js?v=20261214v"></script>
+<script src="js/naocad.js?v=20261214v"></script>
+<script src="js/txtgrupos.js?v=20261214v"></script>
+<script src="js/embalagens.js?v=20261214v"></script>
+<script src="js/produto.js?v=20261214v"></script>
+<script src="js/barras.js?v=20261214v"></script>
+<script src="js/etiquetas.js?v=20261214v"></script>
+<script src="js/bipe.js?v=20261214v"></script>
+<script src="js/iniciar.js?v=20261214v"></script>
 </body>
 </html>

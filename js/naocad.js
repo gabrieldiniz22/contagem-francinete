@@ -6,7 +6,7 @@ const plT = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 function desenharNCBadge() {
   const t = NC_N ? NC_N + (NC_N === 1 ? ' código lido sem cadastro' : ' códigos lidos sem cadastro') : '';
   if ($('p-nc-li')) { $('p-nc-li').hidden = !NC_N; $('p-nc-t').textContent = t; }
-  if ($('g-prod')) $('g-prod').textContent = NC_N ? t + ' para ligar' : 'Cadastro, códigos de barras, requisição e controle de estoque';
+  if ($('g-prod')) $('g-prod').textContent = NC_N ? t + ' para ligar' : '';
 }
 async function prepNC() {
   $('nc-lista').innerHTML = esqueleto(3); $('nc-sub').textContent = '';

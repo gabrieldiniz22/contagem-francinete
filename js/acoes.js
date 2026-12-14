@@ -4,7 +4,7 @@
 let GER_OPS = [], GER_ARM = null;
 function abrirGer(tit, sub, ops) {
   GER_OPS = ops; $('ger-tit').textContent = tit; $('ger-sub').textContent = sub; $('ger-msg').textContent = ''; $('ger-lista').classList.remove('ocupada');
-  $('ger-lista').innerHTML = ops.map((o, k) => `<li class="ger-op mv-op${o.perigo ? ' perigo' : ''}"><button data-k="${k}"><svg class="ic"><use href="${o.ic}"/></svg><span class="txt"><strong>${esc(o.t)}</strong><small>${esc(o.s)}</small></span></button></li>`).join('');
+  $('ger-lista').innerHTML = ops.map((o, k) => `<li class="ger-op mv-op${o.perigo ? ' perigo' : ''}"><button data-k="${k}" data-dica="${esc(o.s)}"><svg class="ic"><use href="${o.ic}"/></svg><span class="txt"><strong>${esc(o.t)}</strong><small>${esc(o.s)}</small></span></button></li>`).join('');
   abrirFolha('ger');
 }
 function fecharGer() { fecharFolha('ger'); }
