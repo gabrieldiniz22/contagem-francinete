@@ -8,7 +8,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 // guardado do aparelho que vale para todas as unidades: acesso, unidades da pessoa e a escolhida
 const LSG = {
   get(k, d) { try { const v = localStorage.getItem('ethos_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('ethos_' + k, JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem('ethos_' + k, JSON.stringify(v)); return true; } catch (e) { console.error('armazenamento', k, e); return false; } },
   del(k) { try { localStorage.removeItem('ethos_' + k); } catch (e) {} }
 };
 const LOCAIS_PADRAO = [{ id: 'estoque', nome: 'Estoque Padrão' }, { id: 'loja', nome: 'Loja' }];
@@ -19,7 +19,8 @@ const PFX = UNI_ID === 'francinete' ? 'cf_' : 'cf_' + UNI_ID + '_';   // a Casa 
 // dados da unidade escolhida
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(PFX + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) {} },
+  // devolve se gravou: o celular pode estar sem espaço ou com o armazenamento bloqueado
+  set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); return true; } catch (e) { console.error('armazenamento', k, e); return false; } },
   del(k) { try { localStorage.removeItem(PFX + k); } catch (e) {} }
 };
 const cozinha = () => UNI.tipo === 'cozinha';
@@ -209,15 +210,23 @@ function fecharFolha(id) {
 let AUTH = LSG.get('auth', null) || (() => { try { const v = JSON.parse(localStorage.getItem('cf_auth') || 'null'); if (v) LSG.set('auth', v); return v; } catch (e) { return null; } })();
 if (AUTH && UNI.papel) AUTH.papel = UNI.papel;
 const guardarAuth = () => LSG.set('auth', AUTH);
+// envios de planilhas e arquivos podem levar mais tempo no servidor
+const ACOES_LONGAS = { produtosAtualizar: 1, produtosDesfazer: 1, importar: 1, posicaoSalvar: 1, comprasImportar: 1, comprasConsumo: 1, comprasVincular: 1,
+  insumosSalvar: 1, insumosDesfazer: 1, etiquetaDadosSalvar: 1, pdfEnviar: 1, conferencia: 1 };
 async function api(acao, dados, silencioso) {
   if (!API || API.indexOf('http') !== 0) throw new Error('Endereço do servidor não configurado em config.js.');
   if (!silencioso) progresso(1);
   let j;
+  // tempo limite: sem ele, um pedido preso com sinal fraco segura o envio automático até recarregar a página
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const limite = setTimeout(() => ctl && ctl.abort(), ACOES_LONGAS[acao] ? 180000 : 30000);
   try {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token, unidade: UNI_ID }, dados || {})) });
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token, unidade: UNI_ID }, dados || {})), signal: ctl ? ctl.signal : undefined });
     j = await r.json();
-  } catch (e) { throw new Error('Sem conexão com o servidor. Verifique a internet.'); }
-  finally { if (!silencioso) progresso(-1); }
+  } catch (e) {
+    throw new Error(e && e.name === 'AbortError' ? 'O servidor demorou demais para responder. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.');
+  }
+  finally { clearTimeout(limite); if (!silencioso) progresso(-1); }
   if (!j.ok) {
     if (j.erro === 'SESSAO_EXPIRADA') { sair('Seu acesso expirou. Entre de novo com o PIN.'); throw new Error('Acesso expirado.'); }
     if (j.erro === 'SEM_ACESSO_UNIDADE') { semAcessoUnidade(); throw new Error('Você não tem mais acesso a esta unidade.'); }
@@ -375,7 +384,7 @@ function semAcessoUnidade() {
 }
 function sair(msg) { clearTimeout(toastT); $('toast').classList.remove('on'); $('toast').hidden = true; if (DLG) DLG(false); pararCamera(); AUTH = null; ATUAL = null; USUARIOS = []; USU_ALVO = null; LSG.del('auth'); LSG.del('ativo'); LSG.del('unidades'); LSG.del('unidade'); try { localStorage.removeItem('cf_auth'); } catch (e) {} LS.del('atual'); telaLogin(msg); }
 $('sair').onclick = () => {
-  if (fila().length) { toast('Há ' + fila().length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.', { tipo: 'aviso', ms: 6000 }); agendarEnvio(0); return; }
+  if (fila().filter(minha).length) { toast('Há ' + fila().filter(minha).length + ' leitura(s) ainda não enviada(s). Conecte-se à internet e aguarde o envio antes de sair.', { tipo: 'aviso', ms: 6000 }); agendarEnvio(0); return; }
   if (!confirmarDuplo($('sair'), 'Toque de novo para sair')) return; sair();
 };
 
@@ -393,7 +402,7 @@ async function checarInatividade() {
   if (!t) { LSG.set('ativo', Date.now()); return; }
   if (Date.now() - t < INATIVO_MS) return;
   CHECANDO_INATIVO = true;
-  try { if (typeof fila === 'function' && fila().length && typeof enviar === 'function') await enviar(); } catch (e) {}
+  try { if (typeof fila === 'function' && fila().filter(minha).length && typeof enviar === 'function') await enviar(); } catch (e) {}
   CHECANDO_INATIVO = false;
   sair('Por segurança, você saiu depois de 3 horas sem uso. Entre de novo com o PIN.');
 }

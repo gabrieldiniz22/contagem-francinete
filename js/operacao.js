@@ -58,6 +58,16 @@ const SID = () => ATUAL && ATUAL.sessao.id;
 const meus = () => LS.get('meus_' + SID(), {});
 const ordem = () => LS.get('ord_' + SID(), []);
 const fila = () => LS.get('fila', []);
+// cada leitura guarda quem leu: depois de uma saída automática, as de outra pessoa esperam ela entrar de novo
+const minha = l => !l.u || !AUTH || l.u === AUTH.nome;
+let SEM_ESPACO = false;
+// grava a fila; sem espaço, libera o cache do catálogo (baixado de novo depois) e tenta outra vez
+function gravarFila(f) {
+  if (LS.set('fila', f)) { SEM_ESPACO = false; return true; }
+  for (const k of ['cat', 'versaoCat', 'hist', 'rcz', 'reqs']) LS.del(k);
+  if (LS.set('fila', f)) { SEM_ESPACO = false; return true; }
+  SEM_ESPACO = true; statusSync(); return false;
+}
 
 function entrarLeitura() {
   const s = ATUAL.sessao;
@@ -190,7 +200,8 @@ function mostrar(cls, nome, det, qt) {
 }
 // subir: produto bipado vai para o topo da lista; ajustes pelo + e −, pela quantidade ou pela correção não mexem na posição
 function registrar(c, q, lido, subir) {
-  const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString() }); LS.set('fila', f);
+  const f = fila(); f.push({ id: uid(), s: SID(), c, q, lido: lido || '', t: new Date().toISOString(), u: AUTH && AUTH.nome });
+  if (!gravarFila(f)) { som(false); mostrar('err', 'Leitura não guardada', 'O celular está sem espaço. Não feche o app e chame a gestão.', '!'); return; }
   const m = meus(); m[c] = arred((m[c] || 0) + q); if (m[c] <= 0) delete m[c]; LS.set('meus_' + SID(), m);
   // só produto lido pela primeira vez entra no topo; somar, tirar ou informar quantidade não muda a posição
   if (q > 0 && (subir || !ordem().includes(c))) { const o = ordem().filter(k => k !== c); o.unshift(c); LS.set('ord_' + SID(), o.slice(0, 1000)); }
@@ -363,10 +374,10 @@ async function prepFinalizar() {
   $('f-nr').hidden = !nk.length; $('f-nr-ok').checked = false;
   $('f-nr-lista').textContent = nk.map(k => k + (nr[k] > 1 ? ' (' + nr[k] + 'x)' : '')).join(', '); $('f-det').textContent = 'Data ' + dataBR(s.data) + ' · carregando resumo…'; $('f-un').textContent = '';
   $('f-lista').innerHTML = esqueleto(4); $('f-pessoas').textContent = ''; $('f-ok').disabled = true; F_PRONTO = false; $('f-pend').textContent = '';
-  if (fila().some(l => l.s === s.id)) {
+  if (fila().some(l => minha(l) && l.s === s.id)) {
     $('f-pend').textContent = 'Enviando as últimas leituras…';
     await enviar();
-    if (fila().some(l => l.s === s.id)) { $('f-pend').textContent = 'Há leituras que ainda não chegaram ao servidor. Verifique a internet e tente de novo.'; $('f-det').textContent = 'Data ' + dataBR(s.data); return; }
+    if (fila().some(l => minha(l) && l.s === s.id)) { $('f-pend').textContent = 'Há leituras que ainda não chegaram ao servidor. Verifique a internet e tente de novo.'; $('f-det').textContent = 'Data ' + dataBR(s.data); return; }
     $('f-pend').textContent = '';
   }
   try {
@@ -515,20 +526,22 @@ function agendarEnvio(ms) { clearTimeout(timer); timer = setTimeout(enviar, ms =
 let SYNC_ERRO = false;
 function statusSync(erro) {
   if (erro !== undefined) SYNC_ERRO = !!erro;
-  const f = fila(), n = f.length;
+  const todas = fila(), f = todas.filter(minha), n = f.length, outras = todas.length - n;
   for (const el of [$('sync-1'), $('sync-2')]) { el.className = 'sync' + (SYNC_ERRO && n ? ' off' : n ? ' pend' : ''); el.textContent = el.id === 'sync-2' ? (SYNC_ERRO ? 'Offline · ' : '') + n : SYNC_ERRO && n ? 'Sem conexão · ' + n : n ? n + ' para enviar' : 'Em dia'; el.title = n ? n + ' leitura(s) aguardando envio' : ''; }
   $('sync-2').hidden = !n;
   const velha = n ? Math.min(...f.map(l => Date.parse(l.t) || Date.now())) : 0;
   const min = velha ? Math.floor((Date.now() - velha) / 60000) : 0;
-  $('conta-sync-txt').textContent = n ? n + ' leitura(s) aguardando envio' + (min ? ' há ' + min + ' min' : '') : 'Todas as leituras chegaram ao servidor';
-  const txt = n && min >= 10 ? 'Há ' + n + ' leitura(s) não enviada(s) há ' + min + ' minutos. Verifique a internet e não feche nem limpe o navegador até o envio.' : '';
+  const donos = [...new Set(todas.filter(l => !minha(l)).map(l => l.u))].join(', ');
+  $('conta-sync-txt').textContent = (n ? n + ' leitura(s) aguardando envio' + (min ? ' há ' + min + ' min' : '') : 'Todas as suas leituras chegaram ao servidor') + (outras ? '. ' + outras + ' de ' + donos + ' aguardam essa pessoa entrar neste aparelho' : '');
+  const txt = SEM_ESPACO ? 'O celular está sem espaço: leituras novas não estão sendo guardadas. Não feche o app e chame a gestão.'
+    : n && min >= 10 ? 'Há ' + n + ' leitura(s) não enviada(s) há ' + min + ' minutos. Verifique a internet e não feche nem limpe o navegador até o envio.' : '';
   for (const a of [$('alerta-1'), $('alerta-2')]) { a.hidden = !txt; a.textContent = txt; }
   const b = document.querySelector('#abas a[data-aba="conta"] .badge'); if (b) { b.hidden = !n; b.textContent = n ? '!' : ''; }
   $('avatar-ponto').hidden = !n;
 }
 setInterval(() => statusSync(), 60000);
 async function enviar() {
-  if (enviando || !AUTH) return; const f = fila(); if (!f.length) { statusSync(); return; }
+  if (enviando || !AUTH) return; const f = fila().filter(minha); if (!f.length) { statusSync(); return; }
   enviando = true; let erro = false;
   const porSes = {}; for (const l of f) (porSes[l.s] = porSes[l.s] || []).push(l);
   const bloq = LS.get('bloq', []);
@@ -536,7 +549,7 @@ async function enviar() {
     if (bloq.includes(s) && !(SID() === s && !travada())) continue;
     try {
       const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200) }, true);
-      const ok = new Set(j.recebidos); LS.set('fila', fila().filter(l => !ok.has(l.id)));
+      const ok = new Set(j.recebidos); gravarFila(fila().filter(l => !ok.has(l.id)));
       if (bloq.includes(s)) LS.set('bloq', LS.get('bloq', []).filter(x => x !== s));
     } catch (e) {
       if (e.message === 'CONTAGEM_FINALIZADA') {
@@ -544,17 +557,21 @@ async function enviar() {
         if (SID() === s) { ATUAL.sessao.status = 'finalizada'; LS.set('atual', ATUAL); if (!$('v-leitura').hidden) aplicarTrava(); }
         toast('A contagem foi finalizada por outra pessoa. Suas últimas leituras ficaram guardadas: reabra para enviar.');
       } else if (/já foi/.test(e.message)) {
-        LS.set('fila', fila().filter(l => l.s !== s));
+        // a operação foi cancelada ou excluída: as leituras não têm para onde ir. Ficam registradas e o aviso sai sempre.
+        const perdidas = fila().filter(l => l.s === s), ses = ABERTAS.find(x => x.id === s), nomeS = ses ? titS(ses) : 'uma operação';
+        const reg = LS.get('descartadas', []); reg.unshift({ s, nome: nomeS, n: perdidas.length, motivo: e.message, em: new Date().toISOString(), itens: perdidas.map(l => [l.c, l.q]) }); LS.set('descartadas', reg.slice(0, 30));
+        toast(perdidas.length + ' leitura(s) de ' + nomeS + ' não entraram: ' + e.message, { tipo: 'aviso', ms: 10000 });
+        gravarFila(fila().filter(l => l.s !== s));
         for (const k of ['meus_', 'ord_', 'nr_']) LS.del(k + s);
         ABERTAS = ABERTAS.filter(x => x.id !== s); LS.set('abertas', ABERTAS);
-        if (SID() === s) { ATUAL = null; LS.del('atual'); toast('Esta contagem já foi finalizada. Leituras feitas depois disso não entraram.'); location.hash = '#inicio'; }
+        if (SID() === s) { ATUAL = null; LS.del('atual'); location.hash = '#inicio'; }
       } else erro = true;
     }
   }
   enviando = false; statusSync(erro);
   const b2 = LS.get('bloq', []);
-  if (fila().some(l => !b2.includes(l.s))) agendarEnvio(erro ? 8000 : 300);
+  if (fila().some(l => minha(l) && !b2.includes(l.s))) agendarEnvio(erro ? 8000 : 300);
 }
 window.addEventListener('online', () => agendarEnvio(0));
-setInterval(() => { const b = LS.get('bloq', []); if (fila().some(l => !b.includes(l.s))) agendarEnvio(0); }, 20000);
+setInterval(() => { const b = LS.get('bloq', []); if (fila().some(l => minha(l) && !b.includes(l.s))) agendarEnvio(0); }, 20000);
 $('n-de').addEventListener('change', desenharDestinos);

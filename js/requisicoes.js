@@ -132,22 +132,35 @@ $('pn-ok').onclick = async () => {
   ocupado($('pn-ok'), false);
 };
 let ULT_ATUAL = 0;
+// o servidor só devolve o que mudou: catálogo e insumos por versão; sessões e requisições somente se algo
+// foi gravado na unidade desde a última consulta. A cada 10 minutos a consulta é completa, por segurança.
 async function atualizarInicio() {
   ULT_ATUAL = Date.now();
   try {
-    const j = await api('inicio', { versaoCat: CAT.length ? LS.get('versaoCat', '') : '' });
+    const completa = Date.now() - LS.get('ultCompleta', 0) > 600000;
+    const j = await api('inicio', {
+      versaoCat: CAT.length ? LS.get('versaoCat', '') : '',
+      versaoIns: INS.length ? LS.get('versaoIns', '') : '',
+      mudouEm: completa ? '' : LS.get('mudouEm', '')
+    });
     if (j.produtos) { LS.set('cat', j.produtos); indexar(j.produtos); }
     LS.set('versaoCat', j.versaoCat); AUTH.papel = j.papel; guardarAuth();
-    ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
-    PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES); if (j.nc !== undefined) { NC_N = j.nc; LS.set('ncN', NC_N); }
-    REQS = j.requisicoes || []; LS.set('reqs', REQS);
-    PIN_PED = j.pinPedidos || []; LS.set('pinPed', PIN_PED);
+    if (j.unidades) { UNIS = j.unidades; LSG.set('unidades', UNIS); const x = UNIS.find(u => u.id === UNI_ID); if (x) AUTH.papel = x.papel; }
     if (j.unidade) definirUnidade(j.unidade);
+    PIN_PED = j.pinPedidos || []; LS.set('pinPed', PIN_PED);
     if (j.insumos) { INS = j.insumos; LS.set('ins', INS); if (TELA === 'rcznova') prepRczNova(); }
-    if (j.rcz) { RCZ = j.rcz; LS.set('rcz', RCZ); }
+    if (j.versaoIns) LS.set('versaoIns', j.versaoIns);
+    if (!j.semMudanca) {
+      ABERTAS = j.abertas || []; LS.set('abertas', ABERTAS);
+      PENDENTES = j.pendentes || []; LS.set('pendentes', PENDENTES); if (j.nc !== undefined) { NC_N = j.nc; LS.set('ncN', NC_N); }
+      REQS = j.requisicoes || []; LS.set('reqs', REQS);
+      if (j.rcz) { RCZ = j.rcz; LS.set('rcz', RCZ); }
+      LS.set('ultCompleta', Date.now());
+    }
+    LS.set('mudouEm', j.mudouEm || '');
     CARREGADO = true;
     if (!$('v-inicio').hidden) desenharInicio();
-  } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast('Sem conexão. As leituras ficam guardadas no aparelho.', { tipo: 'aviso' }); } }
+  } catch (e) { CARREGADO = true; if (AUTH) { if (!$('v-inicio').hidden) desenharInicio(); toast(/demorou/.test(e.message) ? e.message : 'Sem conexão. As leituras ficam guardadas no aparelho.', { tipo: 'aviso' }); } }
 }
 
 // volta ao Início, app reaberto ou um minuto parado no Início: busca novidades (novas requisições, separações)

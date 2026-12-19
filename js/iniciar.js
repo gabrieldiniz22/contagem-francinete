@@ -20,13 +20,9 @@ function enxugar() {
 document.addEventListener('click', e => { const p = e.target.closest('p.longa'); if (p) p.classList.toggle('aberta'); });
 enxugar();
 function iniciar() {
-  indexar(LS.get('cat', [])); rota(); atualizarInicio(); agendarEnvio(0);
-  // unidades da pessoa sempre atualizadas (acesso dado ou retirado em outro aparelho)
-  api('eu', {}, true).then(j => {
-    if (!j.unidades) return;
-    UNIS = j.unidades; LSG.set('unidades', UNIS);
-    const x = UNIS.find(u => u.id === UNI_ID); if (x) { definirUnidade(x); AUTH.papel = x.papel; guardarAuth(); if (TELA === 'inicio') desenharInicio(); }
-  }).catch(() => {});
+  // uma chamada só na abertura: o Início já traz as unidades da pessoa (acesso dado ou retirado em outro aparelho);
+  // o envio de leituras pendentes começa logo depois, sem disputar o servidor com o Início
+  indexar(LS.get('cat', [])); rota(); atualizarInicio().finally(() => agendarEnvio(0));
 }
 // aparelho parado há mais de 3 horas: volta para a entrada antes de mostrar qualquer tela
 if (AUTH && AUTH.token && LSG.get('ativo', 0) && Date.now() - LSG.get('ativo', 0) >= INATIVO_MS) checarInatividade();
