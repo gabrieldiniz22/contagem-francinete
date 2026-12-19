@@ -335,7 +335,7 @@ async function cpLerCadastro(f) {
     // raw: números com todas as casas decimais (o texto formatado arredonda o consumo)
     tabelas = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(r => r.map(c => typeof c === 'string' ? c.trim() : c)));
   } else tabelas = [await lerArquivo(f)];
-  const norm = t => semAcentoTxt(String(t)).replace(/\s+/g, ' ').trim();
+  const norm = t => normBusca(String(t)).replace(/\s+/g, ' ').trim();
   for (const linhas of tabelas) {
     const iCab = linhas.slice(0, 30).findIndex(l => l.some(c => /^cod/.test(norm(c))) && l.some(c => /fornecedor/.test(norm(c))));
     if (iCab < 0) continue;

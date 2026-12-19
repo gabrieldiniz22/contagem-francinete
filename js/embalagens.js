@@ -15,8 +15,8 @@ function desenharEmb() {
 }
 function limparEmbForm() { $('emb-cod').value = ''; $('emb-busca').value = ''; $('emb-res').innerHTML = ''; $('emb-qtd').value = '10'; EMB_P = null; $('emb-escolhido').hidden = true; }
 $('emb-busca').oninput = () => {
-  const raw = $('emb-busca').value.trim(), t = semAc(raw).split(/\s+/).filter(Boolean);
-  const r = t.length ? CAT.filter(p => { const n = semAc(p.n); return t.every(w => n.includes(w) || p.c === w); }).slice(0, 20) : [];
+  const raw = $('emb-busca').value.trim(), t = termosBusca(raw);
+  const r = t.length ? CAT.filter(p => (t.length === 1 && p.c === t[0]) || casaBusca(p.n, t)).slice(0, 20) : [];
   $('emb-res').innerHTML = r.map(p => `<li><button data-p="${esc(p.c)}"><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}</small></span></button></li>`).join('') || (raw ? '<li class="vazio">Nenhum produto encontrado.</li>' : '');
 };
 $('emb-res').onclick = e => {

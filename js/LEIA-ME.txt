@@ -1,0 +1,3 @@
+Fonte do app, um arquivo por assunto. O site não carrega estes arquivos: o index.html carrega o ethos.js,
+montado a partir deles (todos juntos, na ordem das tags, minificados) pelo montar-site.js.
+Para mudar o app, edite aqui e monte de novo; a versão (?v=) é calculada pelo conteúdo.

@@ -40,6 +40,6 @@ else iniciar();
 // abrir sem internet: o service worker guarda o site no aparelho (sw.js). A versão vem do ?v= dos scripts,
 // então cada publicação nova instala uma caixa nova e apaga a anterior.
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  const v = (/[?&]v=([^&]+)/.exec((document.querySelector('script[src*="nucleo.js"]') || {}).src || '') || [])[1] || '';
+  const v = (/[?&]v=([^&]+)/.exec((document.querySelector('script[src*="ethos.js"], script[src*="nucleo.js"]') || {}).src || '') || [])[1] || '';
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=' + v).catch(e => console.error('service worker', e)));
 }
