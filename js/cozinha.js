@@ -205,8 +205,12 @@ function desenharRz() {
     const l = Number(i.l), menos = atendida && l < i.q;
     if (RZ_REC) return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>liberado <b>${qtdBR(l)} ${esc(i.u)}</b></small></span><input class="rz-r" inputmode="decimal" value="${esc(qtdBR(l))}" aria-label="Recebido de ${esc(i.n)}"></div></li>`;
     const rc = recs[i.c], dif = rc && rc.d ? `<small class="rz-dif">chegou ${qtdBR(rc.r)} ${esc(i.u)} (${rc.d > 0 ? '+' : ''}${qtdBR(rc.d)})</small>` : '';
-    return `<li><div class="linha-info">${miniIns(i.c, i.n)}<span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}` : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
-  }).join('');
+    return `<li><div class="linha-info">${miniIns(i.c, i.n)}<span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? (i.x ? 'incluído na separação' : `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}`) : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
+  }).join('') + (sep && q.status === 'em_separacao' ? extrasRz(q, lib).map(x => {
+    const v = lib[x.c] || {};
+    return `<li class="rz-item rz-extra" data-c="${esc(x.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(x.n)}</strong><small>incluído na separação · ${esc(x.u || 'UN')}</small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade de ${esc(x.n)}"><button class="linha-mais" type="button" data-rz-tirar="${esc(x.c)}" aria-label="Tirar ${esc(x.n)}" data-dica="Tirar da separação"><svg><use href="#i-lixo"/></svg></button></div></li>`;
+  }).join('') : '');
+  $('rz-add').hidden = !(sep && q.status === 'em_separacao');
   // ações
   const ac = $('rz-acao'), ac2 = $('rz-acao2'); ac2.hidden = true; ac.hidden = false; ac2.className = 'btn';
   let tem = true;
@@ -229,7 +233,7 @@ function desenharRz() {
 function validarRz() {
   if (!RZ || $('rz-acao').dataset.a !== 'atender') return;
   const lib = LS.get(chaveLib(RZ.id), {});
-  const falta = RZ.itens.filter(i => lerQtd((lib[i.c] || {}).l) === null).length;
+  const falta = RZ.itens.filter(i => lerQtd((lib[i.c] || {}).l) === null).length + extrasRz(RZ, lib).filter(x => !(lerQtd((lib[x.c] || {}).l) > 0)).length;
   $('rz-acao').textContent = falta ? `Concluir separação · faltam ${falta}` : 'Concluir separação';
 }
 $('rz-itens').addEventListener('input', e => {
@@ -238,15 +242,15 @@ $('rz-itens').addEventListener('input', e => {
   const lib = LS.get(chaveLib(RZ.id), {}), c = li.dataset.c, v = lib[c] = lib[c] || {};
   if (e.target.classList.contains('rz-l')) {
     e.target.value = e.target.value.replace(/[^\d,.]/g, '').slice(0, 8); v.l = e.target.value;
-    const i = RZ.itens.find(x => x.c === c), l = lerQtd(v.l);
-    li.querySelector('.rz-m').hidden = !(l !== null && l < i.q);
+    const i = RZ.itens.find(x => x.c === c), l = lerQtd(v.l), m = li.querySelector('.rz-m');
+    if (i && m) m.hidden = !(l !== null && l < i.q);
   } else v.m = e.target.value;
   LS.set(chaveLib(RZ.id), lib); validarRz();
 });
 $('rz-itens').addEventListener('keydown', e => {
   const i = e.target.closest('.rz-l'); if (!i || e.key !== 'Enter') return; e.preventDefault();
   const m = i.closest('li').querySelector('.rz-m');
-  if (!m.hidden && !m.value) { m.focus(); return; }
+  if (m && !m.hidden && !m.value) { m.focus(); return; }
   const todos = [...document.querySelectorAll('#rz-itens .rz-l')], k = todos.indexOf(i);
   if (todos[k + 1]) todos[k + 1].focus(); else i.blur();
 });
@@ -279,6 +283,11 @@ $('rz-acao').onclick = async () => {
         if (l === null || isNaN(l)) throw new Error('Informe a quantidade liberada de ' + i.n + '. Zero quando não houver.');
         if (l < i.q && !String(v.m || '').trim()) throw new Error('Diga o motivo de liberar menos em ' + i.n + '.');
         itens.push({ c: i.c, l, m: v.m || '' });
+      }
+      for (const x of extrasRz(q, lib)) {
+        const l = lerQtd((lib[x.c] || {}).l);
+        if (!(l > 0)) throw new Error('Informe a quantidade de ' + x.n + ', incluído na separação, ou tire o item.');
+        itens.push({ c: x.c, l, m: '' });
       }
       RZ = (await api('rczAtender', { req: q.id, itens })).requisicao; guardarRcz(RZ); LS.del(chaveLib(q.id));
       toast(`Requisição ${RZ.numero} atendida.`);
@@ -625,3 +634,30 @@ $('insf-val').onchange = async e => {
   try { await api('validadeSalvar', { produto: p.c, dias: d }); if (d) p.d = d; else delete p.d; LS.set('cat', CAT); LS.del('versaoCat'); toast(d ? p.n + ': validade de ' + d + (d === 1 ? ' dia' : ' dias') + ' na etiqueta.' : p.n + ' sem validade na etiqueta.', { tipo: 'ok' }); }
   catch (err) { e.target.value = p.d || ''; toast(err.message, { tipo: 'erro' }); }
 };
+
+/* incluir item na separação: o estoque pode liberar um insumo que não estava no pedido */
+function extrasRz(q, lib) {
+  const pedidos = new Set(q.itens.map(i => i.c));
+  return (lib.__extra || []).filter(c => !pedidos.has(c)).map(c => INS.find(i => i.c === c) || { c, n: 'Código ' + c, u: 'UN' });
+}
+$('rz-add-busca').addEventListener('input', () => {
+  const t = termosBusca($('rz-add-busca').value), lib = RZ ? LS.get(chaveLib(RZ.id), {}) : {};
+  const ja = new Set((RZ ? RZ.itens.map(i => i.c) : []).concat(lib.__extra || []));
+  const r = t.length ? INS.filter(x => x.ativo !== false && !ja.has(x.c) && (x.c === t[0] || casaBusca(x.n + ' ' + (porCod[x.c] ? porCod[x.c].n : ''), t))).slice(0, 12) : [];
+  $('rz-add-res').innerHTML = r.map(x => `<li><button type="button" data-rz-add="${esc(x.c)}"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.cat || '')} · ${esc(x.u || 'UN')}</small></span></button></li>`).join('')
+    || (t.length ? '<li class="ajuda">Nenhum insumo encontrado.</li>' : '');
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-rz-add]');
+  if (a && RZ) {
+    const lib = LS.get(chaveLib(RZ.id), {}); lib.__extra = (lib.__extra || []).concat(a.dataset.rzAdd); LS.set(chaveLib(RZ.id), lib);
+    $('rz-add-busca').value = ''; $('rz-add-res').innerHTML = ''; desenharRz();
+    const inp = document.querySelector(`#rz-itens .rz-extra[data-c="${CSS.escape(a.dataset.rzAdd)}"] .rz-l`); if (inp) inp.focus();
+    return;
+  }
+  const t = e.target.closest('[data-rz-tirar]');
+  if (t && RZ) {
+    const lib = LS.get(chaveLib(RZ.id), {}); lib.__extra = (lib.__extra || []).filter(c => c !== t.dataset.rzTirar); delete lib[t.dataset.rzTirar];
+    LS.set(chaveLib(RZ.id), lib); desenharRz();
+  }
+});
