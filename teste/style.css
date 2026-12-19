@@ -5,7 +5,7 @@
 :root{
   --acento:#B4532A;--acento-forte:#933F1C;--acento-suave:#F6E8E0;--acento-txt:#8C3B19;
   --fundo:#F3EEE3;--celula:#FFFFFF;--celula-2:#ECE6D9;
-  --texto:#111111;--texto-2:#625C53;--texto-3:#A9A196;
+  --texto:#111111;--texto-2:#625C53;--texto-3:#726B61;--acento-pequeno:#9A4422;
   --sep:rgba(17,17,17,.09);--trilho:rgba(17,17,17,.06);
   --verde:#2E7A4C;--verde-suave:#E4F1E8;--verde-vivo:#3E9A62;
   --vermelho:#B5352A;--vermelho-suave:#F8E5E2;
@@ -334,7 +334,7 @@ body.com-abas{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .abas a{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px 6px;border-radius:26px;color:var(--texto-2);font-size:10.5px;font-weight:600;min-height:54px}
 .abas a svg{width:23px;height:23px}
 .abas a span{white-space:nowrap}
-.abas a[aria-current=page]{color:var(--acento);background:var(--acento-suave)}
+.abas a[aria-current=page]{color:var(--acento-pequeno);background:var(--acento-suave)}
 .abas a:active{opacity:.6}
 .mov{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;padding:0 2px;cursor:pointer;color:var(--acento-txt);font-size:10.5px;font-weight:700;min-height:54px}
 .mov-ic{display:grid;place-items:center;width:46px;height:30px;margin:-4px 0 -3px;border-radius:15px;background:var(--acento);color:#fff;box-shadow:0 6px 16px rgba(147,63,28,.32);transition:transform .35s var(--curva),background .2s}
@@ -525,7 +525,7 @@ body.casa-cozinha .so-loja{display:none!important}
 .rz-m{margin-top:8px;min-height:40px;font-size:15px}
 .rz-q{font-variant-numeric:tabular-nums;white-space:nowrap}
 .rz-q.menos{color:var(--vermelho)}
-.link-btn{border:0;background:none;color:var(--acento);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:4px 0}
+.link-btn{border:0;background:none;color:var(--acento-pequeno);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:4px 0}
 /* listas com seleção */
 .lista-linhas li.com-sel{display:flex;align-items:stretch}
 .lista-linhas li.com-sel>button{flex:1;min-width:0}
@@ -660,7 +660,7 @@ body.casa-cozinha .so-loja{display:none!important}
 
 .insf-novaemb{display:flex;gap:8px;margin-top:8px}.insf-novaemb input{min-height:44px}.insf-novaemb #insf-eqtd{width:90px;flex:none}.insf-novaemb .btn{flex:none;min-height:44px;font-size:15px}
 .insf-novaemb #insf-ecod{flex:1;min-width:0;width:auto}.insf-novaemb #insf-eqtd{width:84px}
-.link-mini{display:inline-block;margin-top:8px;font-size:14px;color:var(--acento,#B4532A);font-weight:600;text-decoration:none}
+.link-mini{display:inline-block;margin-top:8px;font-size:14px;color:var(--acento-pequeno);font-weight:600;text-decoration:none}
 .l-esqueci{display:block;margin:14px auto 0;background:none;border:0;padding:10px;min-height:44px;cursor:pointer}
 .pin-pedido{color:var(--acento,#B4532A);font-weight:600}
 .aviso-bloco{margin-top:12px;padding:12px 14px;border-radius:14px;background:#FBEFE7;border:1px solid #EBC9B4}.aviso-bloco p{margin:0 0 10px;font-size:15px;line-height:1.4}.aviso-bloco .btn{min-height:44px;font-size:15px}
