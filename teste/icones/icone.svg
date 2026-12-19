@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#A8542E"/>
+  <!-- quartinha de barro com etiqueta de código de barras -->
+  <path d="M214 92h84v26c0 10 8 16 18 20 54 20 92 72 92 134 0 86-64 150-152 150S104 358 104 272c0-62 38-114 92-134 10-4 18-10 18-20z" fill="#FAF7F1"/>
+  <rect x="206" y="76" width="100" height="26" rx="8" fill="#FAF7F1"/>
+  <rect x="164" y="236" width="184" height="104" rx="14" fill="#A8542E"/>
+  <g fill="#FAF7F1">
+    <rect x="186" y="256" width="10" height="64"/><rect x="204" y="256" width="5" height="64"/>
+    <rect x="216" y="256" width="14" height="64"/><rect x="238" y="256" width="5" height="64"/>
+    <rect x="250" y="256" width="10" height="64"/><rect x="268" y="256" width="5" height="64"/>
+    <rect x="280" y="256" width="14" height="64"/><rect x="302" y="256" width="5" height="64"/>
+    <rect x="314" y="256" width="12" height="64"/>
+  </g>
+</svg>

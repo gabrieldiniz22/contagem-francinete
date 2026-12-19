@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F3EEE3">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.olaclick.app; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ethos">
+<title>Ethos Controle</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/favicon-64.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=20261219b">
+</head>
+<body>
+<div class="progresso" id="progresso" aria-hidden="true"></div>
+<div class="lento" id="lento" role="status" aria-live="polite" hidden>O servidor está lento, aguarde</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-transf" viewBox="0 0 24 24"><path d="M3 8h13l-3-3M21 16H8l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-contar" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-pistola" viewBox="0 0 24 24"><path d="M3 6h14l3 3v2H11l-1 7H6l1-7H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M20 7h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-teclado" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-balanca" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arquivo" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pedido" viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3zM9 11h6M9 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-chave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-grupo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mais-h" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-voltar-c" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.6v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-9-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-caixa" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- entrada -->
+<section id="v-login" class="login" hidden>
+  <div class="login-cartao">
+    <img src="icones/icone-192.png" alt="" class="login-icone" width="72" height="72">
+    <h1>Ethos Controle</h1>
+    <p class="login-sub" id="l-sub">Grupo Cevar</p>
+    <label for="l-nome">Quem está usando</label>
+    <select id="l-nome"><option value="">Carregando…</option></select>
+    <label for="l-pin">PIN</label>
+    <input id="l-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6">
+    <button class="btn pri cheio" id="l-entrar">Entrar</button>
+    <p class="aviso-txt erro" id="l-msg" role="alert"></p>
+    <button class="link-mini l-esqueci" id="l-esqueci" type="button">Esqueci meu PIN</button>
+  </div>
+</section>
+
+<!-- escolha da unidade, para quem trabalha em mais de uma -->
+<section id="v-unidade" class="login" hidden>
+  <div class="login-cartao un-cartao">
+    <img src="icones/icone-192.png" alt="" class="login-icone" width="72" height="72">
+    <h1 id="un-ola">Olá.</h1>
+    <p class="login-sub">Em qual unidade você vai trabalhar?</p>
+    <ul class="lista-linhas un-lista" id="un-lista"></ul>
+    <p class="aviso-txt" id="un-msg" role="status"></p>
+    <button class="btn neutro cheio" id="un-sair" style="margin-top:14px">Entrar com outro nome</button>
+  </div>
+</section>
+
+<!-- início e abas principais -->
+<section id="v-inicio" class="tela raiz" hidden>
+  <header class="topo">
+    <div class="topo-linha">
+      <span class="unidade" id="unidade">Casa Francinete</span>
+      <a href="#conta" class="avatar" id="avatar" aria-label="Conta"><span id="avatar-ini"></span><b class="ponto" id="avatar-ponto" hidden></b></a>
+    </div>
+    <h1 class="grande" id="tit-aba">Início</h1>
+  </header>
+  <main class="conteudo">
+    <div class="alerta" id="alerta-1" hidden></div>
+
+    <!-- Início -->
+    <div class="painel-aba" data-aba="inicio">
+      <h2 class="sec">Para você agora</h2>
+      <ul class="lista-linhas" id="tarefas"></ul>
+      <div id="rcz-bloco" class="so-cozinha" hidden>
+        <h2 class="sec" id="rcz-bloco-tit">Requisições</h2>
+        <ul class="lista-linhas" id="rcz-lista"></ul>
+      </div>
+      <div id="req-bloco" hidden>
+        <h2 class="sec">Requisições em andamento</h2>
+        <ul class="lista-linhas" id="reqs"></ul>
+      </div>
+      <div id="andamento-bloco" hidden>
+        <h2 class="sec">Transferências e contagens</h2>
+        <ul class="lista-linhas" id="andamento"></ul>
+      </div>
+    </div>
+
+    <!-- Gestão -->
+    <div class="painel-aba" data-aba="gestao">
+      <div id="pend-bloco" hidden>
+        <h2 class="sec">Aguardando sua aprovação</h2>
+        <ul class="lista-linhas" id="pendentes"></ul>
+      </div>
+      <div id="gestao">
+        <h2 class="sec">Operação</h2>
+        <ul class="lista-linhas">
+          <li class="so-cozinha"><a data-dica="Separação, txt do Cloudfy e histórico" href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao"><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-etiquetas" hidden><a href="#etiquetas"><svg class="ic"><use href="#i-etiqueta"/></svg><span class="txt"><strong>Etiquetas</strong><small>Nome, preço e código de barras sempre do último cadastro</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+        </ul>
+        <h2 class="sec">Cadastro</h2>
+        <ul class="lista-linhas">
+          <li id="li-produtos"><a data-dica="Cadastro, códigos de barras, requisição e controle de estoque" href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-insumos" hidden><a data-dica="O que pode ser pedido, com o código do Cloudfy" href="#insumos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Insumos</strong><small id="g-ins"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+        </ul>
+      </div>
+      <div id="hist-bloco">
+        <h2 class="sec">Histórico</h2>
+        <div class="modos quatro" id="hist-filtro" role="tablist" aria-label="Tipo de operação">
+          <button data-f="" role="tab" aria-selected="true">Tudo</button><button data-f="req" role="tab">Requisições</button><button data-f="transf" role="tab">Transferências</button><button data-f="inv" role="tab">Contagens</button>
+        </div>
+        <div class="hist-filtros">
+          <select id="hist-st" aria-label="Situação"><option value="">Qualquer situação</option><option value="andamento">Em andamento</option><option value="aguardando">Aguardando aprovação ou recebimento</option><option value="concluida">Concluídas</option><option value="cancelada">Canceladas</option></select>
+          <select id="hist-per" aria-label="Período"><option value="hoje">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="">Todo o período</option></select>
+        </div>
+        <input type="search" id="hist-busca" placeholder="Buscar por número, pessoa ou data (ex.: 03/12)" autocomplete="off">
+        <p class="hist-cont" id="hist-cont"></p>
+        <div id="historico"></div>
+      </div>
+    </div>
+
+    <!-- Conta -->
+    <div class="painel-aba" data-aba="conta">
+      <div class="cartao-conta">
+        <span class="avatar grande-av" id="avatar-2"></span>
+        <div><strong id="conta-nome"></strong><span id="quem"></span></div>
+      </div>
+      <h2 class="sec">Sincronização</h2>
+      <ul class="lista-linhas"><li><div class="linha-info"><svg class="ic"><use href="#i-ok"/></svg><span class="txt"><strong>Envio das leituras</strong><small id="conta-sync-txt"></small></span><span class="sync" id="sync-1"></span></div></li></ul>
+      <div id="conta-uni-b" hidden><h2 class="sec">Unidade</h2>
+      <ul class="lista-linhas"><li><button id="conta-trocar"><svg class="ic"><use href="#i-casa"/></svg><span class="txt"><strong id="conta-uni"></strong><small>Trocar de unidade</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li></ul></div>
+      <h2 class="sec">Leitor no Início</h2>
+      <label class="chave"><input type="checkbox" id="bipe-direto"> Abrir direto a última operação <small>para dias corridos: bipar um produto na tela inicial abre a última transferência ou contagem usada neste aparelho, sem perguntar</small></label>
+      <h2 class="sec">Segurança</h2>
+      <ul class="lista-linhas">
+        <li><a href="#pin"><svg class="ic"><use href="#i-chave"/></svg><span class="txt"><strong>Trocar meu PIN</strong></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+      </ul>
+      <button class="btn perigo cheio" id="sair" style="margin-top:24px">Sair deste aparelho</button>
+      <p class="rodape-conta">Ethos Controle</p>
+    </div>
+  </main>
+</section>
+
+<nav class="abas" id="abas" hidden aria-label="Navegação principal">
+  <a href="#inicio" data-aba="inicio"><svg><use href="#i-casa"/></svg><span>Início</span><b class="badge" hidden></b></a>
+  <button class="mov" id="mov" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="mov-ic"><svg><use href="#i-mais"/></svg></span><span>Movimentar</span></button>
+  <a href="#etiquetas" data-aba="etiquetas" class="aba-etq"><svg><use href="#i-etiqueta"/></svg><span>Etiquetas</span><b class="badge" hidden></b></a>
+  <a href="#gestao" data-aba="gestao"><svg><use href="#i-balanca"/></svg><span id="aba-gestao-rot">Gestão</span><b class="badge" hidden></b></a>
+  <a href="#conta" data-aba="conta"><svg><use href="#i-pessoa"/></svg><span>Conta</span><b class="badge" hidden></b></a>
+</nav>
+
+<!-- preparar contagem -->
+<section id="v-novo" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="n-tit">Nova transferência</strong><span id="n-sub">Estoque para Loja</span></div></header>
+  <main class="conteudo estreito">
+    <label class="rot" for="n-data">Data</label>
+    <input type="date" id="n-data" required>
+    <p class="ajuda">Informe a data a que este lançamento se refere.</p>
+
+    <label class="rot" for="n-nome">Nome (opcional)</label>
+    <input type="text" id="n-nome" maxlength="60" autocomplete="off" placeholder="Ex.: Inventário de Brutos">
+    <p class="ajuda">Com nome, vira uma operação separada das outras do mesmo dia e local.</p>
+
+    <fieldset id="n-dir-bloco"><legend class="rot">De onde sai</legend>
+      <div class="opcoes sem-ic" id="n-de"></div>
+      <p class="rot">Para onde vai</p>
+      <div class="opcoes sem-ic" id="n-para"></div>
+    </fieldset>
+
+    <fieldset id="n-local-bloco"><legend class="rot">Local</legend>
+      <div class="opcoes sem-ic" id="n-local"></div>
+    </fieldset>
+
+    <fieldset><legend class="rot">Como vai ler os produtos</legend>
+      <div class="opcoes" id="n-modo">
+        <label class="opcao"><input type="radio" name="modo" value="pistola"><svg><use href="#i-pistola"/></svg><span><strong>Pistola</strong><small>Leitor de código de barras</small></span></label>
+        <label class="opcao"><input type="radio" name="modo" value="camera"><svg><use href="#i-camera"/></svg><span><strong>Celular</strong><small>Câmera lê o código</small></span></label>
+        <label class="opcao"><input type="radio" name="modo" value="digitar"><svg><use href="#i-teclado"/></svg><span><strong>Digitar</strong><small>Código ou nome do produto</small></span></label>
+      </div>
+    </fieldset>
+    <p class="aviso-txt erro" id="n-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio" id="n-ir">Começar</button></footer>
+</section>
+
+<!-- leitura -->
+<section id="v-leitura" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Início</a><div class="barra-tit"><strong id="r-tit" role="button" tabindex="0" data-dica="Tocar para dar um nome"></strong><span id="r-sub"></span></div><div class="barra-dir"><span class="sync" id="sync-2"></span><button class="ger" id="r-txt" type="button" aria-label="Baixar txt" data-dica="Baixar txt" hidden><svg><use href="#i-baixar"/></svg></button><button class="ger" id="r-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <main class="conteudo leitura">
+    <div class="alerta" id="alerta-2" hidden></div>
+    <div class="pedido" id="pedido" hidden><div class="pedido-cab"><h2 class="sec">Pedido</h2><span id="pedido-prog"></span></div><ul class="lidos" id="pedido-lista"></ul></div>
+    <div class="trava" id="trava" hidden>
+      <strong id="trava-tit">Finalizado parcialmente</strong>
+      <span id="trava-txt"></span>
+      <div class="trava-adm" id="trava-adm" hidden>
+        <button class="btn pri cheio" id="t-txt"><svg><use href="#i-baixar"/></svg>Baixar txt para o Cloudfy</button>
+        <button class="btn cheio" id="t-rev">Revisar e alterar quantidades</button>
+      </div>
+      <button class="btn pri cheio" id="reabrir">Reabrir para alterar</button>
+    </div>
+    <div id="area-leitura">
+    <div class="modos" id="modos-leitura" role="tablist" aria-label="Forma de leitura">
+      <button data-modo="pistola" role="tab"><svg><use href="#i-pistola"/></svg>Pistola</button>
+      <button data-modo="camera" role="tab"><svg><use href="#i-camera"/></svg>Celular</button>
+      <button data-modo="digitar" role="tab"><svg><use href="#i-teclado"/></svg>Digitar</button>
+    </div>
+
+    <div class="painel" id="p-pistola">
+      <label class="pistola" id="pistola-caixa" for="codigo">
+        <span class="luz"></span>
+        <span class="pistola-txt" id="pistola-txt">Pronto para bipar</span>
+        <input id="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="Leitura da pistola">
+      </label>
+    </div>
+
+    <div class="painel" id="p-camera">
+      <div class="visor" id="visor"><div id="reader"></div><div class="visor-carregando" id="visor-carr"><span class="giro"></span>Abrindo a câmera</div></div><p class="visor-dica" id="visor-dica">Toque em Ler código e aponte para a etiqueta</p>
+      <label class="chave"><input type="checkbox" id="continuo"> Leitura contínua <small>lê sem precisar tocar, ideal para prateleiras organizadas</small></label>
+    </div>
+
+    <div class="painel" id="p-digitar">
+      <input id="dig" type="search" enterkeyhint="next" autocomplete="off" placeholder="Nome, código ou código de barras" aria-label="Buscar produto" aria-controls="qres">
+      <ul class="res" id="qres" role="listbox"></ul>
+      <p class="ajuda" id="dig-ajuda">Digite e tecle Enter para escolher o primeiro da lista (setas trocam). Depois digite a quantidade e Enter de novo para somar na contagem.</p>
+    </div>
+
+    <input type="hidden" id="mult" value="1">
+
+    </div>
+    <div class="ultimo" id="ultimo" aria-live="polite"><div class="u-nome">Nenhuma leitura ainda</div><div class="u-det">O último produto lido aparece aqui</div><div class="u-qt"></div></div>
+
+    <div class="nr" id="nr-bloco" hidden><strong>Códigos não cadastrados</strong><span id="nr"></span><small>Não entraram na contagem. A gestão recebe a lista para ligar ao produto certo e somar depois. Separe o produto.</small></div>
+
+    <div class="lidos-cab"><h2 class="sec" id="lidos-tit">Lidos por você</h2><span id="resumo"></span></div>
+    <ul class="lidos" id="lista"></ul>
+    <button class="btn cheio finalizar" id="r-final">Terminei · Finalizar</button>
+    <button class="link-cancelar" id="r-cancel" hidden>Cancelar esta contagem</button>
+  </main>
+  <footer class="rodape" id="rodape-cam" hidden><button class="btn pri cheio grande" id="ler">Ler código</button></footer>
+</section>
+
+<!-- finalizar -->
+<section id="v-finalizar" class="tela" hidden>
+  <header class="barra"><a href="#leitura" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Finalizar</strong><span id="f-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <div class="ultimo"><div class="u-nome" id="f-tit"></div><div class="u-det" id="f-det"></div><div class="u-qt" id="f-un"></div></div>
+    <p class="aviso-txt erro" id="f-pend" role="alert"></p>
+    <div id="f-nr" hidden>
+      <h2 class="sec">Códigos não cadastrados</h2>
+      <div class="nr"><strong id="f-nr-lista"></strong><small>Ainda não entram no arquivo. A gestão recebe a lista para ligar cada código ao produto certo e somar à contagem.</small></div>
+      <label class="chave"><input type="checkbox" id="f-nr-ok"> Separei esses produtos</label>
+    </div>
+    <h2 class="sec">Confira o que foi lido</h2>
+    <p class="ajuda" id="f-pessoas"></p>
+    <ul class="lidos" id="f-lista"></ul>
+    <p class="ajuda">A contagem fica como Finalizado parcialmente e bloqueada, aguardando a aprovação do administrador. Até a aprovação, qualquer pessoa da equipe pode reabrir para corrigir.</p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="f-ok">Confirmar e finalizar</button></footer>
+</section>
+
+<!-- nova requisição -->
+<section id="v-reqnova" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Nova requisição</strong><span>Para o estoque separar</span></div></header>
+  <main class="conteudo estreito">
+    <label class="rot" for="rq-busca">Produto</label>
+    <input id="rq-busca" placeholder="Busque pelo nome ou bipe o código" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <ul class="res" id="rq-res"></ul>
+    <p class="ajuda">Toque na quantidade para mudar.</p>
+    <div class="lidos-cab"><h2 class="sec">Itens pedidos</h2><span id="rq-resumo"></span></div>
+    <ul class="lidos" id="rq-itens"></ul>
+    <label class="rot" for="rq-obs">Observação</label>
+    <textarea id="rq-obs" class="obs" placeholder="Opcional. Ex.: para a vitrine da entrada"></textarea>
+    <p class="aviso-txt erro" id="rq-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="rq-enviar">Enviar requisição</button></footer>
+</section>
+
+<!-- requisição -->
+<section id="v-req" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rd-tit">Requisição</strong><span id="rd-sub"></span></div><div class="barra-dir"><button class="ger" id="rd-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <ol class="etapas quatro" id="rd-etapas" aria-label="Situação">
+      <li data-st="pendente"><span></span>Pedida</li>
+      <li data-st="em_separacao"><span></span>Em separação</li>
+      <li data-st="liberada"><span></span>A caminho</li>
+      <li data-st="recebida"><span></span>Recebida</li>
+    </ol>
+    <p class="ajuda" id="rd-info"></p>
+    <div class="nr" id="rd-faltas" hidden></div>
+    <div class="lidos-cab"><h2 class="sec" id="rd-cab">Itens</h2><span id="rd-resumo"></span></div>
+    <ul class="lidos" id="rd-itens"></ul>
+    <p class="ajuda" id="rd-obs"></p>
+    <div id="rd-devolver" hidden>
+      <label class="rot" for="rd-motivo">O que precisa ser corrigido</label>
+      <textarea id="rd-motivo" class="obs" placeholder="Ex.: veio 5 Gabriela 300ml, pedi 6"></textarea>
+    </div>
+    <div class="botoes">
+      <button class="btn pri" id="rd-acao" hidden></button>
+      <button class="btn" id="rd-dev" hidden>Devolver para correção</button>
+    </div>
+    <div class="botoes" id="rd-adm" hidden>
+      <button class="btn pri" id="rd-txt" hidden><svg><use href="#i-baixar"/></svg>Baixar txt</button>
+      <button class="btn" id="rd-rev" hidden>Revisar quantidades</button>
+    </div>
+    <button class="link-cancelar" id="rd-cancel" hidden>Cancelar requisição</button>
+    <p class="aviso-txt erro" id="rd-msg" role="alert"></p>
+  </main>
+</section>
+
+<!-- trocar PIN -->
+<section id="v-pin" class="tela" hidden>
+  <header class="barra"><a href="#conta" class="voltar" id="pn-voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Conta</a><div class="barra-tit"><strong>Trocar meu PIN</strong></div></header>
+  <main class="conteudo estreito">
+    <p class="pn-aviso" id="pn-aviso" hidden>Administrador e gerente passam a usar PIN de 6 números. Crie o seu para continuar.</p>
+    <label class="rot" for="pn-atual">PIN atual</label><input id="pn-atual" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label class="rot" for="pn-novo" id="pn-rot-novo">Novo PIN (4 a 6 números)</label><input id="pn-novo" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label class="rot" for="pn-conf">Repita o novo PIN</label><input id="pn-conf" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <p class="aviso-txt erro" id="pn-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="pn-ok">Salvar novo PIN</button><button class="link-mini pn-sair" id="pn-sair" type="button" hidden>Sair</button></footer>
+</section>
+
+<!-- etiquetas -->
+<section id="v-etiquetas" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Etiquetas</strong><span id="et-sub"></span></div><div class="barra-dir"><button class="ger" id="et-limpar" type="button" hidden aria-label="Limpar a fila" data-dica="Limpar a fila"><svg><use href="#i-lixo"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <div class="modos" id="et-modo" role="tablist" aria-label="Como gerar as etiquetas">
+      <button data-m="produtos" role="tab" aria-selected="true"><svg><use href="#i-etiqueta"/></svg>Escolher produtos</button>
+      <button data-m="pdf" role="tab" aria-selected="false"><svg><use href="#i-arquivo"/></svg>PDF do Cloudfy</button>
+    </div>
+    <div id="et-p-pdf" hidden>
+      <p class="aviso-txt fixo">Para etiquetas geradas no Cloudfy, como as da entrada de uma NFe. Envie o PDF aqui e imprima em qualquer aparelho com acesso a Etiquetas, do jeito que o Cloudfy gerou.</p>
+      <label class="btn pri cheio" for="et-pdf-arq" id="et-pdf-env"><svg><use href="#i-arquivo"/></svg>Enviar PDF do Cloudfy</label><input type="file" id="et-pdf-arq" accept="application/pdf,.pdf" hidden>
+      <h2 class="sec">Para imprimir</h2>
+      <ul class="lista-linhas" id="et-pdfs"></ul>
+    </div>
+    <div id="et-p-prod">
+    <div class="aviso-bloco" id="et-aviso"></div>
+    <div class="et-cfg">
+      <div id="et-fab-bloco" hidden><label class="rot" for="et-fab">Data de fabricação</label><input type="date" id="et-fab"></div>
+    </div>
+    <input type="search" id="et-busca" placeholder="Nome ou código do produto" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+    <div class="et-sel-barra" id="et-sel-barra" hidden><button class="link-mini" id="et-todos" type="button">Marcar todos</button><button class="btn pri" id="et-add" type="button" disabled>Adicionar</button></div>
+    <ul class="lista-linhas et-res" id="et-res"></ul>
+    <p class="rot" id="et-resumo"></p>
+    <ul class="lidos" id="et-fila"></ul>
+    <div class="et-dados" id="et-dados" hidden>
+      <h2 class="sec" id="et-dados-tit">Preços</h2>
+      <p class="aviso-txt" id="et-dados-txt"></p>
+      <div class="botoes"><button class="btn neutro" id="et-modelo" type="button"><svg><use href="#i-baixar"/></svg>Baixar planilha</button><label class="btn pri" for="et-arq"><svg><use href="#i-arquivo"/></svg>Enviar planilha</label><input type="file" id="et-arq" accept=".csv,.txt,.xls,.xlsx" hidden></div>
+    </div>
+    <div id="et-previa-bloco" hidden><p class="rot">Prévia da primeira etiqueta</p><div class="et-previa" id="et-previa"></div></div>
+    </div>
+  </main>
+  <footer class="rodape" id="et-rodape-bar"><button class="btn pri cheio grande" id="et-imprimir" disabled>Imprimir</button></footer>
+</section>
+
+<!-- conferência -->
+<section id="v-conferencia" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Conferência</strong><span>Contado contra o saldo do Cloudfy</span></div></header>
+  <main class="conteudo">
+    <div class="grade2">
+      <div id="c-contagens" class="grade2" style="grid-column:1/-1;margin:0"></div>
+      <div style="grid-column:1/-1"><label class="rot" for="c-posicao">Saldo do sistema</label><select id="c-posicao"></select><a class="link-mini" href="#posicao">Importar posição de estoque do Cloudfy</a></div>
+      <div><label class="rot" for="c-grupo">Grupo</label><select id="c-grupo"></select></div>
+      <div><label class="rot" for="c-ver">Mostrar</label><select id="c-ver"><option value="div">Só divergências</option><option value="todos">Todos</option></select></div>
+    </div>
+    <label class="chave"><input type="checkbox" id="c-zero" checked> Produtos não lidos do grupo contam como zero <small>use quando o grupo foi contado por inteiro</small></label>
+    <button class="btn pri" id="c-ir">Conferir</button>
+    <p class="ajuda" id="c-pos"></p>
+    <div class="kpis" id="c-kpis"></div>
+    <table class="tab stack"><thead><tr id="c-cab"><th>Produto</th><th class="n">Contado</th><th class="n">Sistema</th><th class="n">Diferença</th></tr></thead><tbody id="c-tab"></tbody></table>
+  </main>
+</section>
+
+<!-- exportar -->
+<section id="v-exportar" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Revisão</strong><span>Aprovar e gerar o arquivo</span></div></header>
+  <main class="conteudo estreito">
+    <label class="rot" for="e-ses">Operação</label>
+    <select id="e-ses"></select>
+    <ol class="etapas" id="e-etapas" aria-label="Situação">
+      <li data-st="aberta"><span></span>Em aberto</li>
+      <li data-st="finalizada"><span></span>Finalizado parcialmente</li>
+      <li data-st="aprovada"><span></span>Totalmente finalizada</li>
+    </ol>
+    <p class="ajuda" id="e-status"></p>
+    <div class="cartao-res"><p id="e-info"></p></div>
+    <div class="botoes">
+      <button class="btn pri" id="e-imp">Aprovar</button>
+      <button class="btn" id="e-final">Finalizar agora</button>
+      <button class="btn" id="e-reabrir">Reabrir</button>
+      <button class="btn perigo" id="e-cancel">Cancelar</button>
+    </div>
+    <p class="aviso-txt" id="e-msg" role="status"></p>
+
+    <div id="e-arquivo" hidden>
+      <h2 class="sec">Arquivo para o Cloudfy</h2>
+      <div id="e-zeros" hidden>
+        <label class="chave"><input type="checkbox" id="e-zero"> Incluir com zero os produtos não lidos de um grupo</label>
+        <label class="rot" for="e-grupo">Grupo contado por inteiro</label><select id="e-grupo"></select>
+      </div>
+      <button class="btn pri cheio" id="e-gerar" style="margin-top:12px">Gerar arquivo</button>
+      <textarea id="e-saida" readonly placeholder="O conteúdo do arquivo aparece aqui"></textarea>
+      <div class="botoes"><button class="btn" id="e-baixar" disabled>Baixar .txt</button><button class="btn" id="e-copiar" disabled>Copiar</button></div>
+      <p class="ajuda" id="e-aviso"></p>
+    </div>
+  </main>
+</section>
+
+<!-- produtos -->
+<section id="v-nc" class="tela" hidden>
+  <header class="barra"><a href="#produtos" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Produtos</a><div class="barra-tit"><strong>Códigos sem cadastro</strong><span id="nc-sub"></span></div><div class="barra-dir"><button class="ger" id="nc-copiar" type="button" aria-label="Copiar lista" data-dica="Copiar lista"><svg><use href="#i-arquivo"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Códigos lidos que não estão no cadastro. Ligue cada um ao produto certo: o código de barras entra no cadastro do Ethos e as leituras somam nas operações em que apareceu. Depois, cadastre o mesmo código no Cloudfy.</p>
+    <div class="nc-sel" id="nc-sel" hidden><label class="chave"><input type="checkbox" id="nc-todos"> Selecionar todos</label><button class="btn perigo-cheio" id="nc-ign-sel" type="button" disabled>Ignorar selecionados</button></div>
+    <ul class="lista-linhas" id="nc-lista"></ul>
+  </main>
+</section>
+
+<div class="folha" id="ncv" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="ncv-tit">
+    <p class="folha-tit" id="ncv-tit">Ligar código</p>
+    <p class="ajuda" id="ncv-sub"></p>
+    <input id="ncv-busca" type="search" placeholder="Nome ou código do produto" autocomplete="off">
+    <ul class="lista-linhas" id="ncv-res" style="margin-top:8px;max-height:46vh;overflow:auto"></ul>
+    <label class="rot" for="ncv-qtd" style="margin-top:12px">Cada leitura deste código vale</label>
+    <div class="ncv-qtd"><input id="ncv-qtd" type="number" inputmode="numeric" min="1" max="9999" value="1"><span>unidade(s) do produto</span></div>
+    <p class="ajuda">Use mais de 1 para etiqueta de embalagem (ex.: saco com 10 porções). Assim o código vira uma embalagem do produto, e o código da unidade continua o mesmo.</p>
+    <label class="chave" style="margin-top:10px"><input type="checkbox" id="ncv-somar" checked> Somar as leituras às operações</label>
+    <button class="btn neutro cheio" id="ncv-fechar" style="margin-top:12px">Cancelar</button>
+  </div>
+</div>
+
+<section id="v-txtg" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Grupos no txt</strong><span id="txtg-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Nas requisições e transferências, só os itens dos grupos marcados vão para o txt do Cloudfy. Os outros recebem tratamento do próprio Cloudfy. O inventário não é filtrado. Sem nenhum grupo marcado, tudo vai para o txt.</p>
+    <input id="txtg-busca" type="search" placeholder="Buscar grupo" autocomplete="off" style="width:100%;margin-top:8px">
+    <ul class="lista-linhas" id="txtg-lista" style="margin-top:10px"></ul>
+    <button class="btn pri cheio" id="txtg-salvar" type="button" style="margin-top:14px">Salvar</button>
+  </main>
+</section>
+
+<section id="v-emb" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Embalagens</strong><span id="emb-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Um código de barras de embalagem soma várias unidades do produto de uma vez. Ex.: a etiqueta do saco a vácuo com 10 porções de P. CAMARAO 100g. Bipar a etiqueta conta 10 porções; o código da porção continua contando 1.</p>
+    <div id="emb-form">
+      <label class="rot" for="emb-cod">Código de barras da embalagem</label>
+      <input id="emb-cod" type="text" inputmode="numeric" autocomplete="off" placeholder="Bipe ou digite a etiqueta">
+      <label class="rot" for="emb-busca">Produto (a unidade que você controla)</label>
+      <input id="emb-busca" type="search" autocomplete="off" placeholder="Nome ou código do produto">
+      <ul class="lista-linhas" id="emb-res" style="margin-top:6px;max-height:40vh;overflow:auto"></ul>
+      <p class="emb-escolhido" id="emb-escolhido" hidden></p>
+      <label class="rot" for="emb-qtd">Unidades por embalagem</label>
+      <input id="emb-qtd" type="number" inputmode="decimal" min="2" max="9999" value="10">
+      <button class="btn pri cheio" id="emb-salvar" type="button" style="margin-top:14px">Salvar embalagem</button>
+    </div>
+    <h2 class="sec">Cadastradas</h2>
+    <ul class="lista-linhas" id="emb-lista"></ul>
+  </main>
+</section>
+
+<section id="v-produtos" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Produtos</strong><span id="p-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <div id="p-inicio">
+      <ul class="lista-linhas" style="margin-top:12px"><li><div class="linha-info"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong id="p-info"></strong><small id="p-ultima"></small></span></div></li></ul>
+      <label class="btn pri cheio arquivo" style="margin-top:12px">Enviar lista de produtos<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="p-arq"></label>
+      <p class="ajuda">Aceita a exportação do Cloudfy ou qualquer planilha (CSV, TXT ou Excel), com as colunas em qualquer ordem. O app reconhece código, nome, grupo, código de barras e estoque, mostra o que vai mudar e só grava quando você confirmar. Produtos que não estão na lista continuam como estão.</p>
+      <div class="alerta" id="p-suspeitos" hidden></div>
+      <button class="link-cancelar" id="p-desfazer" hidden>Desfazer a última atualização</button>
+      <p class="aviso-txt" id="p-msg" role="status"></p>
+      <ul class="lista-linhas" id="p-nc-li" style="margin-top:12px" hidden><li><a href="#nao-cadastrados"><svg class="ic"><use href="#i-alerta"/></svg><span class="txt"><strong id="p-nc-t"></strong><small>Lidos nas operações e não encontrados no cadastro. Ligue cada um ao produto certo.</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li></ul>
+      <h2 class="sec">Cadastro</h2>
+      <input type="search" id="p-busca" placeholder="Buscar por nome, código ou código de barras" autocomplete="off">
+      <div class="cp-chips" id="p-filtro" style="margin-top:10px"></div>
+      <ul class="lista-linhas" id="p-lista" style="margin-top:8px"></ul>
+      <p class="ajuda" id="p-lista-nota"></p>
+      <button class="link-cancelar so-cozinha" id="p-imp-req" style="color:var(--texto-2)">Importar uma lista de requisição inteira (cadastro inicial)</button>
+      <h2 class="sec">Mais de um código de barras</h2>
+      <p class="ajuda" style="margin-bottom:8px">Todos os códigos somam no mesmo produto.</p>
+      <table class="tab stack"><thead><tr><th>Produto</th><th>Código</th><th>Códigos de barras</th></tr></thead><tbody id="p-multi"></tbody></table>
+    </div>
+    <div id="p-prev" hidden>
+      <p class="sobre" id="pv-arq"></p>
+      <p class="alerta" id="pv-aviso" hidden></p>
+      <div class="kpis" id="pv-kpis"></div>
+      <h2 class="sec">Colunas reconhecidas</h2>
+      <ul class="lista-linhas" id="pv-mapa"></ul>
+      <p class="ajuda">Se alguma estiver errada, escolha a coluna certa. A prévia se atualiza na hora.</p>
+      <label class="chave"><input type="checkbox" id="pv-subst"> Lista completa: tirar do app o que não está nela <small>Use com a exportação completa de produtos ativos do Cloudfy para limpar cadastros antigos ou errados. A lista atual fica guardada e dá para desfazer.</small></label>
+      <div id="pv-alertas"></div>
+      <div id="pv-novos-b" hidden><h2 class="sec" id="pv-novos-t">Novos</h2><ul class="lista-linhas" id="pv-novos"></ul></div>
+      <div id="pv-alt-b" hidden><h2 class="sec" id="pv-alt-t">Atualizados</h2><ul class="lista-linhas" id="pv-alt"></ul></div>
+      <p class="aviso-txt erro" id="pv-msg" role="alert"></p>
+      <button class="link-cancelar" id="pv-cancel" style="color:var(--texto-2)">Cancelar, não gravar nada</button>
+    </div>
+  </main>
+  <footer class="rodape" id="pv-rodape" hidden><button class="btn pri cheio grande" id="pv-ok">Gravar atualização</button></footer>
+</section>
+
+<!-- revisar quantidades (gestão) -->
+<section id="v-revisar" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar" id="rv-voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rv-tit">Revisar</strong><span id="rv-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda" style="margin-top:12px">Toque na quantidade para corrigir. Vale na hora, inclusive no txt, e fica registrado como ajuste da gestão. Zero tira o produto.</p>
+    <label class="rot" for="rv-busca">Adicionar produto</label>
+    <input id="rv-busca" type="search" placeholder="Nome, código ou código de barras" autocomplete="off">
+    <ul class="res" id="rv-res"></ul>
+    <div class="lidos-cab"><h2 class="sec">Quantidades</h2><span id="rv-resumo"></span></div>
+    <ul class="lidos" id="rv-lista"></ul>
+    <p class="ajuda" id="rv-pessoas"></p>
+    <p class="aviso-txt erro" id="rv-msg" role="alert"></p>
+  </main>
+</section>
+
+<!-- posição de estoque (gestão) -->
+<section id="v-posicao" class="tela" hidden>
+  <header class="barra"><a href="#conferencia" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Conferência</a><div class="barra-tit"><strong>Posição de estoque</strong><span id="ps-sub">Relatórios do Cloudfy</span></div></header>
+  <main class="conteudo">
+    <div id="ps-inicio">
+      <label class="btn pri cheio arquivo" style="margin-top:12px">Enviar relatório de posição<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" id="ps-arq"></label>
+      <p class="ajuda">Exporte a posição de estoque atual no Cloudfy (CSV, TXT ou Excel) e envie aqui. Cada envio fica guardado com data e hora, e os anteriores continuam disponíveis.</p>
+      <p class="aviso-txt" id="ps-msg" role="status"></p>
+      <div id="ps-analise" hidden>
+        <label class="rot" for="ps-sel">Posição</label>
+        <select id="ps-sel"></select>
+        <div class="kpis" id="ps-kpis"></div>
+        <div class="grade2">
+          <div><label class="rot" for="ps-ver">Mostrar</label><select id="ps-ver"><option value="">Todos</option><option value="neg">Saldo negativo</option><option value="zero">Zerados</option><option value="pos">Com saldo</option><option value="fora">Fora do cadastro do Ethos</option><option value="dif">Mudaram desde a posição anterior</option></select></div>
+          <div><label class="rot" for="ps-ord">Ordenar</label><select id="ps-ord"><option value="nome">Nome</option><option value="maior">Maior saldo</option><option value="menor">Menor saldo</option><option value="valor">Maior valor</option></select></div>
+          <div><label class="rot" for="ps-grupo">Grupo</label><select id="ps-grupo"></select></div>
+          <div id="ps-local-c"><label class="rot" for="ps-local">Local</label><select id="ps-local"></select></div>
+        </div>
+        <input type="search" id="ps-busca" placeholder="Buscar produto ou código" autocomplete="off" style="margin-top:12px">
+        <p class="hist-cont" id="ps-cont"></p>
+        <table class="tab stack"><thead><tr><th>Produto</th><th id="ps-th-local">Local</th><th class="n">Saldo</th><th class="n" id="ps-th-ant">Anterior</th><th class="n" id="ps-th-val">Valor</th></tr></thead><tbody id="ps-tab"></tbody></table>
+        <button class="hist-mais" id="ps-mais" hidden>Mostrar mais</button>
+        <button class="btn cheio" id="ps-conf" style="margin-top:16px">Conferir esta posição com uma contagem</button>
+      </div>
+    </div>
+    <div id="ps-prev" hidden>
+      <p class="sobre" id="psv-arq" style="overflow-wrap:anywhere"></p>
+      <p class="alerta" id="psv-aviso" hidden></p>
+      <label class="rot" for="psv-local">De qual estoque é este relatório?</label>
+      <select id="psv-local"><option value="">Escolha o local</option></select>
+      <div class="kpis" id="psv-kpis"></div>
+      <h2 class="sec">Colunas reconhecidas</h2>
+      <ul class="lista-linhas" id="psv-mapa"></ul>
+      <p class="ajuda">Se alguma estiver errada, escolha a coluna certa. A prévia se atualiza na hora.</p>
+      <div id="psv-alertas"></div>
+      <p class="aviso-txt erro" id="psv-msg" role="alert"></p>
+      <button class="link-cancelar" id="psv-cancel" style="color:var(--texto-2)">Cancelar, não gravar nada</button>
+    </div>
+  </main>
+  <footer class="rodape" id="psv-rodape" hidden><button class="btn pri cheio grande" id="psv-ok">Gravar posição</button></footer>
+</section>
+
+<!-- sugestão de compra (gestão) -->
+<section id="v-compras" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Sugestão de compra</strong><span id="cp-sub"></span></div></header>
+  <main class="conteudo">
+    <p class="aviso-txt" id="cp-msg" role="status"></p>
+    <div id="cp-vazio" class="vazio-aba" hidden><strong>Nenhum item controlado ainda</strong><span>Importe o cadastro de compras para começar: o arquivo cadastro-compras-inicial.csv ou a sua planilha Estoque_Min_Max (aba Cálculos).</span><label class="btn pri arquivo" style="margin-top:12px">Importar cadastro<input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp-1"></label></div>
+    <div id="cp-corpo" hidden>
+      <div class="grade2">
+        <div><label class="rot" for="cp-pos">Estoque atual</label><select id="cp-pos"></select></div>
+        <div><label class="rot rot-vazio">&nbsp;</label><label class="btn arquivo cheio cp-enviar">Enviar Posição Geral<input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-arq"></label></div>
+      </div>
+      <div class="cp-par">
+        <div><label class="rot" for="cp-cob">Cobertura (dias)</label><input id="cp-cob" type="number" inputmode="numeric" min="1" max="180"></div>
+        <div><label class="rot" for="cp-lead">Entrega (dias)</label><input id="cp-lead" type="number" inputmode="numeric" min="0" max="60"></div>
+      </div>
+      <p class="ajuda" id="cp-formula"></p>
+      <div class="kpis" id="cp-kpis"></div>
+      <div class="modos" id="cp-ver" role="tablist" aria-label="Mostrar">
+        <button data-v="todos" role="tab" aria-selected="true">Todos</button><button data-v="comprar" role="tab">A comprar</button><button data-v="minimo" role="tab">Abaixo do mínimo</button>
+      </div>
+      <div class="hist-filtros"><select id="cp-forn" aria-label="Fornecedor"></select><input type="search" id="cp-busca" placeholder="Buscar produto" autocomplete="off" style="margin:0;min-height:44px;font-size:15px"></div>
+      <div id="cp-lista"></div>
+      <details class="cp-ajustes"><summary>Ajustes da base de cálculo</summary>
+      <p class="ajuda">A base já vem pronta: todos os produtos da loja, cada um ligado ao fornecedor de quem foi comprado, com lote e consumo pelas vendas. Use estas opções para ligar fornecedores com um histórico de compras maior, atualizar o consumo com vendas mais recentes ou trocar a base inteira.</p>
+      <p class="rot" style="margin:6px 16px 8px">Grupos na análise</p>
+      <p class="ajuda" style="margin:0 16px 10px">Toque para tirar ou devolver um grupo inteiro. Os grupos desmarcados não aparecem na lista nem nos pedidos.</p>
+      <div class="cp-chips cp-grupos" id="cp-grupos"></div>
+      <ul class="lista-linhas">
+        <li><button id="cp-add"><svg class="ic"><use href="#i-mais"/></svg><span class="txt"><strong>Adicionar produto ao controle</strong><small id="cp-total-itens"></small></span></button></li>
+        <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Ligar fornecedores pelas compras</strong><small>Envie o Relatório de compras por período e fornecedor do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vinc"></label></li>
+        <li><label class="cp-imp"><svg class="ic"><use href="#i-contar"/></svg><span class="txt"><strong>Atualizar consumo pelas vendas</strong><small id="cp-vendas-info">Envie o Relatório de vendas por data do Cloudfy</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-vendas"></label></li>
+        <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Importar cadastro</strong><small>Substitui o cadastro inteiro; o anterior fica guardado na planilha</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="cp-imp"></label></li>
+      </ul>
+      <div id="cp-busca-add" hidden><input id="cp-add-q" type="search" placeholder="Nome, código ou código de barras" autocomplete="off" style="margin-top:12px"><ul class="res" id="cp-add-res"></ul></div>
+      </details>
+      <div id="cp-peds-b" hidden><h2 class="sec">Pedidos registrados</h2><ul class="lista-linhas" id="cp-peds"></ul></div>
+    </div>
+  </main>
+</section>
+
+<div class="folha" id="pdf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="pdf-tit">
+    <p class="folha-tit" id="pdf-tit">Pedido</p>
+    <p class="folha-sub" id="pdf-sub"></p>
+    <div class="grade2"><div><label class="rot" for="pdf-contato" style="margin-top:0">Falar com</label><input id="pdf-contato" placeholder="Nome do contato" autocomplete="off"></div><div><label class="rot" for="pdf-tel" style="margin-top:0">WhatsApp</label><input id="pdf-tel" inputmode="tel" placeholder="82 99999-0000" autocomplete="off"></div></div>
+    <textarea id="pdf-txt" class="pdf-txt" aria-label="Texto do pedido"></textarea>
+    <div class="botoes"><button class="btn pri" id="pdf-copiar">Copiar texto</button><button class="btn" id="pdf-wa">Abrir no WhatsApp</button></div>
+    <p class="aviso-txt" id="pdf-msg" role="status"></p>
+    <button class="btn neutro cheio" id="pdf-fechar" style="margin-top:8px">Fechar</button>
+  </div>
+</div>
+
+<div class="folha" id="vdf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="vdf-tit">
+    <p class="folha-tit" id="vdf-tit">Atualizar consumo</p>
+    <p class="folha-sub" id="vdf-sub"></p>
+    <div class="kpis" id="vdf-kpis"></div>
+    <p class="ajuda" style="margin:0 4px 8px" id="vdf-leg">Maiores mudanças no máximo (com a cobertura atual):</p>
+    <ul class="lista-linhas" id="vdf-lista"></ul>
+    <p class="ajuda" id="vdf-nota"></p>
+    <button class="btn pri cheio" id="vdf-ok" style="margin-top:12px">Atualizar o cadastro</button>
+    <p class="aviso-txt erro" id="vdf-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="vdf-fechar" style="margin-top:8px">Cancelar</button>
+  </div>
+</div>
+
+<div class="folha" id="cif" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="cif-tit">
+    <p class="folha-tit" id="cif-tit">Item</p>
+    <p class="folha-sub" id="cif-sub"></p>
+    <label class="rot" for="cif-f" style="margin-top:0">Fornecedor</label><div class="cp-chips" id="cif-fs"></div><input id="cif-f" list="cif-fl" autocomplete="off" placeholder="Nome do fornecedor"><datalist id="cif-fl"></datalist>
+    <div class="grade2">
+      <div><label class="rot" for="cif-cd">Consumo por dia</label><input id="cif-cd" inputmode="decimal"></div>
+      <div><label class="rot" for="cif-dp">Desvio por dia</label><input id="cif-dp" inputmode="decimal"></div>
+      <div><label class="rot" for="cif-lote">Lote / caixa</label><input id="cif-lote" inputmode="numeric" placeholder="sem lote"></div>
+      <div><label class="rot" for="cif-max">Máximo fixo</label><input id="cif-max" inputmode="numeric" placeholder="calculado"></div>
+      <div><label class="rot" for="cif-min">Mínimo fixo</label><input id="cif-min" inputmode="numeric" placeholder="calculado"></div>
+    </div>
+    <p class="ajuda">Mínimo e máximo fixos substituem o cálculo. Use para itens sem venda no período ou de baixo giro.</p>
+    <div class="botoes"><button class="btn pri" id="cif-ok">Salvar</button><button class="btn perigo" id="cif-rem">Tirar da análise</button></div>
+    <p class="aviso-txt erro" id="cif-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="cif-fechar" style="margin-top:8px">Fechar</button>
+  </div>
+</div>
+
+<!-- pessoas e acessos -->
+<section id="v-usuarios" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Pessoas e acessos</strong><span id="us-uni"></span></div></header>
+  <main class="conteudo estreito">
+    <button class="btn neutro cheio" id="us-novo" style="margin-top:12px"><svg><use href="#i-mais"/></svg>Adicionar pessoa</button>
+    <h2 class="sec">Nesta unidade</h2>
+    <ul class="lista-linhas" id="us-ativos"></ul>
+    <div id="us-inativos-bloco" hidden><h2 class="sec">Outras pessoas</h2><p class="ajuda" style="margin:-4px 16px 8px">Sem acesso a esta unidade ou desativadas. Toque para dar acesso.</p><ul class="lista-linhas" id="us-inativos"></ul></div>
+    <p class="aviso-txt erro" id="us-msg" role="alert"></p>
+  </main>
+</section>
+
+<section id="v-usuario" class="tela" hidden>
+  <header class="barra"><a href="#usuarios" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="uz-tit">Pessoa</strong></div></header>
+  <main class="conteudo estreito">
+    <div class="aviso-bloco" style="margin:0 0 4px" id="uz-pedido" hidden><p id="uz-pedido-t"></p><button class="btn neutro" id="uz-descartar" type="button">Descartar pedido</button></div>
+    <label class="rot" for="uz-nome">Nome</label>
+    <input id="uz-nome" autocomplete="off" maxlength="40" placeholder="Como vai aparecer no app">
+    <fieldset><legend class="rot" id="uz-uni">Perfil</legend>
+      <div class="opcoes sem-ic" id="uz-papeis"></div>
+    </fieldset>
+    <p class="ajuda" id="uz-outras"></p>
+    <label class="chave" id="uz-ativo-c"><input type="checkbox" id="uz-ativo"> Acesso ativo <small>Desligado, a pessoa sai de todos os aparelhos e some da tela de entrada.</small></label>
+    <div id="uz-pin-b">
+    <label class="rot" for="uz-pin" id="uz-pin-rot">PIN</label>
+    <div class="campo-pin"><input id="uz-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 a 6 números"><button class="btn" id="uz-gerar" type="button">Gerar</button></div>
+    <p class="ajuda" id="uz-pin-ajuda"></p>
+    </div>
+    <p class="aviso-txt erro" id="uz-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="uz-salvar">Salvar</button></footer>
+</section>
+
+<div class="folha" id="ger" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="ger-tit">
+    <p class="folha-tit" id="ger-tit">Gerenciar</p>
+    <p class="folha-sub" id="ger-sub"></p>
+    <ul class="lista-linhas" id="ger-lista"></ul>
+    <p class="aviso-txt erro" id="ger-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="ger-fechar" style="margin-top:12px">Fechar</button>
+  </div>
+</div>
+
+<!-- cozinha: nova requisição de insumos -->
+<section id="v-rcznova" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Nova requisição</strong><span id="rn-sub">Insumos para o estoque separar</span></div></header>
+  <main class="conteudo estreito rn">
+    <p class="rot" style="margin-top:0" id="rn-setor-rot">Para onde vai</p>
+    <div class="modos" id="rn-setor" role="tablist" aria-label="Para onde vai"></div>
+    <button class="btn neutro cheio" id="rn-repetir" hidden>Repetir a última requisição</button>
+    <input type="search" id="rn-busca" placeholder="Buscar insumo" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="rn-cats" id="rn-cats" role="tablist" aria-label="Categorias"></div>
+    <div id="rn-lista"></div>
+    <p class="aviso-txt erro" id="rn-msg" role="alert"></p>
+  </main>
+  <footer class="rodape"><button class="btn pri cheio grande" id="rn-carrinho" disabled>Revisar e enviar</button></footer>
+</section>
+
+<!-- cozinha: requisição -->
+<section id="v-rcz" class="tela" hidden>
+  <header class="barra"><a href="#inicio" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong id="rz-tit">Requisição</strong><span id="rz-sub"></span></div><div class="barra-dir"><button class="ger" id="rz-txt" type="button" aria-label="Baixar txt" data-dica="Baixar txt" hidden><svg><use href="#i-baixar"/></svg></button><button class="ger" id="rz-ger" type="button" aria-label="Gerenciar" hidden><svg><use href="#i-mais-h"/></svg></button></div></header>
+  <main class="conteudo estreito">
+    <ol class="etapas quatro" id="rz-etapas" aria-label="Situação">
+      <li data-st="enviada"><span></span>Enviada</li>
+      <li data-st="em_separacao"><span></span>Em separação</li>
+      <li data-st="atendida"><span></span>Atendida</li>
+      <li data-st="lancada"><span></span>No Cloudfy</li>
+    </ol>
+    <p class="ajuda" id="rz-info"></p>
+    <div class="lidos-cab"><h2 class="sec" id="rz-cab">Itens</h2><button class="link-btn" id="rz-tudo" hidden>Liberar tudo como pedido</button></div>
+    <ul class="lista-linhas rz-itens" id="rz-itens"></ul>
+    <div class="rz-add" id="rz-add" hidden>
+      <input type="search" id="rz-add-busca" placeholder="Incluir insumo que não estava no pedido" autocomplete="off" spellcheck="false">
+      <ul class="lista-linhas" id="rz-add-res"></ul>
+    </div>
+    <p class="ajuda" id="rz-obs"></p>
+    <p class="aviso-txt erro" id="rz-msg" role="alert"></p>
+  </main>
+  <footer class="rodape" id="rz-rodape" hidden><div class="botoes" style="margin:0"><button class="btn pri" id="rz-acao"></button><button class="btn" id="rz-acao2" hidden></button></div></footer>
+</section>
+
+<!-- cozinha: requisições (gestão e estoque) -->
+<section id="v-rczs" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Requisições</strong><span id="rs-sub"></span></div></header>
+  <main class="conteudo">
+    <div class="modos quatro" id="rs-filtro" role="tablist" aria-label="Situação"><button data-f="separar" role="tab">A separar</button><button data-f="lancar" role="tab">Para lançar</button><button data-f="lancada" role="tab">No Cloudfy</button><button data-f="" role="tab">Todas</button></div>
+    <div class="hist-filtros"><select id="rs-per" aria-label="Período"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select><input type="search" id="rs-busca" placeholder="Número, pessoa ou insumo" autocomplete="off" style="margin:0;min-height:44px;font-size:15px"></div>
+    <div class="kpis" id="rs-kpis"></div>
+    <div id="rs-lista"></div>
+    <p class="aviso-txt" id="rs-msg" role="status"></p>
+  </main>
+  <footer class="rodape" id="rs-rodape" hidden><button class="btn pri cheio grande" id="rs-lancar">Gerar txt</button></footer>
+</section>
+
+<!-- cozinha: insumos -->
+<section id="v-insumos" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Insumos</strong><span id="in-sub"></span></div></header>
+  <main class="conteudo estreito">
+    <button class="btn pri cheio" id="in-novo" type="button" style="margin-top:12px">Adicionar insumo do cadastro</button>
+    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. Produto novo entra primeiro em Gestão > Produtos, pelo envio da lista do Cloudfy.</p>
+    <button class="btn neutro" id="in-imp-b" type="button" style="margin-top:8px;min-height:40px;font-size:15px" hidden>Importar uma lista inteira</button>
+    <ul class="lista-linhas" id="in-imp">
+      <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Enviar lista de insumos</strong><small>CSV ou Excel com código do Cloudfy, nome, categoria e unidade</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="in-arq"></label></li>
+      <li id="in-desf-li" hidden><button id="in-desfazer"><svg class="ic"><use href="#i-voltar"/></svg><span class="txt"><strong>Desfazer o último envio</strong><small>Volta a lista anterior</small></span></button></li>
+    </ul>
+    <p class="aviso-txt" id="in-msg" role="status"></p>
+    <input type="search" id="in-busca" placeholder="Buscar insumo ou código" autocomplete="off" style="margin-top:18px">
+    <div id="in-lista"></div>
+  </main>
+</section>
+
+<div class="folha" id="rcar" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="rcar-tit">
+    <p class="folha-tit" id="rcar-tit">Sua requisição</p>
+    <p class="folha-sub" id="rcar-sub"></p>
+    <ul class="lista-linhas" id="rcar-itens"></ul>
+    <label class="rot" for="rcar-obs">Observação</label>
+    <textarea id="rcar-obs" class="obs" placeholder="Opcional. Ex.: para o almoço de sábado"></textarea>
+    <button class="btn pri cheio grande" id="rcar-enviar" style="margin-top:12px">Enviar requisição</button>
+    <p class="aviso-txt erro" id="rcar-msg" role="alert"></p>
+    <button class="btn neutro cheio" id="rcar-fechar" style="margin-top:8px">Continuar escolhendo</button>
+  </div>
+</div>
+
+<div class="folha" id="insn" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insn-tit">
+    <p class="folha-tit" id="insn-tit">Adicionar insumo</p>
+    <input id="insn-busca" type="search" placeholder="Nome, código ou código de barras" autocomplete="off">
+    <ul class="lista-linhas" id="insn-res" style="margin-top:8px;max-height:52vh;overflow:auto"></ul>
+    <button class="btn neutro cheio" id="insn-fechar" style="margin-top:12px">Fechar</button>
+  </div>
+</div>
+
+<div class="folha" id="insf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="insf-tit">
+    <p class="folha-tit" id="insf-tit">Produto</p>
+    <p class="folha-sub" id="insf-sub"></p>
+    <div id="insf-prod">
+      <p class="rot" style="margin-top:4px">Códigos de barras</p>
+      <ul class="lista-linhas" id="insf-barras"></ul>
+      <p class="rot" style="margin-top:12px">Embalagem</p>
+      <div id="insf-conv"></div>
+      <div class="conv-form" id="insf-convf" hidden>
+        <label class="rot" for="insf-cbusca">Produto que vem dentro</label>
+        <input type="search" id="insf-cbusca" autocomplete="off" placeholder="Digite o nome. Ex.: filé cubos">
+        <ul class="lista-linhas conv-res" id="insf-cres"></ul>
+        <label class="rot" for="insf-cqtd">Quantas unidades vêm nesta embalagem</label>
+        <input id="insf-cqtd" type="number" inputmode="decimal" min="2" placeholder="Ex.: 10">
+        <div class="botoes"><button class="btn neutro" id="insf-ccanc" type="button">Cancelar</button><button class="btn pri" id="insf-csalvar" type="button">Salvar embalagem</button></div>
+      </div>
+      <ul class="lista-linhas" id="insf-embs"></ul>
+      <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ctl" role="switch"> Controlar estoque deste produto <small>ligado, as transferências e requisições dele vão para o txt do Cloudfy. Desligado, o Cloudfy trata o produto sozinho</small></label>
+    </div>
+    <div id="insf-val-bloco" class="so-cozinha"><label class="rot" for="insf-val">Validade para a etiqueta (dias)</label><input id="insf-val" inputmode="numeric" maxlength="4" placeholder="Em branco: sem validade"></div>
+    <div id="insf-reqbloco">
+      <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Pode ser pedido na requisição <small>ligado, aparece para a cozinha e o bar pedirem, com o nome, a categoria e a unidade abaixo</small></label>
+      <div id="insf-req">
+        <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
+        <label class="rot" for="insf-n">Nome na requisição</label><input id="insf-n" autocomplete="off">
+        <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
+        <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
+        <p class="ajuda">Quanto vale uma unidade do pedido na unidade do Cloudfy. Ex.: garrafa de vodka com 20 doses: 20; cebola pedida por unidade e controlada em KG: 0,2. O txt multiplica.</p>
+      </div>
+    </div>
+    <button class="btn pri cheio" id="insf-ok" style="margin-top:12px">Salvar</button>
+    <p class="aviso-txt erro" id="insf-msg" role="alert"></p>
+    <button class="btn perigo cheio" id="insf-excluir" style="margin-top:8px" hidden>Excluir da lista</button>
+    <button class="btn neutro cheio" id="insf-fechar" style="margin-top:8px">Fechar</button>
+  </div>
+</div>
+<div class="folha" id="mv" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="mv-tit">
+    <p class="folha-tit" id="mv-tit">Movimentar</p>
+    <ul class="lista-linhas" id="mv-lista"></ul>
+    <button class="btn neutro cheio" id="mv-fechar" style="margin-top:12px">Fechar</button>
+  </div>
+</div>
+
+<div class="folha" id="bp" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="bp-tit">
+    <p class="folha-tit" id="bp-tit">Produto bipado</p>
+    <div class="bp-prod" id="bp-prod"></div>
+    <p class="rot bp-rot">O que vai fazer com ele?</p>
+    <ul class="lista-linhas" id="bp-lista"></ul>
+    <p class="nota" id="bp-nota" hidden></p>
+    <button class="btn neutro cheio" id="bp-fechar" style="margin-top:12px">Agora não</button>
+  </div>
+</div>
+
+<div class="folha" id="tf" hidden>
+  <div class="folha-caixa" role="dialog" aria-modal="true" aria-labelledby="tf-nome">
+    <p class="tf-rot" id="tf-rot">Quantas unidades nesta leitura?</p>
+    <p class="tf-nome" id="tf-nome"></p>
+    <div class="tf-visor" id="tf-visor">1</div>
+    <div class="tf-teclas" id="tf-teclas">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="C" class="tf-sec">Limpar</button><button data-k="0">0</button><button data-k="B" class="tf-sec" aria-label="Apagar">⌫</button>
+    </div>
+    <div class="botoes"><button class="btn" id="tf-cancel">Cancelar</button><button class="btn pri" id="tf-ok">Confirmar</button></div>
+  </div>
+</div>
+<div class="folha dlg" id="dlg" hidden>
+  <div class="folha-caixa" role="alertdialog" aria-modal="true" aria-labelledby="dlg-tit" aria-describedby="dlg-txt">
+    <p class="folha-tit" id="dlg-tit"></p>
+    <p class="dlg-txt" id="dlg-txt"></p>
+    <ul class="dlg-itens" id="dlg-itens"></ul>
+    <input id="dlg-campo" type="text" autocomplete="off" hidden>
+    <button class="btn neutro cheio" id="dlg-copiar" type="button" hidden>Copiar</button>
+    <div class="botoes"><button class="btn" id="dlg-cancel" type="button">Cancelar</button><button class="btn pri" id="dlg-ok" type="button">Confirmar</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="dica" id="dica" role="tooltip" hidden></div>
+<script src="config.js?v=20261219b"></script>
+<script src="planilha.js?v=20261219b"></script>
+<script src="js/nucleo.js?v=20261219b"></script>
+<script src="js/inicio.js?v=20261219b"></script>
+<script src="js/requisicoes.js?v=20261219b"></script>
+<script src="js/operacao.js?v=20261219b"></script>
+<script src="js/gestao.js?v=20261219b"></script>
+<script src="js/acoes.js?v=20261219b"></script>
+<script src="js/posicao.js?v=20261219b"></script>
+<script src="js/acessos.js?v=20261219b"></script>
+<script src="js/compras.js?v=20261219b"></script>
+<script src="js/cozinha.js?v=20261219b"></script>
+<script src="js/naocad.js?v=20261219b"></script>
+<script src="js/txtgrupos.js?v=20261219b"></script>
+<script src="js/embalagens.js?v=20261219b"></script>
+<script src="js/produto.js?v=20261219b"></script>
+<script src="js/barras.js?v=20261219b"></script>
+<script src="js/etiquetas.js?v=20261219b"></script>
+<script src="js/bipe.js?v=20261219b"></script>
+<script src="js/iniciar.js?v=20261219b"></script>
+</body>
+</html>
