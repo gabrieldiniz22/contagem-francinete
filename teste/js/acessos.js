@@ -51,12 +51,14 @@ $('uz-descartar').onclick = async () => {
   catch (e) { toast(e.message, { tipo: 'erro' }); }
   ocupado($('uz-descartar'), false);
 };
-$('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); $('uz-pin').value = String(1000 + (a[0] % 9000)); };
+// PIN gerado: 6 números para administrador e gerente (regra do servidor), 4 para o resto da equipe
+const papelUz = () => { const r = document.querySelector('input[name=uz-papel]:checked'); return r ? r.value : ''; };
+$('uz-gerar').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); $('uz-pin').value = ['admin', 'gerente'].includes(papelUz()) ? String(100000 + (a[0] % 900000)) : String(1000 + (a[0] % 9000)); };
 $('uz-pin').oninput = () => { $('uz-pin').value = $('uz-pin').value.replace(/\D/g, '').slice(0, 6); };
 $('uz-salvar').onclick = async () => {
   const novo = !USU_ALVO, nome = novo ? $('uz-nome').value.trim() : USU_ALVO;
   const r = document.querySelector('input[name=uz-papel]:checked'), papel = r ? r.value : null, pin = $('uz-pin').value.trim();
-  const erro = !nome ? 'Informe o nome.' : papel === null || (novo && !papel) ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : '';
+  const erro = !nome ? 'Informe o nome.' : papel === null || (novo && !papel) ? 'Escolha o perfil.' : novo && !pin ? 'Defina o PIN. Toque em Gerar para criar um.' : pin && !/^\d{4,6}$/.test(pin) ? 'O PIN precisa ter de 4 a 6 números.' : pin && ['admin', 'gerente'].includes(papel) && pin.length < 6 ? 'Administrador e gerente usam PIN de 6 números. Toque em Gerar ou digite 6 números.' : '';
   if (erro) { $('uz-msg').textContent = erro; return; }
   ocupado($('uz-salvar'), true); $('uz-msg').textContent = '';
   try {
