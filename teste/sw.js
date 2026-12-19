@@ -6,7 +6,9 @@
    - O servidor (Apps Script, em outro endereço) nunca passa por aqui: leituras, requisições e login vão sempre à rede. */
 'use strict';
 const VERSAO = new URL(self.location.href).searchParams.get('v') || 'dev';
-const CAIXA = 'ethos-' + VERSAO;
+// uma caixa por endereço (raiz e /teste têm cada um a sua) e por versão
+const PREFIXO = 'ethos:' + new URL(self.registration.scope).pathname + ':';
+const CAIXA = PREFIXO + VERSAO;
 const ESPERA_PAGINA = 3000;
 
 self.addEventListener('install', e => {
@@ -25,7 +27,8 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('ethos-') && k !== CAIXA) await caches.delete(k);
+    // apaga as versões anteriores deste endereço (e as caixas do formato antigo, ethos-versão)
+    for (const k of await caches.keys()) if ((k.startsWith(PREFIXO) && k !== CAIXA) || k.startsWith('ethos-')) await caches.delete(k);
     await self.clients.claim();
   })());
 });

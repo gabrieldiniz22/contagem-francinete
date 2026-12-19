@@ -81,6 +81,8 @@ let toastT = null;
 function toast(t, op) {
   if (typeof op === 'number') op = { ms: op };
   op = op || {};
+  // erro de servidor que não respondeu: o mesmo aviso, vindo de quem chamou, ganha o Tentar de novo
+  if (op.tipo === 'erro' && !op.acao && REPETIR && REPETIR.msg === t && Date.now() - REPETIR.em < 3000) op = Object.assign({}, op, { acao: { texto: 'Tentar de novo', fn: REPETIR.fn } });
   const el = $('toast'), tipo = op.tipo || '';
   el.className = 'toast' + (tipo ? ' t-' + tipo : '') + (op.acao ? ' com-acao' : '');
   el.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
@@ -166,20 +168,23 @@ function revelarAoCarregar(ids) {
 }
 document.addEventListener('DOMContentLoaded', () => revelarAoCarregar(['historico', 'rs-lista', 'in-lista', 'rn-lista', 'cp-lista', 'us-ativos', 'andamento', 'reqs', 'rz-itens', 'rv-lista', 'f-lista', 'lista', 'tarefas', 'rd-itens', 'ps-tab', 'c-tab']));
 
-/* dica (tooltip): só em computador, ao passar o mouse ou chegar pelo teclado em botões só de ícone
-   e em elementos com data-dica. No celular não aparece: os botões têm texto ou aria-label. */
+/* dica (tooltip): no computador, ao passar o mouse ou chegar pelo teclado em botões só de ícone e em elementos
+   com data-dica; no celular, com toque longo (meio segundo) no mesmo elemento, como no iPhone, ou tocando no ícone
+   de informação ao lado de um campo. O leitor de tela lê a dica junto com o elemento (aria-describedby). */
 const COM_MOUSE = matchMedia('(hover: hover) and (pointer: fine)');
-let DICA_T = null, DICA_EL = null;
-function mostrarDica(alvo) {
+let DICA_T = null, DICA_EL = null, DICA_FECHA = null;
+function mostrarDica(alvo, ms) {
   const t = alvo.dataset.dica || alvo.getAttribute('aria-label'); if (!t) return;
-  const d = $('dica'); d.textContent = t; d.hidden = false; DICA_EL = alvo;
+  if (DICA_EL && DICA_EL !== alvo) DICA_EL.removeAttribute('aria-describedby');
+  const d = $('dica'); d.textContent = t; d.hidden = false; DICA_EL = alvo; alvo.setAttribute('aria-describedby', 'dica');
+  clearTimeout(DICA_FECHA); if (ms) DICA_FECHA = setTimeout(esconderDica, ms);
   const r = alvo.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;
   const cima = r.top > h + 14;
   d.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   d.style.top = (cima ? r.top - h - 8 : r.bottom + 8) + 'px';
   d.classList.add('on');
 }
-function esconderDica() { clearTimeout(DICA_T); DICA_EL = null; $('dica').classList.remove('on'); $('dica').hidden = true; }
+function esconderDica() { clearTimeout(DICA_T); clearTimeout(DICA_FECHA); if (DICA_EL) DICA_EL.removeAttribute('aria-describedby'); DICA_EL = null; $('dica').classList.remove('on'); $('dica').hidden = true; }
 const ALVO_DICA = '[data-dica],.ger,.linha-mais,.ic-btn,.avatar[aria-label],#tf-teclas [aria-label]';
 document.addEventListener('mouseover', e => {
   if (!COM_MOUSE.matches) return;
@@ -188,6 +193,26 @@ document.addEventListener('mouseover', e => {
 });
 document.addEventListener('focusin', e => { const a = e.target.closest && e.target.closest(ALVO_DICA); if (a && a.matches(':focus-visible')) mostrarDica(a); });
 for (const ev of ['focusout', 'scroll', 'pointerdown', 'keydown']) document.addEventListener(ev, () => DICA_EL && esconderDica(), true);
+// toque longo: a dica aparece sem acionar o botão; arrastar o dedo cancela (é rolagem)
+// (no teclado de quantidade não: apertar devagar um número precisa valer como número)
+let TOQUE_T = null, TOQUE_XY = null, TOQUE_LONGO = false, SEM_CLIQUE = 0;
+document.addEventListener('touchstart', e => {
+  clearTimeout(TOQUE_T); TOQUE_LONGO = false; if (e.touches.length !== 1) return;
+  const a = e.target.closest && e.target.closest(ALVO_DICA); if (!a || a.closest('#tf-teclas') || !(a.dataset.dica || a.getAttribute('aria-label'))) return;
+  TOQUE_XY = [e.touches[0].clientX, e.touches[0].clientY];
+  TOQUE_T = setTimeout(() => { TOQUE_LONGO = true; mostrarDica(a, 4000); if (navigator.vibrate) navigator.vibrate(8); }, 500);
+}, { passive: true });
+document.addEventListener('touchmove', e => { if (TOQUE_XY && Math.hypot(e.touches[0].clientX - TOQUE_XY[0], e.touches[0].clientY - TOQUE_XY[1]) > 10) clearTimeout(TOQUE_T); }, { passive: true });
+document.addEventListener('touchend', e => {
+  clearTimeout(TOQUE_T); if (!TOQUE_LONGO) return;
+  TOQUE_LONGO = false; SEM_CLIQUE = Date.now(); if (e.cancelable) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchcancel', () => { clearTimeout(TOQUE_T); TOQUE_LONGO = false; }, { passive: true });
+// o toque que abriu a dica não vale como clique
+document.addEventListener('click', e => { if (SEM_CLIQUE && Date.now() - SEM_CLIQUE < 700) { SEM_CLIQUE = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (!COM_MOUSE.matches && e.target.closest && e.target.closest(ALVO_DICA)) e.preventDefault(); });
+// ícone de informação: tocar mostra a explicação do campo
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.info'); if (!b) return; e.preventDefault(); e.stopPropagation(); mostrarDica(b, 6000); });
 
 /* carregamento: barra no topo enquanto espera o servidor, anel dentro do botão tocado, esqueletos nas listas */
 let EMVOO = 0, progT = null;
@@ -213,26 +238,72 @@ const guardarAuth = () => LSG.set('auth', AUTH);
 // envios de planilhas e arquivos podem levar mais tempo no servidor
 const ACOES_LONGAS = { produtosAtualizar: 1, produtosDesfazer: 1, importar: 1, posicaoSalvar: 1, comprasImportar: 1, comprasConsumo: 1, comprasVincular: 1,
   insumosSalvar: 1, insumosDesfazer: 1, etiquetaDadosSalvar: 1, pdfEnviar: 1, conferencia: 1 };
+// versão do app para o servidor: a partir da 3, acesso de 3 horas renovado a cada resposta e PIN de 6 números na gestão
+const CLI = 3;
+// consultas que só leem: podem ser repetidas sem risco quando o servidor não responde
+const ACOES_LEITURA = new Set(['nomes', 'eu', 'inicio', 'catalogo', 'minhas', 'sessao', 'historico', 'reqObter', 'insumos', 'rczListar', 'rczObter', 'txtGrupos', 'etiquetas',
+  'pdfListar', 'pdfBaixar', 'ncListar', 'embalagens', 'sessoes', 'resumo', 'conferencia', 'exportar', 'reqTxt', 'rczTxt', 'compras', 'posicoes', 'posicao', 'produtosInfo', 'usuListar', 'reqListar']);
+/* servidor lento: aos 8 segundos aparece "O servidor está lento" sob a barra de progresso. Se o pedido falhar por tempo
+   ou conexão, o aviso de erro traz Tentar de novo, que toca de novo o botão que começou a ação. Gravações só são
+   repetidas quando o aparelho estava sem internet (o pedido nem saiu); com tempo esgotado, o servidor pode ter gravado,
+   então o aviso pede para conferir e a tela é atualizada. Enquanto o pedido de gravação corre, o botão fica ocupado. */
+let ULT_BTN = null, ULT_BTN_EM = 0, REPETIR = null, LENTOS = 0;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.closest('#toast, #dlg')) { ULT_BTN = b; ULT_BTN_EM = Date.now(); } }, true);
+function lento(d) { LENTOS = Math.max(0, LENTOS + d); const el = $('lento'); if (el) { el.hidden = !LENTOS; el.classList.toggle('on', !!LENTOS); } }
+function oferecerRepetir(msg, btn) {
+  REPETIR = btn ? { msg, em: Date.now(), fn: () => { if (btn.isConnected && !btn.disabled && btn.getClientRects().length) btn.click(); else toast('Toque de novo no botão para tentar outra vez.'); } } : null;
+  toast(msg, { tipo: 'erro' });
+}
 async function api(acao, dados, silencioso) {
   if (!API || API.indexOf('http') !== 0) throw new Error('Endereço do servidor não configurado em config.js.');
+  const leitura = ACOES_LEITURA.has(acao);
+  // botão tocado agora há pouco que começou esta ação: fica ocupado durante a gravação e é o alvo do Tentar de novo
+  const btn = !silencioso && ULT_BTN && Date.now() - ULT_BTN_EM < 1500 && ULT_BTN.isConnected ? ULT_BTN : null;
+  const travar = btn && !leitura && !btn.disabled;
+  if (travar) ocupado(btn, true);
   if (!silencioso) progresso(1);
-  let j;
+  let j, lentoT = null, lentoOn = false;
+  if (!silencioso) lentoT = setTimeout(() => { lentoOn = true; lento(1); }, 8000);
   // tempo limite: sem ele, um pedido preso com sinal fraco segura o envio automático até recarregar a página
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const limite = setTimeout(() => ctl && ctl.abort(), ACOES_LONGAS[acao] ? 180000 : 30000);
   try {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token, unidade: UNI_ID }, dados || {})), signal: ctl ? ctl.signal : undefined });
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ acao, token: AUTH && AUTH.token, unidade: UNI_ID, cli: CLI }, dados || {})), signal: ctl ? ctl.signal : undefined });
     j = await r.json();
   } catch (e) {
-    throw new Error(e && e.name === 'AbortError' ? 'O servidor demorou demais para responder. Tente de novo.' : 'Sem conexão com o servidor. Verifique a internet.');
+    const tempo = e && e.name === 'AbortError', semRede = navigator.onLine === false;
+    if (silencioso) throw new Error(tempo ? 'O servidor demorou demais para responder.' : 'Sem conexão com o servidor.');
+    if (leitura || semRede) {
+      const msg = semRede ? 'Sem internet no aparelho.' : tempo ? 'O servidor demorou demais para responder.' : 'Sem conexão com o servidor.';
+      oferecerRepetir(msg, btn); throw new Error(msg);
+    }
+    // gravação sem resposta: pode ter sido gravada. Nada de repetir às cegas; a tela é atualizada para conferir.
+    const msg = tempo ? 'O servidor não confirmou a tempo. Confira se foi salvo antes de repetir.' : 'A conexão caiu antes da confirmação. Confira se foi salvo antes de repetir.';
+    REPETIR = null; toast(msg, { tipo: 'aviso', ms: 7000 });
+    setTimeout(() => { if (typeof atualizarInicio === 'function' && AUTH) atualizarInicio(); }, 1500);
+    throw new Error(msg);
   }
-  finally { clearTimeout(limite); if (!silencioso) progresso(-1); }
+  finally {
+    clearTimeout(limite); clearTimeout(lentoT); if (lentoOn) lento(-1);
+    if (!silencioso) progresso(-1);
+    if (travar) ocupado(btn, false);
+  }
+  // acesso renovado pelo servidor (vale 3 horas a partir de agora)
+  if (j.tk && AUTH) { AUTH.token = j.tk; guardarAuth(); }
   if (!j.ok) {
     if (j.erro === 'SESSAO_EXPIRADA') { sair('Seu acesso expirou. Entre de novo com o PIN.'); throw new Error('Acesso expirado.'); }
     if (j.erro === 'SEM_ACESSO_UNIDADE') { semAcessoUnidade(); throw new Error('Você não tem mais acesso a esta unidade.'); }
+    if (j.erro === 'TROCAR_PIN') { exigirTrocaPin(); throw new Error('Crie o seu PIN de 6 números para continuar.'); }
     throw new Error(j.erro || 'Erro no servidor.');
   }
   return j;
+}
+// gestão com PIN curto: só a tela de troca de PIN fica disponível até criar o de 6 números
+function exigirTrocaPin() {
+  if (!AUTH) return;
+  if (!AUTH.trocar) { AUTH.trocar = true; guardarAuth(); }
+  if (TELA === 'pin') return; // já está na troca: não apaga o que a pessoa está digitando
+  if (location.hash !== '#pin') location.hash = '#pin'; else rota();
 }
 
 /* ---------- catálogo ---------- */
@@ -299,6 +370,7 @@ function mostrarTela(t) {
 }
 function rota() {
   if (!AUTH) { telaLogin(); return; }
+  if (AUTH.trocar && location.hash !== '#pin') { history.replaceState(null, '', '#pin'); }
   const h = (location.hash || '#inicio').slice(1);
   const adm = pode('gestao');
   if (h !== 'leitura') pararCamera();
@@ -313,7 +385,7 @@ function rota() {
   }
   if (h === 'novo-requisicao' && pode('requisitar')) { mostrarTela('reqnova'); prepReqNova(); return; }
   if (h === 'req' && REQ_ID) { mostrarTela('req'); prepReq(); return; }
-  if (h === 'pin') { mostrarTela('pin'); for (const k of ['pn-atual', 'pn-novo', 'pn-conf']) $(k).value = ''; $('pn-msg').textContent = ''; return; }
+  if (h === 'pin') { mostrarTela('pin'); prepPin(); return; }
   if (h === 'novo-transferencia' || h === 'novo-contagem') { prepNovo(h.slice(5)); mostrarTela('novo'); return; }
   if (h === 'leitura' && ATUAL) { mostrarTela('leitura'); entrarLeitura(); return; }
   if (h === 'finalizar' && ATUAL) { mostrarTela('finalizar'); prepFinalizar(); return; }
@@ -352,7 +424,7 @@ $('l-entrar').onclick = async () => {
   ocupado($('l-entrar'), true); $('l-msg').textContent = '';
   try {
     const j = await api('login', { nome, pin });
-    AUTH = { token: j.token, nome: j.nome, papel: j.papel }; guardarAuth(); LSG.set('ultimoNome', j.nome); LSG.set('ativo', Date.now());
+    AUTH = { token: j.token, nome: j.nome, papel: j.papel }; if (j.trocarPin) AUTH.trocar = true; guardarAuth(); LSG.set('ultimoNome', j.nome); LSG.set('ativo', Date.now());
     UNIS = j.unidades || []; LSG.set('unidades', UNIS);
     $('l-pin').value = ''; $('l-msg').textContent = '';
     // quem trabalha numa unidade só entra direto; quem tem mais de uma escolhe

@@ -122,20 +122,38 @@ $('rd-cancel').onclick = async () => {
 };
 function atualizarReq(q) { const k = REQS.findIndex(x => x.id === q.id); if (k >= 0) REQS[k] = q; else REQS.unshift(q); LS.set('reqs', REQS); desenharReq(q); }
 
-/* trocar PIN */
+/* trocar PIN. Administrador e gerente usam 6 números; quem da gestão entrar com PIN curto cai aqui e só sai com o novo. */
+const pinMin = () => AUTH && (AUTH.trocar || pode('gestao')) ? 6 : 4;
+function prepPin() {
+  for (const k of ['pn-atual', 'pn-novo', 'pn-conf']) $(k).value = '';
+  const forcado = !!(AUTH && AUTH.trocar);
+  $('pn-msg').textContent = ''; $('pn-aviso').hidden = !forcado; $('pn-voltar').hidden = forcado; $('pn-sair').hidden = !forcado;
+  $('pn-rot-novo').textContent = pinMin() === 6 ? 'Novo PIN (6 números)' : 'Novo PIN (4 a 6 números)';
+  if (forcado) setTimeout(() => $('pn-atual').focus(), 300);
+}
 $('pn-ok').onclick = async () => {
-  const a = $('pn-atual').value, n = $('pn-novo').value, c = $('pn-conf').value;
-  if (!/^\d{4,6}$/.test(n)) { $('pn-msg').textContent = 'O novo PIN precisa ter de 4 a 6 números.'; return; }
+  const a = $('pn-atual').value, n = $('pn-novo').value, c = $('pn-conf').value, min = pinMin();
+  if (!a) { $('pn-msg').textContent = 'Digite o PIN atual.'; return; }
+  if (!new RegExp('^\\d{' + min + ',6}$').test(n)) { $('pn-msg').textContent = min === 6 ? 'O novo PIN precisa ter 6 números.' : 'O novo PIN precisa ter de 4 a 6 números.'; return; }
   if (n !== c) { $('pn-msg').textContent = 'A repetição não confere com o novo PIN.'; return; }
   ocupado($('pn-ok'), true);
-  try { await api('trocarPin', { atual: a, novo: n }); toast('PIN alterado.'); location.hash = '#conta'; } catch (e) { $('pn-msg').textContent = e.message; }
+  try {
+    const j = await api('trocarPin', { atual: a, novo: n });
+    const forcado = AUTH.trocar;
+    if (j.token) AUTH.token = j.token;
+    delete AUTH.trocar; guardarAuth();
+    toast('PIN alterado.', { tipo: 'ok' });
+    if (forcado) { location.hash = '#inicio'; atualizarInicio().finally(() => agendarEnvio(0)); } else location.hash = '#conta';
+  } catch (e) { $('pn-msg').textContent = e.message; }
   ocupado($('pn-ok'), false);
 };
+$('pn-sair').onclick = () => sair();
 let ULT_ATUAL = 0;
 // o servidor só devolve o que mudou: catálogo e insumos por versão; sessões e requisições somente se algo
 // foi gravado na unidade desde a última consulta. A cada 10 minutos a consulta é completa, por segurança.
 async function atualizarInicio() {
   ULT_ATUAL = Date.now();
+  if (AUTH && AUTH.trocar) return; // troca de PIN pendente: o servidor só aceita a troca
   try {
     const completa = Date.now() - LS.get('ultCompleta', 0) > 600000;
     const j = await api('inicio', {
