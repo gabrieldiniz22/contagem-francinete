@@ -763,3 +763,50 @@ p.longa.aberta{white-space:normal;color:var(--texto-2)}
 .versao-teste body::after{content:"Versão de teste";position:fixed;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);z-index:89;padding:1px 10px 2px;border-radius:0 0 8px 8px;background:var(--ambar-suave);color:var(--ambar);font-size:11px;font-weight:600;letter-spacing:.02em;pointer-events:none}
 /* produto sem controle de estoque (fora do txt): marca discreta ao lado do código */
 .tag-sc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:var(--trilho);color:var(--texto-2);font-size:11px;font-weight:600;line-height:17px;vertical-align:1px;white-space:nowrap}
+
+/* ============================================================================================================
+   Vidro (19/12/2026): o material do iOS 26 (Liquid Glass) aplicado só nas barras e nos botões.
+   O expo-glass-effect é só para app nativo; no navegador o mesmo efeito sai daqui: fundo translúcido, desfoque do
+   que passa por trás, borda clara fina e brilho no alto da peça. Cartões, listas, campos e folhas não mudam.
+   Botões parados sobre o fundo não usam desfoque (não há nada atrás e pesa em celular simples): só os que flutuam
+   sobre o conteúdo (barra de baixo, rodapé) desfocam. Quem pede menos transparência no aparelho vê tudo sólido.
+   ============================================================================================================ */
+:root{
+  --vidro:rgba(255,255,255,.46);
+  --vidro-forte:rgba(255,255,255,.62);
+  --vidro-borda:rgba(255,255,255,.78);
+  --vidro-brilho:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.28);
+  --vidro-filtro:saturate(190%) blur(22px);
+  --vidro-sombra:0 8px 28px rgba(39,34,30,.12),0 1px 3px rgba(39,34,30,.08)
+}
+/* barras */
+.barra{background:linear-gradient(to bottom,rgba(255,255,255,.58),rgba(243,238,227,.5));-webkit-backdrop-filter:var(--vidro-filtro);backdrop-filter:var(--vidro-filtro);border-bottom:.5px solid rgba(255,255,255,.7);box-shadow:0 .5px 0 rgba(17,17,17,.07),inset 0 -1px 0 rgba(255,255,255,.45)}
+@media (max-width:899px){
+  .abas{background:linear-gradient(to bottom,rgba(255,255,255,.62),rgba(255,255,255,.38));-webkit-backdrop-filter:var(--vidro-filtro);backdrop-filter:var(--vidro-filtro);border:.5px solid var(--vidro-borda);box-shadow:var(--vidro-sombra),var(--vidro-brilho)}
+  .abas a[aria-current=page]{background:rgba(246,232,224,.78);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(147,63,28,.1)}
+}
+/* botões */
+.btn{border:.5px solid rgba(255,255,255,.7);background:linear-gradient(to bottom,rgba(250,240,234,.9),rgba(246,232,224,.82));box-shadow:var(--vidro-brilho),0 1px 3px rgba(147,63,28,.1)}
+.btn.neutro{background:linear-gradient(to bottom,rgba(255,255,255,.88),rgba(255,255,255,.66));border-color:var(--vidro-borda);box-shadow:var(--vidro-brilho),0 2px 8px rgba(39,34,30,.08)}
+.btn.perigo{background:linear-gradient(to bottom,rgba(250,236,233,.92),rgba(248,229,226,.82));box-shadow:var(--vidro-brilho),0 1px 3px rgba(181,53,42,.1)}
+/* principal: vidro tingido na cor da casa, com o texto branco no mesmo contraste de antes */
+.btn.pri{background:linear-gradient(to bottom,rgba(184,87,48,.95),rgba(168,76,37,.95));border:.5px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(0,0,0,.08),0 4px 14px rgba(147,63,28,.26)}
+.btn.pri:hover:not(:disabled){background:linear-gradient(to bottom,rgba(168,76,37,.97),rgba(147,63,28,.97))}
+.btn:disabled{box-shadow:none}
+/* os que flutuam sobre o conteúdo desfocam o que passa por trás */
+.rodape .btn{-webkit-backdrop-filter:saturate(170%) blur(14px);backdrop-filter:saturate(170%) blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(0,0,0,.08),0 10px 28px rgba(147,63,28,.26)}
+.rodape .btn.neutro{box-shadow:var(--vidro-brilho),var(--vidro-sombra)}
+/* botões redondos de ícone das barras */
+.ger{background:linear-gradient(to bottom,rgba(255,255,255,.75),rgba(246,232,224,.6));border:.5px solid var(--vidro-borda);box-shadow:var(--vidro-brilho),0 1px 3px rgba(39,34,30,.1)}
+.barra .ic-btn{background:rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 .5px rgba(255,255,255,.7)}
+/* sem suporte a desfoque ou com "reduzir transparência" ligado: tudo sólido, como antes */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .barra{background:var(--fundo)} .abas{background:#FAF8F6}
+}
+@media (prefers-reduced-transparency:reduce){
+  .barra{background:var(--fundo);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .abas{background:#FAF8F6;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .btn{background:var(--acento-suave)} .btn.neutro{background:var(--celula)} .btn.perigo{background:var(--vermelho-suave)} .btn.pri{background:var(--acento)}
+  .rodape .btn{-webkit-backdrop-filter:none;backdrop-filter:none} .ger{background:var(--acento-suave)} .barra .ic-btn{background:none;box-shadow:none}
+}
+.btn.perigo-cheio{background:linear-gradient(to bottom,rgba(190,62,50,.96),rgba(170,46,36,.96));border:.5px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px rgba(181,53,42,.24)}
