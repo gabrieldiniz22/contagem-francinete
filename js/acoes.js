@@ -68,7 +68,7 @@ function abrirRevisao(alvo) { REV = Object.assign({ volta: location.hash || '#in
 
 function opsSessao(s, aplicar) {
   const adm = pode('acessos'), ops = [];
-  const garantirEnvio = async () => { if (fila().some(l => l.s === s.id)) { await enviar(); if (fila().some(l => l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
+  const garantirEnvio = async () => { if (fila().some(l => minha(l) && l.s === s.id)) { await enviar(); if (fila().some(l => minha(l) && l.s === s.id)) throw new Error('Há leituras deste aparelho ainda não enviadas. Verifique a internet e tente de novo.'); } };
   ops.push({ ic: '#i-baixar', t: 'Baixar txt para o Cloudfy', s: s.status === 'aprovada' ? 'Uma linha por produto: código;quantidade' : 'Com o que foi lido até agora: código;quantidade', fn: () => txtSessao(s) });
   if (s.status === 'aberta') {
     ops.push({ ic: '#i-ok', t: 'Finalizar parcialmente', s: 'Bloqueia e aguarda aprovação', fn: async () => { await garantirEnvio(); aplicar((await api('finalizar', { sessao: s.id })).sessao, 'Finalizado parcialmente.'); } });
