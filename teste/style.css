@@ -761,3 +761,5 @@ p.longa.aberta{white-space:normal;color:var(--texto-2)}
 .ger,.linha-mais,.ic-btn,[data-dica],.info{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* versão de teste: faixa discreta no topo, para ninguém confundir com o app da equipe */
 .versao-teste body::after{content:"Versão de teste";position:fixed;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);z-index:89;padding:1px 10px 2px;border-radius:0 0 8px 8px;background:var(--ambar-suave);color:var(--ambar);font-size:11px;font-weight:600;letter-spacing:.02em;pointer-events:none}
+/* produto sem controle de estoque (fora do txt): marca discreta ao lado do código */
+.tag-sc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:var(--trilho);color:var(--texto-2);font-size:11px;font-weight:600;line-height:17px;vertical-align:1px;white-space:nowrap}

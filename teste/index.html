@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=fb96888cf6">
+<link rel="stylesheet" href="style.css?v=899ba2eb93">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -118,7 +118,7 @@
           <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-etiquetas" hidden><a href="#etiquetas"><svg class="ic"><use href="#i-etiqueta"/></svg><span class="txt"><strong>Etiquetas</strong><small>Nome, preço e código de barras sempre do último cadastro</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
-        <h2 class="sec">Cadastro</h2>
+        <h2 class="sec" id="g-cad-tit">Cadastro</h2>
         <ul class="lista-linhas">
           <li id="li-produtos"><a data-dica="Cadastro, códigos de barras, requisição e controle de estoque" href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -763,7 +763,7 @@
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Insumos</strong><span id="in-sub"></span></div></header>
   <main class="conteudo estreito">
     <button class="btn pri cheio" id="in-novo" type="button" style="margin-top:12px">Adicionar insumo do cadastro</button>
-    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. Produto novo entra primeiro em Gestão > Produtos, pelo envio da lista do Cloudfy.</p>
+    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. A requisição mostra o nome do Cloudfy, com o código; o apelido é opcional. Produto novo entra primeiro no cadastro, pelo envio da lista do Cloudfy.</p>
     <button class="btn neutro" id="in-imp-b" type="button" style="margin-top:8px;min-height:40px;font-size:15px" hidden>Importar uma lista inteira</button>
     <ul class="lista-linhas" id="in-imp">
       <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Enviar lista de insumos</strong><small>CSV ou Excel com código do Cloudfy, nome, categoria e unidade</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="in-arq"></label></li>
@@ -822,7 +822,7 @@
       <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Pode ser pedido na requisição <small>ligado, aparece para a cozinha e o bar pedirem, com o nome, a categoria e a unidade abaixo</small></label>
       <div id="insf-req">
         <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
-        <label class="rot" for="insf-n">Nome na requisição</label><input id="insf-n" autocomplete="off">
+        <label class="rot" for="insf-n">Apelido na requisição (opcional)</label><input id="insf-n" autocomplete="off">
         <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
         <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
         <p class="ajuda">Quanto vale uma unidade do pedido na unidade do Cloudfy. Ex.: garrafa de vodka com 20 doses: 20; cebola pedida por unidade e controlada em KG: 0,2. O txt multiplica.</p>
@@ -879,7 +879,7 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=fb96888cf6"></script>
-<script src="ethos.js?v=fb96888cf6"></script>
+<script src="config.js?v=899ba2eb93"></script>
+<script src="ethos.js?v=899ba2eb93"></script>
 </body>
 </html>
