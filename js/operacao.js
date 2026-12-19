@@ -541,7 +541,7 @@ function statusSync(erro) {
 }
 setInterval(() => statusSync(), 60000);
 async function enviar() {
-  if (enviando || !AUTH) return; const f = fila().filter(minha); if (!f.length) { statusSync(); return; }
+  if (enviando || !AUTH || AUTH.trocar) return; const f = fila().filter(minha); if (!f.length) { statusSync(); return; }
   enviando = true; let erro = false;
   const porSes = {}; for (const l of f) (porSes[l.s] = porSes[l.s] || []).push(l);
   const bloq = LS.get('bloq', []);
