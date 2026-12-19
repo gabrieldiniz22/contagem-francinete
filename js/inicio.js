@@ -50,7 +50,6 @@ async function carregarHistorico(forcar) {
   try { HIST = await api('historico', {}, !!HIST); LS.set('hist', HIST); desenharHistorico(); } catch (e) { if (!HIST) $('historico').innerHTML = `<p class="ajuda">${esc(e.message)}</p>`; }
 }
 const isoLocal = d => { const x = new Date(d); return isNaN(x) ? '' : x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
-const semAcentoTxt = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const GRUPO_ST = { aberta: 'andamento', pendente: 'andamento', em_separacao: 'andamento', enviada: 'andamento', finalizada: 'aguardando', liberada: 'aguardando', atendida: 'aguardando', aprovada: 'concluida', recebida: 'concluida', lancada: 'concluida', cancelada: 'cancelada' };
 function rotuloDia(dia) {
   const hoje = isoLocal(new Date()), ontem = isoLocal(Date.now() - 864e5);
@@ -63,25 +62,25 @@ function desenharHistorico() {
   $('hist-st').value = HIST_ST; $('hist-per').value = HIST_PER;
   if (!HIST) { $('historico').innerHTML = '<ul class="lista-linhas" style="margin-top:12px">' + esqueleto(4) + '</ul>'; $('hist-cont').textContent = ''; return; }
   const limite = HIST_PER === 'hoje' ? isoLocal(new Date()) : HIST_PER ? isoLocal(Date.now() - (Number(HIST_PER) - 1) * 864e5) : '';
-  const termos = semAcentoTxt($('hist-busca').value).split(/\s+/).filter(Boolean);
-  const passa = (st, dia, texto) => (!HIST_ST || GRUPO_ST[st] === HIST_ST) && (!limite || dia >= limite) && termos.every(t => texto.includes(t));
+  const termos = termosBusca($('hist-busca').value);
+  const passa = (st, dia, texto) => (!HIST_ST || GRUPO_ST[st] === HIST_ST) && (!limite || dia >= limite) && (!termos.length || casaBusca(texto, termos));
   const itens = [];
   if (!HIST_F || HIST_F === 'req') for (const q of HIST.requisicoes) {
-    const dia = isoLocal(q.criadaEm), txt = semAcentoTxt(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.recebidaPor, dataBR(dia), (REQST[q.status] || [''])[0]].join(' '));
+    const dia = isoLocal(q.criadaEm), txt = (['requisicao', q.numero, q.criadaPor, q.separadaPor, q.recebidaPor, dataBR(dia), (REQST[q.status] || [''])[0]].join(' '));
     if (!passa(q.status, dia, txt)) continue;
     const mais = botoesLinha('req', q);
     itens.push({ dia, t: q.criadaEm, h: `<li class="${mais ? 'com-mais' : ''}"><button data-hreq="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero}</strong><small>pedida por ${esc(q.criadaPor)}${q.recebidaPor ? ' · recebida por ' + esc(q.recebidaPor) : ''}</small>${reqPill(q)}</span>${mais ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${mais}</li>` });
   }
   if (!HIST_F || HIST_F === 'req') for (const q of HIST.cozinha || []) {
     const dia = isoLocal(q.criadaEm), st = RZST[q.status] || [q.status, ''];
-    const txt = semAcentoTxt(['requisicao', q.numero, q.setor, q.criadaPor, q.separadaPor, q.lancadaPor, dataBR(dia), st[0]].join(' '));
+    const txt = (['requisicao', q.numero, q.setor, q.criadaPor, q.separadaPor, q.lancadaPor, dataBR(dia), st[0]].join(' '));
     if (!passa(q.status, dia, txt)) continue;
     const baixa = podeTxt() ? `<button class="linha-mais txt-b" data-txt-rz="${esc(q.id)}" aria-label="Baixar txt" data-dica="Baixar txt"><svg><use href="#i-baixar"/></svg></button>` : '';
     itens.push({ dia, t: q.criadaEm, h: `<li class="${baixa ? 'com-mais' : ''}"><button data-hrz="${esc(q.id)}"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisição ${q.numero} · ${esc(q.setor || 'Cozinha')}</strong><small>pedida por ${esc(q.criadaPor)}${q.separadaPor ? ' · separada por ' + esc(q.separadaPor) : ''} · ${q.itens.length} ${q.itens.length === 1 ? 'item' : 'itens'}</small></span><span class="status ${st[1]}">${esc(st[0])}</span></button>${baixa}</li>` });
   }
   for (const s of HIST.sessoes) {
     if (HIST_F === 'req' || (HIST_F === 'transf' && !ehTransf(s)) || (HIST_F === 'inv' && ehTransf(s))) continue;
-    const dia = s.data || isoLocal(s.abertaEm), txt = semAcentoTxt([nomeS(s), s.abertaPor, s.finalizadaPor, s.aprovadaPor, dataBR(dia), 'lote ' + (s.lote || 1), ST[s.status] ? ST[s.status][0] : ''].join(' '));
+    const dia = s.data || isoLocal(s.abertaEm), txt = ([nomeS(s), s.abertaPor, s.finalizadaPor, s.aprovadaPor, dataBR(dia), 'lote ' + (s.lote || 1), ST[s.status] ? ST[s.status][0] : ''].join(' '));
     if (!passa(s.status, dia, txt)) continue;
     const mais = botoesLinha('ses', s);
     itens.push({ dia, t: s.abertaEm, h: `<li class="${mais ? 'com-mais' : ''}"><button data-hses="${esc(s.id)}"><svg class="ic"><use href="${ehTransf(s) ? '#i-transf' : '#i-contar'}"/></svg><span class="txt"><strong>${esc(nomeS(s))}</strong><small>aberta por ${esc(s.abertaPor)}${s.aprovadaPor ? ' · aprovada por ' + esc(s.aprovadaPor) : ''}</small>${pill(s)}</span>${mais ? '' : '<svg class="seta"><use href="#i-seta"/></svg>'}</button>${mais}</li>` });

@@ -2,7 +2,8 @@
    das requisições e transferências da unidade. */
 'use strict';
 let TXTG = new Set();
-const chaveG = g => semAc(grupo(g)).trim();
+// chave guardada no servidor: o grupo em maiúsculas, sem acento (o mesmo formato de sempre)
+const chaveG = g => normBusca(grupo(g)).toUpperCase().trim();
 async function prepTxtg() {
   $('txtg-lista').innerHTML = esqueleto(5); $('txtg-salvar').hidden = !pode('produtos');
   try { TXTG = new Set((await api('txtGrupos')).grupos || []); } catch (e) { $('txtg-lista').innerHTML = '<li class="vazio">' + esc(e.message) + '</li>'; return; }
@@ -13,7 +14,7 @@ function gruposCat() {
   return Object.values(m).sort((a, b) => (TXTG.has(b.k) - TXTG.has(a.k)) || a.nome.localeCompare(b.nome, 'pt'));
 }
 function desenharTxtg() {
-  const t = semAc($('txtg-busca').value.trim()), gs = gruposCat().filter(g => !t || g.k.includes(t));
+  const t = termosBusca($('txtg-busca').value), gs = gruposCat().filter(g => !t.length || casaBusca(g.k, t));
   $('txtg-sub').textContent = TXTG.size ? TXTG.size + (TXTG.size === 1 ? ' grupo controlado' : ' grupos controlados') : 'Tudo vai para o txt';
   const ed = pode('produtos');
   $('txtg-lista').innerHTML = gs.map(g => `<li><label class="linha-info txtg-l"><input type="checkbox" data-g="${esc(g.k)}"${TXTG.has(g.k) ? ' checked' : ''}${ed ? '' : ' disabled'}><span class="txt"><strong>${esc(g.nome)}</strong><small>${g.n} ${g.n === 1 ? 'produto' : 'produtos'}</small></span></label></li>`).join('') || '<li class="vazio">Nenhum grupo encontrado.</li>';

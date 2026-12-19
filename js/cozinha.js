@@ -122,7 +122,7 @@ $('rn-lista').addEventListener('input', e => {
 $('rn-lista').addEventListener('focusin', e => { const i = e.target.closest('.rn-q'); if (i) setTimeout(() => i.select(), 0); });
 $('rn-lista').addEventListener('keydown', e => { const i = e.target.closest('.rn-q'); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
 $('rn-cats').onclick = e => { const b = e.target.closest('button[data-cat]'); if (!b) return; RN_CAT = b.dataset.cat; $('rn-busca').value = ''; desenharRn(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-$('rn-busca').oninput = desenharRn;
+aoDigitar($('rn-busca'), desenharRn);
 $('rn-setor').onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; RN_SETOR = b.dataset.s; LS.set('rnSetor', RN_SETOR); for (const x of $('rn-setor').children) x.setAttribute('aria-selected', x === b); };
 $('rn-repetir').onclick = () => {
   const q = RCZ.find(x => x.id === $('rn-repetir').dataset.id); if (!q) return;
@@ -267,7 +267,7 @@ async function lancarTxt(ids, nome) {
   baixarTxt(nome, j.txt);
   return j;
 }
-const slugSetor = s => semAcentoTxt(s || 'sem destino').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const slugSetor = s => normBusca(s || 'sem destino').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const arqRz = q => `requisicao_${UNI_ID}_${q.numero}_${slugSetor(q.setor)}_${isoLocal(q.criadaEm)}.txt`;
 $('rz-acao').onclick = async () => {
   const a = $('rz-acao').dataset.a, q = RZ, btn = $('rz-acao');
@@ -339,10 +339,10 @@ function desenharRczs() {
   const L = RS_LISTA || RCZ;
   for (const b of $('rs-filtro').children) b.setAttribute('aria-selected', b.dataset.f === RS_F);
   const dias = Number($('rs-per').value) || 30, limite = Date.now() - dias * 864e5;
-  const termos = semAcentoTxt($('rs-busca').value).split(/\s+/).filter(Boolean);
+  const termos = termosBusca($('rs-busca').value);
   const casa = q => RS_F === 'separar' ? q.status === 'enviada' || q.status === 'em_separacao' : RS_F === 'lancar' ? q.status === 'atendida' : RS_F === 'lancada' ? q.status === 'lancada' : true;
   const vis = L.filter(q => casa(q) && (q.status === 'enviada' || q.status === 'em_separacao' || q.status === 'atendida' || Date.parse(q.criadaEm) > limite)
-    && termos.every(t => semAcentoTxt(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.setor, ...q.itens.map(i => i.n)].join(' ')).includes(t)));
+    && (!termos.length || casaBusca(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.setor, ...q.itens.map(i => i.n)].join(' '), termos)));
   const n = s => L.filter(q => s.includes(q.status)).length;
   $('rs-kpis').innerHTML = `<div><b>${n(['enviada', 'em_separacao'])}</b><span>a separar</span></div><div><b>${n(['atendida'])}</b><span>para lançar</span></div><div><b>${L.filter(q => q.status === 'lancada' && Date.parse(q.criadaEm) > limite).length}</b><span>no Cloudfy no período</span></div><div><b>${L.filter(q => parcial(q) && Date.parse(q.criadaEm) > limite).length}</b><span>atendidas em parte</span></div>`;
   $('rs-sub').textContent = UNI.nome;
@@ -402,8 +402,8 @@ function desenharInsumos() {
   $('in-imp').hidden = !!INS.length && !IN_IMP; $('in-imp-b').hidden = !INS.length || IN_IMP;
   const fora = INS.filter(x => !x.ativo).length;
   $('in-sub').textContent = INS.length ? `${INS.length} insumos${fora ? ' · ' + fora + ' fora da lista' : ''}` : 'Nenhum insumo';
-  const termos = semAcentoTxt($('in-busca').value).split(/\s+/).filter(Boolean);
-  const vis = INS.filter(x => termos.every(t => semAcentoTxt(x.n + ' ' + x.cat).includes(t) || x.c === t));
+  const termos = termosBusca($('in-busca').value);
+  const vis = INS.filter(x => !termos.length || (termos.length === 1 && x.c === termos[0]) || casaBusca(x.n + ' ' + x.cat, termos));
   if (!INS.length) { $('in-lista').innerHTML = '<div class="vazio-aba"><strong>Envie a lista de insumos</strong><span>Um CSV ou Excel com código do Cloudfy, nome, categoria e unidade. Linhas sem código ficam de fora.</span></div>'; return; }
   const g = {}; for (const x of vis) (g[x.cat] = g[x.cat] || []).push(x);
   $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(x => `<li><button data-ins="${esc(x.c)}">${miniIns(x.c, x.n)}<span class="txt"><strong>${esc(x.n)}</strong><small>Código ${esc(x.c)}${x.u ? ' · ' + esc(x.u) : ''}${x.ativo ? '' : ' · fora da lista'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
@@ -473,11 +473,11 @@ $('in-imp-b').onclick = () => { IN_IMP = true; desenharInsumos(); };
 const titulo = t => String(t).toLowerCase().replace(/(^|\s)\S/, m => m.toUpperCase());
 function abrirNovoIns() { $('insn-busca').value = ''; buscarNovoIns(); abrirFolha('insn'); setTimeout(() => $('insn-busca').focus(), 80); }
 function buscarNovoIns() {
-  const ja = new Set(INS.map(i => i.c)), raw = $('insn-busca').value.trim(), t = semAc(raw).split(/\s+/).filter(Boolean);
+  const ja = new Set(INS.map(i => i.c)), raw = $('insn-busca').value.trim(), t = termosBusca(raw);
   const novos = LS.get('prodNovos', []).filter(c => porCod[c] && !ja.has(c));
   let lista, cab = '';
   if (!t.length) { lista = novos.map(c => porCod[c]); cab = lista.length ? '<li class="sec-li">Novos no último envio de produtos</li>' : ''; }
-  else { const p = achar(raw); lista = (p ? [p] : []).concat(CAT.filter(p => { const n = semAc(p.n); return t.every(w => n.includes(w) || p.c === w); })).filter((p, i, a) => a.indexOf(p) === i).slice(0, 30); }
+  else { const p = achar(raw); lista = (p ? [p] : []).concat(CAT.filter(p => (t.length === 1 && p.c === t[0]) || casaBusca(p.n, t))).filter((p, i, a) => a.indexOf(p) === i).slice(0, 30); }
   $('insn-res').innerHTML = cab + lista.map(p => `<li><button data-p="${esc(p.c)}"${ja.has(p.c) ? ' disabled' : ''}><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${ja.has(p.c) ? ' · já é insumo' : ''}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')
     || (raw ? '<li class="vazio">Nenhum produto encontrado. Se for novo, envie a lista do Cloudfy em Gestão > Produtos primeiro.</li>' : '<li class="vazio">Busque pelo nome, código ou bipe o código de barras.</li>');
 }
@@ -536,7 +536,7 @@ $('insf-excluir').onclick = async () => {
 $('insf').onclick = e => { if (e.target === $('insf')) fecharFolha('insf'); };
 // lê a planilha: acha a linha de títulos com código e nome, em qualquer ordem de colunas
 function lerInsumos(linhas) {
-  const norm = t => semAcentoTxt(String(t)).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const norm = t => normBusca(String(t)).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const iCab = linhas.slice(0, 30).findIndex(l => l.some(c => /cod/.test(norm(c))) && l.some(c => /^(produto|nome|insumo|descricao)/.test(norm(c))));
   if (iCab < 0) throw new Error('Não encontrei as colunas de código e nome. A primeira linha precisa ter títulos como codigo_cloudfy e produto.');
   const cab = linhas[iCab].map(norm), col = re => cab.findIndex(t => re.test(t));
@@ -597,8 +597,8 @@ function abrirConvForm(p) {
   buscarConv(); $('insf-convf').hidden = false; $('insf-conv').hidden = true; $('insf-cbusca').focus();
 }
 function buscarConv() {
-  const alvo = INS_ALVO && INS_ALVO.c, t = semAc($('insf-cbusca').value.trim()).split(/\s+/).filter(Boolean);
-  const lista = !t.length ? [] : CAT.filter(x => x.c !== alvo && !x.v && t.every(w => semAc(x.n).includes(w))).slice(0, 8);
+  const alvo = INS_ALVO && INS_ALVO.c, t = termosBusca($('insf-cbusca').value);
+  const lista = !t.length ? [] : CAT.filter(x => x.c !== alvo && !x.v && casaBusca(x.n, t)).slice(0, 8);
   $('insf-cres').innerHTML = lista.map(x => `<li><button type="button" data-cesc="${esc(x.c)}" aria-pressed="${x.c === CONV_ESC}"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.gr || '')}</small></span>${x.c === CONV_ESC ? '<svg class="seta"><use href="#i-ok"/></svg>' : ''}</button></li>`).join('')
     || (t.length ? '<li class="vazio">Nenhum produto com esse nome.</li>' : '');
 }

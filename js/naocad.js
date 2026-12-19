@@ -65,8 +65,8 @@ function abrirVinculo() {
   abrirFolha('ncv'); setTimeout(() => $('ncv-busca').focus(), 80);
 }
 $('ncv-busca').oninput = () => {
-  const raw = $('ncv-busca').value.trim(), t = semAc(raw).split(/\s+/).filter(Boolean);
-  const r = t.length ? CAT.filter(p => { const n = semAc(p.n); return t.every(w => n.includes(w) || p.c === w); }).slice(0, 25) : [];
+  const raw = $('ncv-busca').value.trim(), t = termosBusca(raw);
+  const r = t.length ? CAT.filter(p => (t.length === 1 && p.c === t[0]) || casaBusca(p.n, t)).slice(0, 25) : [];
   $('ncv-res').innerHTML = r.map(p => `<li><button data-p="${esc(p.c)}"><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)} · ${esc(p.gr)}${p.b && p.b.length ? ' · já tem ' + plT(p.b.length, 'código de barras', 'códigos de barras') : ''}</small></span></button></li>`).join('')
     || (raw ? '<li class="vazio">Nenhum produto encontrado.</li>' : '');
 };

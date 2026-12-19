@@ -548,7 +548,7 @@ async function enviar() {
   for (const s of Object.keys(porSes)) {
     if (bloq.includes(s) && !(SID() === s && !travada())) continue;
     try {
-      const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200) }, true);
+      const j = await api('enviar', { sessao: s, leituras: porSes[s].slice(0, 200), agora: Date.now() }, true);
       const ok = new Set(j.recebidos); gravarFila(fila().filter(l => !ok.has(l.id)));
       if (bloq.includes(s)) LS.set('bloq', LS.get('bloq', []).filter(x => x !== s));
     } catch (e) {

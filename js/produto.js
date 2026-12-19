@@ -14,7 +14,7 @@ function filtrosProd() {
 function desenharProdLista() {
   if (!$('p-lista')) return;
   filtrosProd();
-  const raw = $('p-busca').value.trim(), t = semAc(raw).split(/\s+/).filter(Boolean), exato = raw ? achar(raw) : null;
+  const raw = $('p-busca').value.trim(), t = termosBusca(raw), exato = raw ? achar(raw) : null;
   const novos = new Set(LS.get('prodNovos', []));
   let l = CAT.filter(p => {
     const i = ehIns(p.c);
@@ -23,7 +23,7 @@ function desenharProdLista() {
     if (PROD_F === 'novos' && !(novos.has(p.c) && !i)) return false;
     if (PROD_F === 'semctl' && !p.x) return false;
     if (!t.length) return true;
-    return p === exato || (t.length === 1 && p.c === raw) || casaBusca(p.n + ' ' + (i ? i.n : '') + ' ' + p.c, termosBusca(raw));
+    return p === exato || (t.length === 1 && p.c === raw) || casaBusca(p.n + ' ' + (i ? i.n : '') + ' ' + p.c, t);
   });
   if (PROD_F === 'req') l.sort((a, b) => (ehIns(a.c).cat || '').localeCompare(ehIns(b.c).cat || '', 'pt') || a.n.localeCompare(b.n, 'pt'));
   const tot = l.length; l = l.slice(0, 60);
@@ -40,7 +40,7 @@ function abrirProduto(c) {
   INS_ALVO = i || { c, n: titulo(p.n.replace(/^[BPC]\.\s*/, '')), cat: '', u, f: 1, ativo: true, novo: true };
   abrirFichaIns(INS_ALVO);
 }
-$('p-busca').oninput = desenharProdLista;
+aoDigitar($('p-busca'), desenharProdLista);
 $('p-busca').onkeydown = e => { if (e.key === 'Enter') { const p = achar($('p-busca').value.trim()); if (p) { e.preventDefault(); abrirProduto(p.c); } } };
 $('p-filtro').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; PROD_F = b.dataset.f; desenharProdLista(); };
 $('p-lista').onclick = e => { const b = e.target.closest('button[data-prod]'); if (b) abrirProduto(b.dataset.prod); };

@@ -1,5 +1,8 @@
 /* Ethos Controle · Núcleo: constantes, armazenamento local, servidor, catálogo, navegação entre telas, entrada e utilidades usadas por todos os módulos. */
 'use strict';
+// proteção contra moldura (clickjacking): o GitHub Pages não deixa mandar o cabeçalho que proíbe abrir o Ethos dentro
+// de outro site; se alguém tentar, a página fica em branco
+if (window.top !== window.self) document.documentElement.hidden = true;
 /* unidades: um só servidor (config.js) atende todas. A pessoa entra com nome e PIN e, se trabalha em mais de uma
    unidade, escolhe em qual vai trabalhar. O aparelho guarda os dados de cada unidade separados. */
 const API = (window.CONFIG || {}).API_URL;
@@ -335,18 +338,28 @@ function quaseIgual(a, b) {
   }
   return dif + (a.length - i) + (b.length - j) <= 1;
 }
+// texto preparado: o nome sem acento e as palavras dele ficam guardados na primeira busca, e as teclas seguintes
+// não refazem a normalização de centenas de nomes (celular simples sente a diferença)
+const PREP = new Map();
+function prepBusca(texto) {
+  texto = String(texto == null ? '' : texto);
+  let x = PREP.get(texto);
+  if (!x) { if (PREP.size > 30000) PREP.clear(); x = { n: normBusca(texto), p: null }; PREP.set(texto, x); }
+  return x;
+}
+// a busca do app inteiro: todo termo precisa aparecer no texto (sem acento, sem maiúsculas), com tolerância a uma letra
 function casaBusca(texto, termos) {
-  const n = normBusca(texto); let palavras = null;
+  const x = prepBusca(texto), n = x.n;
   return termos.every(t => {
     if (n.includes(t)) return true;
     if (t.length < 5) return false;
-    palavras = palavras || n.split(/[^a-z0-9]+/).filter(w => w.length >= 4);
-    return palavras.some(w => quaseIgual(w, t) || (w.length > t.length && quaseIgual(w.slice(0, t.length), t)));
+    x.p = x.p || n.split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+    return x.p.some(w => quaseIgual(w, t) || (w.length > t.length && quaseIgual(w.slice(0, t.length), t)));
   });
 }
 const termosBusca = t => normBusca(t).split(/\s+/).filter(Boolean);
-// busca sem acento e sem diferença de maiúsculas (camarao acha CAMARÃO)
-const semAc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+// campo de busca: redesenha 120 ms depois da última tecla, não a cada tecla
+function aoDigitar(el, fn, ms) { let t = null; el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fn, ms || 120); }); }
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */

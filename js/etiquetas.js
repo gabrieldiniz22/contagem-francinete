@@ -143,10 +143,11 @@ async function imprimirEtq() {
   setTimeout(() => { window.print(); setTimeout(fim, 1000); }, 50);
 }
 
-$('et-busca').addEventListener('input', () => { if (!ETQ) return; ETQ_RES = buscarEtq($('et-busca').value); desenharEtqRes(); });
+aoDigitar($('et-busca'), () => { if (!ETQ) return; ETQ_RES = buscarEtq($('et-busca').value); desenharEtqRes(); });
 // Enter com um código exato: marca e adiciona na hora
 $('et-busca').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !ETQ) return; e.preventDefault();
+  ETQ_RES = buscarEtq($('et-busca').value); // Enter logo depois de digitar (ou bipar): a lista pode não ter sido redesenhada
   const t = $('et-busca').value.trim(), p = ETQ_POR[t] || (ETQ_RES.length === 1 ? ETQ_RES[0] : null);
   if (p && (cozinha() || p.p != null)) { ETQ_SEL.add(p.c); addSelecionados(); }
   else if (ETQ_SEL.size) addSelecionados();
@@ -273,6 +274,7 @@ document.addEventListener('click', async e => {
     else { const a = document.createElement('a'); a.href = url; a.download = j.nome; document.body.appendChild(a); a.click(); a.remove(); }
     setTimeout(() => URL.revokeObjectURL(url), 120000);
     toast('PDF aberto. Use Imprimir do navegador, com a impressora de etiquetas.', { tipo: 'ok' });
-    carregarPdfs();
+    // só agora, com o PDF aberto no aparelho, a fila registra quem abriu
+    try { PDFS = (await api('pdfAberto', { id: b.dataset.pdf }, true)).pdfs; desenharPdfs(); } catch (e2) { carregarPdfs(); }
   } catch (err) { if (janela) janela.close(); toast(err.message, { tipo: 'erro' }); }
 });
