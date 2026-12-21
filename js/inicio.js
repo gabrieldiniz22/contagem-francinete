@@ -26,7 +26,11 @@ function desenharInicio() {
   $('unidade').textContent = UNI.nome; $('unidade').classList.toggle('trocavel', UNIS.length > 1);
   $('conta-uni-b').hidden = UNIS.length < 2; $('conta-uni').textContent = UNI.nome;
   desenharNCBadge();
-  $('li-produtos').hidden = !pode('produtos'); $('li-etiquetas').hidden = !pode('etiquetas'); $('li-pessoas').hidden = !pode('acessos');
+  $('li-produtos').hidden = !pode('cadastro'); $('li-etiquetas').hidden = !pode('etiquetas'); $('li-pessoas').hidden = !pode('acessos');
+  // estoquista e gerente da cozinha cuidam da lista da requisição por Insumos (o administrador, por Produtos)
+  $('li-insumos').hidden = !(cozinha() && pode('insumos') && !pode('cadastro'));
+  $('li-mov').hidden = !podeTxt(); $('li-tlote').hidden = !podeTxt();
+  $('g-cad-tit').hidden = ['li-produtos', 'li-pessoas', 'li-insumos'].every(id => $(id).hidden);
   desenharNCBadge();
   if (cozinha()) desenharInicioCozinha(); else desenharReqs();
   const ab = ABERTAS.filter(s => !s.requisicao && (!pode('gestao') || s.status !== 'finalizada')).sort((a, b) => (b.data || '').localeCompare(a.data || ''));

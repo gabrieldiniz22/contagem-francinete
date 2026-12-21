@@ -150,6 +150,8 @@ $('p-arq').onchange = async e => {
     const d = Planilha.detectar(await lerArquivo(f));
     if (d.dados.length < 1) throw new Error('Não encontrei linhas de produtos no arquivo.');
     PV = { arquivo: f.name, d, mapa: Object.assign({}, d.mapa) }; $('pv-subst').checked = false;
+    // Lista completa tira produtos do app: só o administrador
+    $('pv-subst').closest('label').hidden = !pode('produtos');
     $('p-msg').textContent = ''; mostrarPrevia(true); desenharPrevia();
   } catch (err) { $('p-msg').className = 'aviso-txt erro'; $('p-msg').textContent = err.message; }
 };

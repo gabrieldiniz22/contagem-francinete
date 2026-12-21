@@ -57,7 +57,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 const nomeTipo = t => (tipoInfo(t).tr ? 'Transferência' : 'Contagem') + ' · ' + subTipo(t);
 const ST = { aberta: ['Em aberto', 'st-aberta'], finalizada: ['Finalizado parcialmente', 'st-parcial'], aprovada: ['Totalmente finalizada', 'st-total'], cancelada: ['Cancelada', 'st-cancelada'], excluida: ['Excluída', 'st-cancelada'] };
 const pill = s => { const x = ST[s.status] || [s.status, '']; return `<span class="st ${x[1]}">${x[0]}</span>`; };
-const PODE = { lancar: ['admin', 'gerente', 'estoquista'], requisitar: ['admin', 'gerente', 'vendedora', 'colaborador', 'requisitante'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'], etiquetas: ['admin', 'gerente', 'estoquista'], acessos: ['admin'] };
+const PODE = { lancar: ['admin', 'gerente', 'estoquista'], requisitar: ['admin', 'gerente', 'vendedora', 'colaborador', 'requisitante'], separar: ['admin', 'gerente', 'estoquista', 'colaborador'], receber: ['admin', 'gerente', 'vendedora', 'colaborador'], contar: ['admin', 'gerente', 'estoquista', 'vendedora', 'colaborador'], gestao: ['admin', 'gerente'], produtos: ['admin'], cadastro: ['admin', 'gerente', 'estoquista'], insumos: ['admin', 'gerente', 'estoquista'], etiquetas: ['admin', 'gerente', 'estoquista'], acessos: ['admin'] };
 const pode = a => !!(AUTH && PODE[a].includes(AUTH.papel));
 // txt do Cloudfy e histórico: gestão e estoquista, em qualquer situação da operação
 const podeTxt = () => pode('gestao') || pode('lancar');
@@ -363,9 +363,9 @@ function aoDigitar(el, fn, ms) { let t = null; el.addEventListener('input', () =
 const nomeDe = c => porCod[c] ? porCod[c].n : 'Produto ' + c;
 
 /* ---------- telas ---------- */
-const TELAS = ['etiquetas', 'txtg', 'emb', 'nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras'];
+const TELAS = ['etiquetas', 'txtg', 'emb', 'nc', 'unidade', 'rcznova', 'rcz', 'rczs', 'insumos', 'login', 'inicio', 'novo', 'leitura', 'finalizar', 'reqnova', 'req', 'pin', 'conferencia', 'exportar', 'produtos', 'usuarios', 'usuario', 'revisar', 'posicao', 'compras', 'movimentos', 'tlote'];
 // profundidade de cada tela: define se a transição avança (entra pela direita) ou volta
-const PROF = { etiquetas: 1, unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1 };
+const PROF = { etiquetas: 1, unidade: 0, rcznova: 1, rczs: 1, insumos: 1, rcz: 2, login: 0, inicio: 0, novo: 1, reqnova: 1, req: 1, pin: 1, conferencia: 1, exportar: 1, produtos: 1, usuarios: 1, usuario: 2, leitura: 2, finalizar: 3, revisar: 3, posicao: 1, compras: 1, movimentos: 1, tlote: 1 };
 let TELA = '';
 function animar(el, cls) { el.classList.remove('anim-frente', 'anim-volta', 'anim-suave', 'anim-aba'); void el.offsetWidth; el.classList.add(cls); }
 const LARGA = matchMedia('(min-width:900px)');
@@ -394,7 +394,7 @@ function rota() {
     if (h === 'rcz-nova' && pode('requisitar')) { mostrarTela('rcznova'); prepRczNova(); return; }
     if (h === 'rcz' && RZ_ID) { mostrarTela('rcz'); prepRcz(); return; }
     if (h === 'rczs' && (pode('separar') || pode('lancar'))) { mostrarTela('rczs'); prepRczs(); return; }
-    if (h === 'insumos' && pode('produtos')) { mostrarTela('insumos'); prepInsumos(); return; }
+    if (h === 'insumos' && pode('insumos')) { mostrarTela('insumos'); prepInsumos(); return; }
   }
   if (h === 'novo-requisicao' && pode('requisitar')) { mostrarTela('reqnova'); prepReqNova(); return; }
   if (h === 'req' && REQ_ID) { mostrarTela('req'); prepReq(); return; }
@@ -403,15 +403,17 @@ function rota() {
   if (h === 'leitura' && ATUAL) { mostrarTela('leitura'); entrarLeitura(); return; }
   if (h === 'finalizar' && ATUAL) { mostrarTela('finalizar'); prepFinalizar(); return; }
   if (adm && h === 'compras') { mostrarTela('compras'); prepCompras(); return; }
+  if (podeTxt() && h === 'movimentos') { mostrarTela('movimentos'); prepMovimentos(); return; }
+  if (podeTxt() && h === 'transf-lote') { mostrarTela('tlote'); prepTransfLote(); return; }
   if (adm && h === 'posicao') { mostrarTela('posicao'); prepPosicao(); return; }
   if (adm && h === 'revisar' && REV) { mostrarTela('revisar'); prepRevisar(); return; }
   if (adm && h === 'conferencia') { mostrarTela('conferencia'); prepConferencia(); return; }
-  if (adm && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
+  if (pode('cadastro') && h === 'nao-cadastrados') { mostrarTela('nc'); prepNC(); return; }
   // telas aposentadas: aprovação acontece na própria operação; embalagens e controle de estoque ficam na ficha do produto
   if (h === 'exportar') { history.replaceState(null, '', '#gestao'); return rota(); }
   if (h === 'embalagens' || h === 'grupos-txt') { history.replaceState(null, '', '#produtos'); return rota(); }
   if (pode('etiquetas') && h === 'etiquetas') { mostrarTela('etiquetas'); prepEtiquetas(); return; }
-  if (pode('produtos') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
+  if (pode('cadastro') && h === 'produtos') { mostrarTela('produtos'); prepProdutos(); return; }
   if (pode('acessos') && h === 'usuarios') { mostrarTela('usuarios'); prepUsuarios(); return; }
   if (pode('acessos') && h === 'usuario' && USU_ALVO !== null) { mostrarTela('usuario'); prepUsuario(); return; }
   const antes = ABA, estava = TELA === 'inicio';

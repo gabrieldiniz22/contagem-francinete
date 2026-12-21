@@ -17,7 +17,7 @@ function desenharNC() {
   for (const c of [...NC_SEL]) if (!NC.some(x => x.codigo === c)) NC_SEL.delete(c);
   $('nc-sub').textContent = NC.length ? plT(NC.length, 'código', 'códigos') : '';
   $('nc-sel').hidden = NC.length < 2; selNC();
-  const vinc = pode('produtos');
+  const vinc = pode('cadastro');
   $('nc-lista').innerHTML = NC.length ? NC.map(x => `<li class="nc-item${NC_SEL.has(x.codigo) ? ' sel' : ''}"><div class="linha-info"><label class="nc-chk" aria-label="Selecionar ${esc(x.codigo)}"><input type="checkbox" data-nc-s="${esc(x.codigo)}"${NC_SEL.has(x.codigo) ? ' checked' : ''}></label><span class="txt"><strong>${esc(x.codigo)}</strong><small>${plT(x.vezes, 'leitura', 'leituras')} · ${x.ops.map(o => esc(nomeTipo(o.tipo)) + ' ' + dataBR(o.data) + (o.status === 'cancelada' ? ' (cancelada)' : '')).join(', ')} · ${esc(x.pessoas.join(', '))}</small></span></div>
     <div class="nc-acoes">${vinc ? `<button class="btn pri" data-nc-v="${esc(x.codigo)}">Vincular</button>` : ''}<button class="btn neutro" data-nc-i="${esc(x.codigo)}">Ignorar</button></div></li>`).join('')
     : '<li class="vazio">Nenhum código sem cadastro. Tudo o que foi lido estava no cadastro.</li>';

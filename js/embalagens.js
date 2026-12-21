@@ -3,7 +3,7 @@
 'use strict';
 let EMB = [], EMB_P = null;
 async function prepEmb() {
-  $('emb-form').hidden = !pode('produtos');
+  $('emb-form').hidden = !pode('cadastro');
   $('emb-lista').innerHTML = esqueleto(3);
   try { EMB = (await api('embalagens')).itens || []; } catch (e) { $('emb-lista').innerHTML = '<li class="vazio">' + esc(e.message) + '</li>'; return; }
   desenharEmb();
