@@ -80,7 +80,7 @@ function desenharRn() {
   const vis = INS.filter(x => (termos.length || !RN_CAT || x.cat === RN_CAT) && (!termos.length || termos.length === 1 && x.c === termos[0] || casaBusca(x.n + ' ' + (porCod[x.c] ? porCod[x.c].n : ''), termos)));
   if (!vis.length) { $('rn-lista').innerHTML = '<div class="vazio-aba"><strong>Nada encontrado</strong><span>Tente outro nome ou escolha Todas.</span></div>'; desenharRnTotal(); return; }
   const grupos = {}; for (const x of vis) (grupos[x.cat] = grupos[x.cat] || []).push(x);
-  $('rn-lista').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)}</h3><ul class="lista-linhas rn-itens">${grupos[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(linhaRn).join('')}</ul>`).join('');
+  $('rn-lista').innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)}</h3><ul class="lista-linhas rn-itens">${grupos[c].sort(ordemCf).map(linhaRn).join('')}</ul>`).join('');
   desenharRnTotal();
 }
 // foto do insumo (miniatura do catálogo do OlaClick); sem foto, a inicial no lugar
@@ -90,9 +90,17 @@ const iniIns = n => `<span class="ins-foto ins-ini" aria-hidden="true">${esc(Str
 const miniIns = (c, n) => { const u = fotoIns(c); return u ? `<img class="ins-foto" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-n="${esc(n || '')}">` : iniIns(n); };
 // foto que não carrega (sem internet ou removida do OlaClick) vira a inicial
 document.addEventListener('error', e => { const t = e.target; if (t && t.classList && t.classList.contains('ins-foto') && t.tagName === 'IMG') t.outerHTML = iniIns(t.dataset.n); }, true);
+/* nome que aparece: o do cadastro do Cloudfy, com o código, porque é o que vai para o txt. O nome dado na requisição
+   vira apelido: aparece ao lado quando é diferente e continua valendo na busca (sururu acha P. SURURU 100G).
+   Produto sem controle de estoque (fora do txt) ganha a marca "sem controle". */
+const nomeCf = (c, n) => (porCod[c] && porCod[c].n) || n || 'Código ' + c;
+const apelidoIns = (c, n) => { const cf = porCod[c] && porCod[c].n; return cf && n && normBusca(n) !== normBusca(cf) ? n : ''; };
+const tagCtl = c => porCod[c] && porCod[c].x ? ' <span class="tag-sc" data-dica="Estoque sem controle: não vai para o txt do Cloudfy">sem controle</span>' : '';
+const subIns = (c, n, ...extra) => [`Cód. ${esc(c)}`, esc(apelidoIns(c, n)), ...extra].filter(Boolean).join(' · ') + tagCtl(c);
+const ordemCf = (a, b) => nomeCf(a.c, a.n).localeCompare(nomeCf(b.c, b.n), 'pt');
 function linhaRn(x) {
   const q = RN[x.c] || 0;
-  return `<li class="rn-item${q > 0 ? ' tem' : ''}" data-c="${esc(x.c)}">${miniIns(x.c, x.n)}<div class="rn-nome"><strong>${esc(x.n)}</strong><small>${esc(x.u || 'unidade')}</small></div><div class="passo"><button class="menos" data-d="-1" aria-label="Menos ${esc(x.n)}"${q > 0 ? '' : ' disabled'}>−</button><input class="rn-q" inputmode="decimal" value="${q > 0 ? qtdBR(q) : ''}" placeholder="0" aria-label="Quantidade de ${esc(x.n)}"><button class="mais" data-d="1" aria-label="Mais ${esc(x.n)}">+</button></div></li>`;
+  return `<li class="rn-item${q > 0 ? ' tem' : ''}" data-c="${esc(x.c)}">${miniIns(x.c, x.n)}<div class="rn-nome"><strong>${esc(nomeCf(x.c, x.n))}</strong><small>${subIns(x.c, x.n, esc(x.u || 'unidade'))}</small></div><div class="passo"><button class="menos" data-d="-1" aria-label="Menos ${esc(nomeCf(x.c, x.n))}"${q > 0 ? '' : ' disabled'}>−</button><input class="rn-q" inputmode="decimal" value="${q > 0 ? qtdBR(q) : ''}" placeholder="0" aria-label="Quantidade de ${esc(x.n)}"><button class="mais" data-d="1" aria-label="Mais ${esc(x.n)}">+</button></div></li>`;
 }
 function desenharRnTotal() {
   LS.set('rnRasc', RN);
@@ -139,9 +147,9 @@ function repetirRz(q) {
 /* carrinho */
 $('rn-carrinho').onclick = () => { desenharCarrinho(); $('rcar-msg').textContent = ''; abrirFolha('rcar'); };
 function desenharCarrinho() {
-  const cad = porIns(), itens = Object.keys(RN).filter(c => RN[c] > 0 && cad[c]).map(c => cad[c]).sort((a, b) => a.cat.localeCompare(b.cat, 'pt') || a.n.localeCompare(b.n, 'pt'));
+  const cad = porIns(), itens = Object.keys(RN).filter(c => RN[c] > 0 && cad[c]).map(c => cad[c]).sort((a, b) => a.cat.localeCompare(b.cat, 'pt') || ordemCf(a, b));
   $('rcar-sub').textContent = `${RN_SETOR} · ${itens.length} ${itens.length === 1 ? 'insumo' : 'insumos'}`;
-  $('rcar-itens').innerHTML = itens.map(x => `<li><div class="linha-info"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.cat)}</small></span><b class="rcar-q">${qtdBR(RN[x.c])} ${esc(x.u)}</b><button class="ic-btn" data-tirar="${esc(x.c)}" aria-label="Tirar ${esc(x.n)}"><svg><use href="#i-x"/></svg></button></div></li>`).join('');
+  $('rcar-itens').innerHTML = itens.map(x => `<li><div class="linha-info"><span class="txt"><strong>${esc(nomeCf(x.c, x.n))}</strong><small>${subIns(x.c, x.n, esc(x.cat))}</small></span><b class="rcar-q">${qtdBR(RN[x.c])} ${esc(x.u)}</b><button class="ic-btn" data-tirar="${esc(x.c)}" aria-label="Tirar ${esc(nomeCf(x.c, x.n))}"><svg><use href="#i-x"/></svg></button></div></li>`).join('');
   $('rcar-enviar').disabled = !itens.length;
 }
 $('rcar-itens').onclick = e => {
@@ -200,15 +208,15 @@ function desenharRz() {
     const ped = `${qtdBR(i.q)} ${esc(i.u)}`;
     if (sep && q.status === 'em_separacao') {
       const v = lib[i.c] || {}, l = lerQtd(v.l), menos = l !== null && l < i.q;
-      return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>pediu <b>${ped}</b></small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade liberada de ${esc(i.n)}"></div><input class="rz-m" placeholder="Motivo de liberar menos (ex.: acabou no estoque)" value="${esc(v.m || '')}"${menos ? '' : ' hidden'} aria-label="Motivo em ${esc(i.n)}"></li>`;
+      return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(nomeCf(i.c, i.n))}</strong><small>${subIns(i.c, i.n, `pediu <b>${ped}</b>`)}</small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade liberada de ${esc(nomeCf(i.c, i.n))}"></div><input class="rz-m" placeholder="Motivo de liberar menos (ex.: acabou no estoque)" value="${esc(v.m || '')}"${menos ? '' : ' hidden'} aria-label="Motivo em ${esc(nomeCf(i.c, i.n))}"></li>`;
     }
     const l = Number(i.l), menos = atendida && l < i.q;
-    if (RZ_REC) return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(i.n)}</strong><small>liberado <b>${qtdBR(l)} ${esc(i.u)}</b></small></span><input class="rz-r" inputmode="decimal" value="${esc(qtdBR(l))}" aria-label="Recebido de ${esc(i.n)}"></div></li>`;
+    if (RZ_REC) return `<li class="rz-item" data-c="${esc(i.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(nomeCf(i.c, i.n))}</strong><small>${subIns(i.c, i.n, `liberado <b>${qtdBR(l)} ${esc(i.u)}</b>`)}</small></span><input class="rz-r" inputmode="decimal" value="${esc(qtdBR(l))}" aria-label="Recebido de ${esc(nomeCf(i.c, i.n))}"></div></li>`;
     const rc = recs[i.c], dif = rc && rc.d ? `<small class="rz-dif">chegou ${qtdBR(rc.r)} ${esc(i.u)} (${rc.d > 0 ? '+' : ''}${qtdBR(rc.d)})</small>` : '';
-    return `<li><div class="linha-info">${miniIns(i.c, i.n)}<span class="txt"><strong>${esc(i.n)}</strong><small>${atendida ? (i.x ? 'incluído na separação' : `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}`) : esc(i.cat || '')}${i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' no Cloudfy' : ''}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
+    return `<li><div class="linha-info">${miniIns(i.c, i.n)}<span class="txt"><strong>${esc(nomeCf(i.c, i.n))}</strong><small>${subIns(i.c, i.n, (atendida ? (i.x ? 'incluído na separação' : `pediu ${ped}${menos && i.m ? ' · ' + esc(i.m) : ''}`) : esc(i.cat || '')) + (i.f && (atendida ? l : i.q) ? ' · ' + fq((atendida ? l : i.q) * i.f) + ' no Cloudfy' : ''))}</small>${dif}</span><b class="rz-q${menos ? ' menos' : ''}">${atendida ? qtdBR(l) + ' ' + esc(i.u) : ped}</b></div></li>`;
   }).join('') + (sep && q.status === 'em_separacao' ? extrasRz(q, lib).map(x => {
     const v = lib[x.c] || {};
-    return `<li class="rz-item rz-extra" data-c="${esc(x.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(x.n)}</strong><small>incluído na separação · ${esc(x.u || 'UN')}</small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade de ${esc(x.n)}"><button class="linha-mais" type="button" data-rz-tirar="${esc(x.c)}" aria-label="Tirar ${esc(x.n)}" data-dica="Tirar da separação"><svg><use href="#i-lixo"/></svg></button></div></li>`;
+    return `<li class="rz-item rz-extra" data-c="${esc(x.c)}"><div class="rz-linha"><span class="txt"><strong>${esc(nomeCf(x.c, x.n))}</strong><small>${subIns(x.c, x.n, 'incluído na separação', esc(x.u || 'UN'))}</small></span><input class="rz-l" inputmode="decimal" value="${esc(v.l || '')}" placeholder="—" aria-label="Quantidade de ${esc(nomeCf(x.c, x.n))}"><button class="linha-mais" type="button" data-rz-tirar="${esc(x.c)}" aria-label="Tirar ${esc(nomeCf(x.c, x.n))}" data-dica="Tirar da separação"><svg><use href="#i-lixo"/></svg></button></div></li>`;
   }).join('') : '');
   $('rz-add').hidden = !(sep && q.status === 'em_separacao');
   // ações
@@ -280,13 +288,13 @@ $('rz-acao').onclick = async () => {
       const lib = LS.get(chaveLib(q.id), {}), itens = [];
       for (const i of q.itens) {
         const v = lib[i.c] || {}, l = lerQtd(v.l);
-        if (l === null || isNaN(l)) throw new Error('Informe a quantidade liberada de ' + i.n + '. Zero quando não houver.');
-        if (l < i.q && !String(v.m || '').trim()) throw new Error('Diga o motivo de liberar menos em ' + i.n + '.');
+        if (l === null || isNaN(l)) throw new Error('Informe a quantidade liberada de ' + nomeCf(i.c, i.n) + '. Zero quando não houver.');
+        if (l < i.q && !String(v.m || '').trim()) throw new Error('Diga o motivo de liberar menos em ' + nomeCf(i.c, i.n) + '.');
         itens.push({ c: i.c, l, m: v.m || '' });
       }
       for (const x of extrasRz(q, lib)) {
         const l = lerQtd((lib[x.c] || {}).l);
-        if (!(l > 0)) throw new Error('Informe a quantidade de ' + x.n + ', incluído na separação, ou tire o item.');
+        if (!(l > 0)) throw new Error('Informe a quantidade de ' + nomeCf(x.c, x.n) + ', incluído na separação, ou tire o item.');
         itens.push({ c: x.c, l, m: '' });
       }
       RZ = (await api('rczAtender', { req: q.id, itens })).requisicao; guardarRcz(RZ); LS.del(chaveLib(q.id));
@@ -342,7 +350,7 @@ function desenharRczs() {
   const termos = termosBusca($('rs-busca').value);
   const casa = q => RS_F === 'separar' ? q.status === 'enviada' || q.status === 'em_separacao' : RS_F === 'lancar' ? q.status === 'atendida' : RS_F === 'lancada' ? q.status === 'lancada' : true;
   const vis = L.filter(q => casa(q) && (q.status === 'enviada' || q.status === 'em_separacao' || q.status === 'atendida' || Date.parse(q.criadaEm) > limite)
-    && (!termos.length || casaBusca(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.setor, ...q.itens.map(i => i.n)].join(' '), termos)));
+    && (!termos.length || casaBusca(['requisicao', q.numero, q.criadaPor, q.separadaPor, q.setor, ...q.itens.map(i => i.n + ' ' + nomeCf(i.c, i.n))].join(' '), termos)));
   const n = s => L.filter(q => s.includes(q.status)).length;
   $('rs-kpis').innerHTML = `<div><b>${n(['enviada', 'em_separacao'])}</b><span>a separar</span></div><div><b>${n(['atendida'])}</b><span>para lançar</span></div><div><b>${L.filter(q => q.status === 'lancada' && Date.parse(q.criadaEm) > limite).length}</b><span>no Cloudfy no período</span></div><div><b>${L.filter(q => parcial(q) && Date.parse(q.criadaEm) > limite).length}</b><span>atendidas em parte</span></div>`;
   $('rs-sub').textContent = UNI.nome;
@@ -399,14 +407,15 @@ async function prepInsumos() {
 }
 function desenharInsumos() {
   // a lista inteira só serve para o cadastro inicial; depois, fica recolhida
-  $('in-imp').hidden = !!INS.length && !IN_IMP; $('in-imp-b').hidden = !INS.length || IN_IMP;
+  // estoquista e gerente mexem item por item; a lista inteira e o desfazer são do administrador
+  $('in-imp').hidden = !pode('produtos') || (!!INS.length && !IN_IMP); $('in-imp-b').hidden = !pode('produtos') || !INS.length || IN_IMP;
   const fora = INS.filter(x => !x.ativo).length;
   $('in-sub').textContent = INS.length ? `${INS.length} insumos${fora ? ' · ' + fora + ' fora da lista' : ''}` : 'Nenhum insumo';
   const termos = termosBusca($('in-busca').value);
-  const vis = INS.filter(x => !termos.length || (termos.length === 1 && x.c === termos[0]) || casaBusca(x.n + ' ' + x.cat, termos));
+  const vis = INS.filter(x => !termos.length || (termos.length === 1 && x.c === termos[0]) || casaBusca(x.n + ' ' + nomeCf(x.c, x.n) + ' ' + x.cat, termos));
   if (!INS.length) { $('in-lista').innerHTML = '<div class="vazio-aba"><strong>Envie a lista de insumos</strong><span>Um CSV ou Excel com código do Cloudfy, nome, categoria e unidade. Linhas sem código ficam de fora.</span></div>'; return; }
   const g = {}; for (const x of vis) (g[x.cat] = g[x.cat] || []).push(x);
-  $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort((a, b) => a.n.localeCompare(b.n, 'pt')).map(x => `<li><button data-ins="${esc(x.c)}">${miniIns(x.c, x.n)}<span class="txt"><strong>${esc(x.n)}</strong><small>Código ${esc(x.c)}${x.u ? ' · ' + esc(x.u) : ''}${x.ativo ? '' : ' · fora da lista'}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
+  $('in-lista').innerHTML = Object.keys(g).sort((a, b) => a.localeCompare(b, 'pt')).map(c => `<h3 class="dia">${esc(c)} <span>· ${g[c].length}</span></h3><ul class="lista-linhas">${g[c].sort(ordemCf).map(x => `<li><button data-ins="${esc(x.c)}">${miniIns(x.c, x.n)}<span class="txt"><strong>${esc(nomeCf(x.c, x.n))}</strong><small>${subIns(x.c, x.n, esc(x.u || ''), x.ativo ? '' : 'fora da lista')}</small></span><svg class="seta"><use href="#i-seta"/></svg></button></li>`).join('')}</ul>`).join('');
 }
 $('in-busca').oninput = desenharInsumos;
 $('in-lista').onclick = e => {
@@ -419,7 +428,7 @@ function abrirFichaIns(x) {
   $('insf-tit').textContent = p.n; $('insf-sub').textContent = 'Código do Cloudfy ' + p.c + (p.gr ? ' · ' + p.gr : '');
   desenharBarrasInsf(p);
   $('insf-reqbloco').hidden = !cozinha();
-  $('insf-n').value = x.n; $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = !x.novo && x.ativo; $('insf-msg').textContent = '';
+  $('insf-n').value = porCod[x.c] ? apelidoIns(x.c, x.n) : x.n; $('insf-n').placeholder = 'Em branco: ' + nomeCf(x.c, x.n); $('insf-cat').value = x.cat; $('insf-u').value = x.u; $('insf-f').value = x.f && x.f !== 1 ? fq(x.f) : ''; $('insf-ativo').checked = !x.novo && x.ativo; $('insf-msg').textContent = '';
   $('insf-req').hidden = !$('insf-ativo').checked;
   desenharFotoInsf(); document.querySelector('#insf .insf-foto').hidden = !!x.novo;
   $('insf-cats').innerHTML = [...new Set(INS.map(i => i.cat))].map(c => `<option value="${esc(c)}">`).join('');
@@ -427,12 +436,16 @@ function abrirFichaIns(x) {
   abrirFolha('insf');
 }
 function desenharBarrasInsf(p) {
-  const ed = pode('produtos');
+  const ed = pode('cadastro');
   $('insf-barras').innerHTML = (p.b || []).map(b => `<li><div class="linha-info"><span class="txt"><strong>${esc(b)}</strong></span>${ed ? `<button class="linha-mais" data-bx="${esc(b)}" aria-label="Tirar este código de barras" data-dica="Tirar do produto"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('') || '<li class="vazio">Sem código de barras. Ao bipar um código desconhecido, ligue em Códigos sem cadastro.</li>';
   // etiquetas avulsas antigas (código que vale N unidades, sem produto próprio): só aparecem se existirem
   $('insf-embs').innerHTML = (p.k || []).map(k => `<li><div class="linha-info"><span class="txt"><strong>Etiqueta ${esc(k[0])}</strong><small>vale ${fq(k[1])} deste produto</small></span>${ed ? `<button class="linha-mais" data-ex="${esc(k[0])}" aria-label="Remover etiqueta" data-dica="Remover"><svg><use href="#i-lixo"/></svg></button>` : ''}</div></li>`).join('');
   desenharConv(p);
-  $('insf-ctl').checked = !p.x; $('insf-ctl').disabled = !ed;
+  $('insf-ctl').checked = !p.x; $('insf-ctl').disabled = !pode('insumos');
+  // estoquista e gerente: requisição e controle de estoque; códigos de barras, embalagem e validade ficam com o administrador
+  for (const id of ['insf-barras', 'insf-conv', 'insf-embs']) $(id).hidden = !ed;
+  for (const el of document.querySelectorAll('#insf-prod > .rot')) el.hidden = !ed;
+  $('insf-val-bloco').hidden = !ed;
   $('insf-val').value = p.d || ''; $('insf-val').disabled = !ed;
 }
 // controle de estoque: grava na hora, vale para o txt das próximas transferências e requisições
@@ -460,7 +473,8 @@ $('insf-ok').onclick = async () => {
   if (!$('insf-ativo').checked && INS_ALVO.novo) { fecharFolha('insf'); return; }
   const f = lerQtd($('insf-f').value);
   if (Number.isNaN(f) || f === 0) { $('insf-msg').textContent = 'Fator inválido. Deixe em branco quando a unidade for a mesma do Cloudfy.'; return; }
-  const x = Object.assign({}, INS_ALVO, { n: $('insf-n').value.trim(), cat: $('insf-cat').value.trim() || 'Outros', u: $('insf-u').value.trim().toUpperCase(), f: f || 1, ativo: $('insf-ativo').checked });
+  // apelido em branco: fica o nome do Cloudfy
+  const x = Object.assign({}, INS_ALVO, { n: $('insf-n').value.trim() || nomeCf(INS_ALVO.c, ''), cat: $('insf-cat').value.trim() || 'Outros', u: $('insf-u').value.trim().toUpperCase(), f: f || 1, ativo: $('insf-ativo').checked });
   if (!x.n) { $('insf-msg').textContent = 'O nome não pode ficar vazio.'; return; }
   ocupado($('insf-ok'), true);
   try { INS = (await api('insumosSalvar', { itens: [x] })).insumos; LS.set('ins', INS); fecharFolha('insf'); desenharInsumos(); toast(!x.ativo ? x.n + ' saiu da requisição.' : INS_ALVO.novo ? x.n + ' entrou na requisição.' : 'Salvo.', { tipo: 'ok' }); if (typeof desenharProdLista === 'function') desenharProdLista(); if (INS_ALVO.novo && LS.get('prodNovos', []).some(c => porCod[c] && !INS.some(i => i.c === c))) setTimeout(abrirNovoIns, 300); } catch (e) { $('insf-msg').textContent = e.message; }
@@ -490,8 +504,10 @@ $('insn-res').onclick = e => {
   const b = e.target.closest('button[data-p]'); if (!b || b.disabled) return;
   const p = porCod[b.dataset.p]; fecharFolha('insn');
   const u = /\bKG\b/i.test(p.n) ? 'KG' : /\b(L|LT|LITRO)\b/i.test(p.n) ? 'L' : 'UN';
-  INS_ALVO = { c: p.c, n: titulo(p.n.replace(/^[BPC]\.\s*/, '')), cat: '', u, f: 1, ativo: true, novo: true };
+  // sem apelido: a requisição mostra o nome do Cloudfy. Quem toca em Adicionar quer incluir: já vem ligado.
+  INS_ALVO = { c: p.c, n: p.n, cat: '', u, f: 1, ativo: true, novo: true };
   abrirFichaIns(INS_ALVO);
+  $('insf-ativo').checked = true; $('insf-req').hidden = false;
 };
 // foto própria do insumo: escolhe ou tira com o celular, reduz para 160px e guarda no cadastro
 function desenharFotoInsf() {
@@ -583,7 +599,7 @@ document.addEventListener('click', async e => {
 /* ---------- embalagem: "este produto é uma embalagem de" ---------- */
 let CONV_ESC = null;
 function desenharConv(p) {
-  const ed = pode('produtos'), d = p.v && porCod[p.v[0]];
+  const ed = pode('cadastro'), d = p.v && porCod[p.v[0]];
   const dentro = CAT.filter(e => e.v && e.v[0] === p.c);
   let h = '';
   if (p.v) h = `<div class="conv-card"><p>Este produto é uma embalagem com <strong>${fq(p.v[1])} ${p.v[1] == 1 ? "unidade" : "unidades"}</strong> de <strong>${esc(d ? d.n : 'produto ' + p.v[0])}</strong>.</p><p class="conv-dentro" style="margin:6px 0 0">Ao ler o código desta embalagem, a contagem soma ${fq(p.v[1])} em ${esc(d ? d.n : p.v[0])}.</p>${ed ? '<div class="botoes"><button class="btn neutro" type="button" data-conv="alterar">Alterar</button><button class="btn neutro" type="button" data-conv="remover">Não é embalagem</button></div>' : ''}</div>`;
@@ -644,7 +660,7 @@ $('rz-add-busca').addEventListener('input', () => {
   const t = termosBusca($('rz-add-busca').value), lib = RZ ? LS.get(chaveLib(RZ.id), {}) : {};
   const ja = new Set((RZ ? RZ.itens.map(i => i.c) : []).concat(lib.__extra || []));
   const r = t.length ? INS.filter(x => x.ativo !== false && !ja.has(x.c) && (x.c === t[0] || casaBusca(x.n + ' ' + (porCod[x.c] ? porCod[x.c].n : ''), t))).slice(0, 12) : [];
-  $('rz-add-res').innerHTML = r.map(x => `<li><button type="button" data-rz-add="${esc(x.c)}"><span class="txt"><strong>${esc(x.n)}</strong><small>${esc(x.cat || '')} · ${esc(x.u || 'UN')}</small></span></button></li>`).join('')
+  $('rz-add-res').innerHTML = r.map(x => `<li><button type="button" data-rz-add="${esc(x.c)}"><span class="txt"><strong>${esc(nomeCf(x.c, x.n))}</strong><small>${subIns(x.c, x.n, esc(x.u || 'UN'))}</small></span></button></li>`).join('')
     || (t.length ? '<li class="ajuda">Nenhum insumo encontrado.</li>' : '');
 });
 document.addEventListener('click', e => {

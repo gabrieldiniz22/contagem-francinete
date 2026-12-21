@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=fb96888cf6">
+<link rel="stylesheet" href="style.css?v=366da176dc">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -40,6 +40,7 @@
   <symbol id="i-voltar-c" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 4L5 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
   <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-barras" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.6v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M3 4h9l9 9-8 8-9-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.6" fill="currentColor"/></symbol>
@@ -114,11 +115,13 @@
         <h2 class="sec">Operação</h2>
         <ul class="lista-linhas">
           <li class="so-cozinha"><a data-dica="Separação, txt do Cloudfy e histórico" href="#rczs"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Requisições</strong><small id="g-rcz"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-tlote" hidden><a data-dica="Somar no mesmo txt e aprovar de uma vez" href="#transf-lote"><svg class="ic"><use href="#i-transf"/></svg><span class="txt"><strong>Transferências pendentes</strong><small>Txt somado e aprovação de várias</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
+          <li id="li-mov" hidden><a data-dica="Quanto de cada produto passou no período, por tipo" href="#movimentos"><svg class="ic"><use href="#i-barras"/></svg><span class="txt"><strong>Movimentação por produto</strong><small>Quantidades por período e tipo</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao"><a href="#conferencia"><svg class="ic"><use href="#i-balanca"/></svg><span class="txt"><strong>Conferência</strong><small>Contado contra o saldo do Cloudfy</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li class="so-gestao" id="li-compras"><a href="#compras"><svg class="ic"><use href="#i-pedido"/></svg><span class="txt"><strong>Sugestão de compra</strong><small>Pedido por fornecedor, pronto para o WhatsApp</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-etiquetas" hidden><a href="#etiquetas"><svg class="ic"><use href="#i-etiqueta"/></svg><span class="txt"><strong>Etiquetas</strong><small>Nome, preço e código de barras sempre do último cadastro</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
         </ul>
-        <h2 class="sec">Cadastro</h2>
+        <h2 class="sec" id="g-cad-tit">Cadastro</h2>
         <ul class="lista-linhas">
           <li id="li-produtos"><a data-dica="Cadastro, códigos de barras, requisição e controle de estoque" href="#produtos"><svg class="ic"><use href="#i-caixa"/></svg><span class="txt"><strong>Produtos</strong><small id="g-prod"></small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
           <li id="li-pessoas"><a href="#usuarios"><svg class="ic"><use href="#i-grupo"/></svg><span class="txt"><strong>Pessoas e acessos</strong><small>Perfis, PIN e quem pode entrar</small></span><svg class="seta"><use href="#i-seta"/></svg></a></li>
@@ -759,11 +762,36 @@
 </section>
 
 <!-- cozinha: insumos -->
+<section id="v-movimentos" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Movimentação</strong><span id="mv-sub">Por produto, no período</span></div></header>
+  <main class="conteudo">
+    <div class="cp-chips" id="mv-atalhos" role="group" aria-label="Período" style="margin-top:14px"><button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mespassado">Mês passado</button></div>
+    <div class="grade2 mv-datas"><div><label class="rot" for="mv-de">De</label><input type="date" id="mv-de"></div><div><label class="rot" for="mv-ate">Até</label><input type="date" id="mv-ate"></div></div>
+    <label class="rot">Tipos</label>
+    <div class="cp-chips" id="mv-tipos" role="group" aria-label="Tipos de movimentação"><button type="button" data-k="transf">Transferências</button><button type="button" data-k="reqloja">Requisições da loja</button><button type="button" data-k="reqcozinha">Requisições da cozinha</button><button type="button" data-k="contagem" data-dica="O que foi contado; não é movimentação">Contagens</button></div>
+    <label class="chave"><input type="checkbox" id="mv-concl"> Só concluídas <small>totalmente finalizadas ou lançadas no Cloudfy</small></label>
+    <button class="btn pri" id="mv-ir" type="button">Ver movimentação</button>
+    <div class="kpis" id="mv-kpis"></div>
+    <div class="mv-filtros"><input type="search" id="mv-busca" placeholder="Buscar produto ou código" autocomplete="off" hidden><select id="mv-ordem" aria-label="Ordenar"><option value="mov">Mais movimentados</option><option value="nome">Nome</option></select></div>
+    <div id="mv-lista"></div>
+  </main>
+  <footer class="rodape" id="mv-rodape" hidden><button class="btn neutro cheio" id="mv-baixar" type="button">Baixar planilha</button></footer>
+</section>
+
+<section id="v-tlote" class="tela" hidden>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Transferências pendentes</strong><span>Em aberto e aguardando aprovação</span></div></header>
+  <main class="conteudo estreito">
+    <p class="ajuda">Marque as do mesmo trajeto: o txt soma tudo por produto, pronto para uma importação só no Cloudfy.</p>
+    <div id="tl-lista"></div>
+  </main>
+  <footer class="rodape" id="tl-rodape" hidden><div class="tl-acoes"><button class="btn neutro" id="tl-txt" type="button">Baixar txt</button><button class="btn pri" id="tl-aprovar" type="button">Aprovar</button></div></footer>
+</section>
+
 <section id="v-insumos" class="tela" hidden>
   <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Voltar</a><div class="barra-tit"><strong>Insumos</strong><span id="in-sub"></span></div></header>
   <main class="conteudo estreito">
     <button class="btn pri cheio" id="in-novo" type="button" style="margin-top:12px">Adicionar insumo do cadastro</button>
-    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. Produto novo entra primeiro em Gestão > Produtos, pelo envio da lista do Cloudfy.</p>
+    <p class="ajuda">Escolha um produto do cadastro e diga como ele é pedido. A requisição mostra o nome do Cloudfy, com o código; o apelido é opcional. Produto novo entra primeiro no cadastro, pelo envio da lista do Cloudfy.</p>
     <button class="btn neutro" id="in-imp-b" type="button" style="margin-top:8px;min-height:40px;font-size:15px" hidden>Importar uma lista inteira</button>
     <ul class="lista-linhas" id="in-imp">
       <li><label class="cp-imp"><svg class="ic"><use href="#i-baixar"/></svg><span class="txt"><strong>Enviar lista de insumos</strong><small>CSV ou Excel com código do Cloudfy, nome, categoria e unidade</small></span><input type="file" accept=".csv,.txt,.xlsx,.xls" id="in-arq"></label></li>
@@ -822,7 +850,7 @@
       <label class="chave" style="margin-top:14px"><input type="checkbox" id="insf-ativo" role="switch"> Pode ser pedido na requisição <small>ligado, aparece para a cozinha e o bar pedirem, com o nome, a categoria e a unidade abaixo</small></label>
       <div id="insf-req">
         <div class="insf-foto"><span id="insf-img"></span><div><button class="btn neutro" id="insf-trocar" type="button">Trocar foto</button><button class="btn neutro" id="insf-tirar" type="button">Voltar à do OlaClick</button></div><input type="file" id="insf-arq" accept="image/*" hidden></div>
-        <label class="rot" for="insf-n">Nome na requisição</label><input id="insf-n" autocomplete="off">
+        <label class="rot" for="insf-n">Apelido na requisição (opcional)</label><input id="insf-n" autocomplete="off">
         <div class="grade2"><div><label class="rot" for="insf-cat">Categoria</label><input id="insf-cat" list="insf-cats" autocomplete="off"><datalist id="insf-cats"></datalist></div><div><label class="rot" for="insf-u">Unidade do pedido</label><input id="insf-u" autocomplete="off" placeholder="KG, UN, GARRAFA"></div></div>
         <label class="rot" for="insf-f">Fator para o Cloudfy</label><input id="insf-f" inputmode="decimal" autocomplete="off" placeholder="Em branco: mesma unidade do Cloudfy">
         <p class="ajuda">Quanto vale uma unidade do pedido na unidade do Cloudfy. Ex.: garrafa de vodka com 20 doses: 20; cebola pedida por unidade e controlada em KG: 0,2. O txt multiplica.</p>
@@ -879,7 +907,7 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=fb96888cf6"></script>
-<script src="ethos.js?v=fb96888cf6"></script>
+<script src="config.js?v=366da176dc"></script>
+<script src="ethos.js?v=366da176dc"></script>
 </body>
 </html>
