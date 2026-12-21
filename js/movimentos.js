@@ -19,34 +19,34 @@ function mvPeriodo(qual) {
 }
 function prepMovimentos() {
   const salvo = LS.get('mvPer', null), [de, ate] = salvo && salvo.de ? [salvo.de, salvo.ate] : mesAtual();
-  $('mv-de').value = de; $('mv-ate').value = ate;
+  $('mp-de').value = de; $('mp-ate').value = ate;
   const tipos = LS.get('mvTipos', ['transf', 'reqloja', 'reqcozinha']);
   // cada unidade só mostra os tipos que ela tem
-  for (const b of $('mv-tipos').children) {
+  for (const b of $('mp-tipos').children) {
     b.hidden = (b.dataset.k === 'reqloja' && cozinha()) || (b.dataset.k === 'reqcozinha' && !cozinha());
     b.setAttribute('aria-pressed', tipos.includes(b.dataset.k));
   }
   marcarAtalho();
-  if (!MV) { $('mv-kpis').innerHTML = ''; $('mv-lista').innerHTML = ''; $('mv-rodape').hidden = true; $('mv-busca').hidden = true; }
+  if (!MV) { $('mp-kpis').innerHTML = ''; $('mp-lista').innerHTML = ''; $('mp-rodape').hidden = true; $('mp-busca').hidden = true; }
   else desenharMov();
 }
 function marcarAtalho() {
-  for (const b of $('mv-atalhos').children) { const p = mvPeriodo(b.dataset.p); b.setAttribute('aria-pressed', !!p && p[0] === $('mv-de').value && p[1] === $('mv-ate').value); }
+  for (const b of $('mp-atalhos').children) { const p = mvPeriodo(b.dataset.p); b.setAttribute('aria-pressed', !!p && p[0] === $('mp-de').value && p[1] === $('mp-ate').value); }
 }
-const tiposMarcados = () => [...$('mv-tipos').children].filter(b => !b.hidden && b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.k);
+const tiposMarcados = () => [...$('mp-tipos').children].filter(b => !b.hidden && b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.k);
 async function carregarMov() {
-  const de = $('mv-de').value, ate = $('mv-ate').value;
+  const de = $('mp-de').value, ate = $('mp-ate').value;
   if (!de || !ate) { toast('Escolha o período: de e até.', { tipo: 'erro' }); return; }
   LS.set('mvPer', { de, ate }); LS.set('mvTipos', tiposMarcados());
-  $('mv-lista').innerHTML = '<ul class="lista-linhas">' + esqueleto(4) + '</ul>';
+  $('mp-lista').innerHTML = '<ul class="lista-linhas">' + esqueleto(4) + '</ul>';
   try {
-    MV = await api('movimentos', { de, ate, concluidas: $('mv-concl').checked, contagens: tiposMarcados().includes('contagem') });
+    MV = await api('movimentos', { de, ate, concluidas: $('mp-concl').checked, contagens: tiposMarcados().includes('contagem') });
     MV_ABERTO = ''; desenharMov();
-  } catch (e) { $('mv-lista').innerHTML = ''; toast(e.message, { tipo: 'erro' }); }
+  } catch (e) { $('mp-lista').innerHTML = ''; toast(e.message, { tipo: 'erro' }); }
 }
 // soma por produto e por tipo e trajeto, já com os filtros da tela
 function somarMov() {
-  const tipos = new Set(tiposMarcados()), termos = termosBusca($('mv-busca').value), prod = {};
+  const tipos = new Set(tiposMarcados()), termos = termosBusca($('mp-busca').value), prod = {};
   MV.det.forEach(([oi, c, q]) => {
     const o = MV.ops[oi]; if (!tipos.has(o.k)) return;
     const [n, g] = MV.produtos[c] || ['Código ' + c, ''];
@@ -57,28 +57,28 @@ function somarMov() {
     if (o.k !== 'contagem') p.mov = arred(p.mov + Math.abs(q));
   });
   const lista = Object.values(prod);
-  lista.sort($('mv-ordem').value === 'nome' ? (a, b) => a.n.localeCompare(b.n, 'pt') : (a, b) => b.mov - a.mov || a.n.localeCompare(b.n, 'pt'));
+  lista.sort($('mp-ordem').value === 'nome' ? (a, b) => a.n.localeCompare(b.n, 'pt') : (a, b) => b.mov - a.mov || a.n.localeCompare(b.n, 'pt'));
   return lista;
 }
 function desenharMov() {
   const lista = somarMov(), tipos = new Set(tiposMarcados());
   const ops = new Set(); MV.det.forEach(([oi]) => { if (tipos.has(MV.ops[oi].k)) ops.add(oi); });
-  $('mv-busca').hidden = false; $('mv-rodape').hidden = !lista.length;
-  $('mv-kpis').innerHTML = `<div><b>${lista.length}</b><span>${lista.length === 1 ? 'produto' : 'produtos'}</span></div><div><b>${ops.size}</b><span>${ops.size === 1 ? 'operação' : 'operações'}</span></div>`;
-  $('mv-sub').textContent = dataBR(MV.de) + (MV.ate !== MV.de ? ' a ' + dataBR(MV.ate) : '');
-  if (!lista.length) { $('mv-lista').innerHTML = '<div class="vazio-aba"><strong>Nada movimentado</strong><span>Mude o período ou os tipos.</span></div>'; return; }
-  $('mv-lista').innerHTML = '<ul class="lista-linhas mv-prods">' + lista.slice(0, 300).map(p => {
+  $('mp-busca').hidden = false; $('mp-rodape').hidden = !lista.length;
+  $('mp-kpis').innerHTML = `<div><b>${lista.length}</b><span>${lista.length === 1 ? 'produto' : 'produtos'}</span></div><div><b>${ops.size}</b><span>${ops.size === 1 ? 'operação' : 'operações'}</span></div>`;
+  $('mp-sub').textContent = dataBR(MV.de) + (MV.ate !== MV.de ? ' a ' + dataBR(MV.ate) : '');
+  if (!lista.length) { $('mp-lista').innerHTML = '<div class="vazio-aba"><strong>Nada movimentado</strong><span>Mude o período ou os tipos.</span></div>'; return; }
+  $('mp-lista').innerHTML = '<ul class="lista-linhas mp-prods">' + lista.slice(0, 300).map(p => {
     const aberto = MV_ABERTO === p.c, sc = porCod[p.c] && porCod[p.c].x ? ' <span class="tag-sc">sem controle</span>' : '';
     const linhas = Object.values(p.linhas).sort((a, b) => a.k.localeCompare(b.k) || a.tj.localeCompare(b.tj, 'pt'))
       .map(l => `<li><span>${MV_TIPOS[l.k]} <small>${esc(l.tj)}${l.n > 1 ? ' · ' + l.n + ' operações' : ''}</small></span><b>${fq(l.q)}</b></li>`).join('');
-    const det = aberto ? '<ul class="mv-ops">' + p.ops.sort((a, b) => b.o.data.localeCompare(a.o.data)).map(x =>
+    const det = aberto ? '<ul class="mp-ops">' + p.ops.sort((a, b) => b.o.data.localeCompare(a.o.data)).map(x =>
       `<li><span>${dataBR(x.o.data)} · ${esc(mvOp(x.o))} <small>${MV_TIPOS[x.o.k]} · ${esc(mvTrajeto(x.o))} · ${esc(MV_ST[x.o.st] || x.o.st)}</small></span><b>${fq(x.q)}</b></li>`).join('') + '</ul>' : '';
-    return `<li class="mvp${aberto ? ' aberto' : ''}"><button data-mvp="${esc(p.c)}" aria-expanded="${aberto}"><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)}${p.g ? ' · ' + esc(p.g) : ''}${sc}</small></span><svg class="seta"><use href="#i-seta"/></svg></button><ul class="mv-linhas">${linhas}</ul>${det}</li>`;
+    return `<li class="mvp${aberto ? ' aberto' : ''}"><button data-mvp="${esc(p.c)}" aria-expanded="${aberto}"><span class="txt"><strong>${esc(p.n)}</strong><small>Cód. ${esc(p.c)}${p.g ? ' · ' + esc(p.g) : ''}${sc}</small></span><svg class="seta"><use href="#i-seta"/></svg></button><ul class="mp-linhas">${linhas}</ul>${det}</li>`;
   }).join('') + '</ul>' + (lista.length > 300 ? `<p class="ajuda">Mostrando 300 de ${lista.length}. Busque um produto ou baixe a planilha com todos.</p>` : '');
 }
 async function baixarMov() {
   const lista = somarMov(); if (!lista.length) return;
-  ocupado($('mv-baixar'), true);
+  ocupado($('mp-baixar'), true);
   try {
     await carregarXls();
     const resumo = [['Código', 'Produto', 'Grupo', 'Tipo', 'Origem', 'Destino', 'Quantidade', 'Operações']];
@@ -96,26 +96,26 @@ async function baixarMov() {
     XLSX.writeFile(wb, `movimentacao_${UNI_ID}_${MV.de}_a_${MV.ate}.xlsx`);
     toast('Planilha baixada: ' + lista.length + ' produtos.', { tipo: 'ok' });
   } catch (e) { toast(e.message, { tipo: 'erro' }); }
-  ocupado($('mv-baixar'), false);
+  ocupado($('mp-baixar'), false);
 }
-$('mv-atalhos').onclick = e => {
+$('mp-atalhos').onclick = e => {
   const b = e.target.closest('button[data-p]'); if (!b) return;
-  const [de, ate] = mvPeriodo(b.dataset.p); $('mv-de').value = de; $('mv-ate').value = ate; marcarAtalho(); carregarMov();
+  const [de, ate] = mvPeriodo(b.dataset.p); $('mp-de').value = de; $('mp-ate').value = ate; marcarAtalho(); carregarMov();
 };
-for (const id of ['mv-de', 'mv-ate']) $(id).addEventListener('change', marcarAtalho);
-$('mv-tipos').onclick = e => {
+for (const id of ['mp-de', 'mp-ate']) $(id).addEventListener('change', marcarAtalho);
+$('mp-tipos').onclick = e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
   b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
   LS.set('mvTipos', tiposMarcados());
   // contagem vem do servidor só quando pedida; os outros tipos já estão na resposta
   if (MV && b.dataset.k === 'contagem' && b.getAttribute('aria-pressed') === 'true') carregarMov(); else if (MV) desenharMov();
 };
-$('mv-concl').onchange = () => { if (MV) carregarMov(); };
-$('mv-ir').onclick = carregarMov;
-$('mv-ordem').onchange = () => { if (MV) desenharMov(); };
-aoDigitar($('mv-busca'), () => { if (MV) desenharMov(); });
-$('mv-lista').onclick = e => { const b = e.target.closest('button[data-mvp]'); if (!b) return; MV_ABERTO = MV_ABERTO === b.dataset.mvp ? '' : b.dataset.mvp; desenharMov(); };
-$('mv-baixar').onclick = baixarMov;
+$('mp-concl').onchange = () => { if (MV) carregarMov(); };
+$('mp-ir').onclick = carregarMov;
+$('mp-ordem').onchange = () => { if (MV) desenharMov(); };
+aoDigitar($('mp-busca'), () => { if (MV) desenharMov(); });
+$('mp-lista').onclick = e => { const b = e.target.closest('button[data-mvp]'); if (!b) return; MV_ABERTO = MV_ABERTO === b.dataset.mvp ? '' : b.dataset.mvp; desenharMov(); };
+$('mp-baixar').onclick = baixarMov;
 
 /* ---------- transferências pendentes em lote ----------
    Em aberto e finalizadas parcialmente, agrupadas por trajeto. Marcar várias do mesmo trajeto e baixar um txt só,

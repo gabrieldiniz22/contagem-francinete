@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icones/favicon-64.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=366da176dc">
+<link rel="stylesheet" href="style.css?v=6ad44db38e">
 </head>
 <body>
 <div class="progresso" id="progresso" aria-hidden="true"></div>
@@ -763,19 +763,19 @@
 
 <!-- cozinha: insumos -->
 <section id="v-movimentos" class="tela" hidden>
-  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Movimentação</strong><span id="mv-sub">Por produto, no período</span></div></header>
+  <header class="barra"><a href="#gestao" class="voltar"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Gestão</a><div class="barra-tit"><strong>Movimentação</strong><span id="mp-sub">Por produto, no período</span></div></header>
   <main class="conteudo">
-    <div class="cp-chips" id="mv-atalhos" role="group" aria-label="Período" style="margin-top:14px"><button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mespassado">Mês passado</button></div>
-    <div class="grade2 mv-datas"><div><label class="rot" for="mv-de">De</label><input type="date" id="mv-de"></div><div><label class="rot" for="mv-ate">Até</label><input type="date" id="mv-ate"></div></div>
+    <div class="cp-chips" id="mp-atalhos" role="group" aria-label="Período" style="margin-top:14px"><button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7">7 dias</button><button type="button" data-p="mes">Este mês</button><button type="button" data-p="mespassado">Mês passado</button></div>
+    <div class="grade2 mp-datas"><div><label class="rot" for="mp-de">De</label><input type="date" id="mp-de"></div><div><label class="rot" for="mp-ate">Até</label><input type="date" id="mp-ate"></div></div>
     <label class="rot">Tipos</label>
-    <div class="cp-chips" id="mv-tipos" role="group" aria-label="Tipos de movimentação"><button type="button" data-k="transf">Transferências</button><button type="button" data-k="reqloja">Requisições da loja</button><button type="button" data-k="reqcozinha">Requisições da cozinha</button><button type="button" data-k="contagem" data-dica="O que foi contado; não é movimentação">Contagens</button></div>
-    <label class="chave"><input type="checkbox" id="mv-concl"> Só concluídas <small>totalmente finalizadas ou lançadas no Cloudfy</small></label>
-    <button class="btn pri" id="mv-ir" type="button">Ver movimentação</button>
-    <div class="kpis" id="mv-kpis"></div>
-    <div class="mv-filtros"><input type="search" id="mv-busca" placeholder="Buscar produto ou código" autocomplete="off" hidden><select id="mv-ordem" aria-label="Ordenar"><option value="mov">Mais movimentados</option><option value="nome">Nome</option></select></div>
-    <div id="mv-lista"></div>
+    <div class="cp-chips" id="mp-tipos" role="group" aria-label="Tipos de movimentação"><button type="button" data-k="transf">Transferências</button><button type="button" data-k="reqloja">Requisições da loja</button><button type="button" data-k="reqcozinha">Requisições da cozinha</button><button type="button" data-k="contagem" data-dica="O que foi contado; não é movimentação">Contagens</button></div>
+    <label class="chave"><input type="checkbox" id="mp-concl"> Só concluídas <small>totalmente finalizadas ou lançadas no Cloudfy</small></label>
+    <button class="btn pri" id="mp-ir" type="button">Ver movimentação</button>
+    <div class="kpis" id="mp-kpis"></div>
+    <div class="mp-filtros"><input type="search" id="mp-busca" placeholder="Buscar produto ou código" autocomplete="off" hidden><select id="mp-ordem" aria-label="Ordenar"><option value="mov">Mais movimentados</option><option value="nome">Nome</option></select></div>
+    <div id="mp-lista"></div>
   </main>
-  <footer class="rodape" id="mv-rodape" hidden><button class="btn neutro cheio" id="mv-baixar" type="button">Baixar planilha</button></footer>
+  <footer class="rodape" id="mp-rodape" hidden><button class="btn neutro cheio" id="mp-baixar" type="button">Baixar planilha</button></footer>
 </section>
 
 <section id="v-tlote" class="tela" hidden>
@@ -907,7 +907,7 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="dica" id="dica" role="tooltip" hidden></div>
-<script src="config.js?v=366da176dc"></script>
-<script src="ethos.js?v=366da176dc"></script>
+<script src="config.js?v=6ad44db38e"></script>
+<script src="ethos.js?v=6ad44db38e"></script>
 </body>
 </html>
