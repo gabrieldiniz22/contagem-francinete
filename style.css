@@ -811,21 +811,21 @@ p.longa.aberta{white-space:normal;color:var(--texto-2)}
 }
 .btn.perigo-cheio{background:linear-gradient(to bottom,rgba(190,62,50,.96),rgba(170,46,36,.96));border:.5px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px rgba(181,53,42,.24)}
 /* movimentação por produto */
-.mv-datas input{min-height:48px}
-.mv-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
-.mv-filtros input{flex:1 1 220px;min-width:0}
-.mv-filtros select{flex:0 0 auto;width:auto;min-height:44px;margin-left:auto}
-.mv-filtros input[hidden]+select{display:none}
-.mv-prods>li{display:block}
-.mv-prods>li>button{width:100%}
-.mv-prods>li .seta{transition:transform .25s var(--curva)}
-.mv-prods>li.aberto .seta{transform:rotate(90deg)}
-.mv-linhas,.mv-ops{list-style:none;margin:0;padding:0 16px 12px 16px}
-.mv-linhas li,.mv-ops li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:15px}
-.mv-linhas li b,.mv-ops li b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.mv-linhas li small,.mv-ops li small{display:block;color:var(--texto-2);font-size:13px}
-.mv-ops{border-top:.5px solid var(--sep);padding-top:6px;background:var(--celula-2);margin:0 10px 10px;border-radius:10px}
-.mv-ops li{padding:7px 4px}
+.mp-datas input{min-height:48px}
+.mp-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.mp-filtros input{flex:1 1 220px;min-width:0}
+.mp-filtros select{flex:0 0 auto;width:auto;min-height:44px;margin-left:auto}
+.mp-filtros input[hidden]+select{display:none}
+.mp-prods>li{display:block}
+.mp-prods>li>button{width:100%}
+.mp-prods>li .seta{transition:transform .25s var(--curva)}
+.mp-prods>li.aberto .seta{transform:rotate(90deg)}
+.mp-linhas,.mp-ops{list-style:none;margin:0;padding:0 16px 12px 16px}
+.mp-linhas li,.mp-ops li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:15px}
+.mp-linhas li b,.mp-ops li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mp-linhas li small,.mp-ops li small{display:block;color:var(--texto-2);font-size:13px}
+.mp-ops{border-top:.5px solid var(--sep);padding-top:6px;background:var(--celula-2);margin:0 10px 10px;border-radius:10px}
+.mp-ops li{padding:7px 4px}
 /* transferências em lote */
 .tl-cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .tl-cab .link-btn{font-size:14px;padding:4px 0;min-height:32px}
